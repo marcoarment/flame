@@ -1,0 +1,203 @@
+/**
+ *
+ * Lame ACM wrapper, encode MP3 based RIFF/AVI files in MS Windows
+ *
+ *  Copyright (c) 2002 Steve Lhomme <steve.lhomme at free.fr>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ *
+ */
+ 
+/*!
+	\author Steve Lhomme
+	\version \$Id$
+*/
+
+#if !defined(STRICT)
+#define STRICT
+#endif // STRICT
+
+#include <new>
+
+#include <windows.h>
+#include <mmreg.h>
+#include <msacm.h>
+#include <msacmdrv.h>
+
+#include <assert.h>
+
+#include "AEncodeProperties.h"
+#include "ACM.h"
+#include "resource.h"
+#include "adebug.h"
+
+
+ADbg * debug = NULL;
+
+/*!
+	Finds the module of the codec, where its dialogs and its settings file
+	are. A program that registers the codec with acmDriverAdd() and
+	ACM_DRIVERADDF_FUNCTION gives the driver no module, so the codec then
+	takes the module that holds its own code and data.
+
+	\param hdrvr the driver handle of DRV_OPEN
+	\return the module, or NULL if neither is known
+*/
+static HMODULE DriverModule(HDRVR hdrvr)
+{
+	HMODULE module = GetDriverModuleHandle(hdrvr);
+
+	if (module == NULL
+	    && !GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+	                          (LPCTSTR) &debug, &module))
+		module = NULL;
+	return module;
+}
+
+LONG WINAPI DriverProc(DWORD dwDriverId, HDRVR hdrvr, UINT msg, LONG lParam1, LONG lParam2)
+{
+
+	switch (msg)
+	{
+		case DRV_OPEN: // acmDriverOpen
+		{
+			if (debug == NULL) {
+				debug = new (std::nothrow) ADbg(DEBUG_LEVEL_CREATION);
+				debug->setPrefix("LAMEdrv");
+			}
+
+			if (debug != NULL)
+			{
+				// Sent when the driver is opened.
+				if (lParam2 != 0)
+					debug->OutPut(DEBUG_LEVEL_MSG, "DRV_OPEN (ID 0x%08X), pDesc = 0x%08X",dwDriverId,lParam2);
+				else
+					debug->OutPut(DEBUG_LEVEL_MSG, "DRV_OPEN (ID 0x%08X), pDesc = NULL",dwDriverId);
+			}
+
+			if (lParam2 != 0) {
+				LPACMDRVOPENDESC pDesc = (LPACMDRVOPENDESC)lParam2;
+
+				if (pDesc->fccType != ACMDRIVERDETAILS_FCCTYPE_AUDIOCODEC) {
+					if (debug != NULL)
+					{
+						debug->OutPut(DEBUG_LEVEL_FUNC_CODE, "wrong pDesc->fccType (0x%08X)",pDesc->fccType);
+					}
+					return 0;
+				}
+			} else {
+				if (debug != NULL)
+				{
+					debug->OutPut(DEBUG_LEVEL_FUNC_CODE, "pDesc == NULL");
+				}
+			}
+
+			ACM * ThisACM = new (std::nothrow) ACM(DriverModule(hdrvr));
+
+			if (debug != NULL)
+			{
+				debug->OutPut(DEBUG_LEVEL_FUNC_CODE, "OPENED instance %p", (void *) ThisACM);
+			}
+
+			return (LONG)ThisACM;// returns 0L to fail
+								// value subsequently used
+								// for dwDriverId.
+		}
+		break;
+
+		case DRV_CLOSE: // acmDriverClose
+		{
+			if (debug != NULL)
+			{
+				// Sent when the driver is closed. Drivers are
+				// unloaded when the open count reaches zero.
+				debug->OutPut(DEBUG_LEVEL_MSG, "DRV_CLOSE");
+			}
+
+			ACM * ThisACM = (ACM *)dwDriverId;
+			delete ThisACM;
+			if (debug != NULL)
+			{
+				debug->OutPut(DEBUG_LEVEL_FUNC_CODE, "CLOSED instance %p", (void *) ThisACM);
+				delete debug;
+				debug = NULL;
+			}
+			return 1L;  // returns 0L to fail
+		}
+		break;
+
+		case DRV_LOAD:
+		{
+			// nothing to do
+			if (debug != NULL)
+			{
+				debug->OutPut(DEBUG_LEVEL_MSG, "DRV_LOAD, %s %s",  __DATE__, __TIME__);
+			}
+			return 1L;
+		}
+		break;
+
+		case DRV_ENABLE:
+		{
+			// nothing to do
+			if (debug != NULL)
+			{
+				debug->OutPut(DEBUG_LEVEL_MSG, "DRV_ENABLE");
+			}
+			return 1L;
+		}
+		break;
+
+		case DRV_DISABLE:
+		{
+			// nothing to do
+			if (debug != NULL)
+			{
+				debug->OutPut(DEBUG_LEVEL_MSG, "DRV_DISABLE");
+			}
+			return 1L;
+		}
+		break;
+
+		case DRV_FREE:
+		{
+			if (debug != NULL)
+			{
+				debug->OutPut(DEBUG_LEVEL_MSG, "DRV_FREE");
+			}
+			return 1L;
+		}
+		break;
+
+		default:
+		{
+			ACM * ThisACM = (ACM *)dwDriverId;
+
+			if (ThisACM != NULL)
+				return ThisACM->DriverProcedure(hdrvr, msg, lParam1, lParam2);
+			else
+			{
+				if (debug != NULL)
+				{
+					debug->OutPut(DEBUG_LEVEL_MSG, "Driver not opened, unknown message (0x%08X), lParam1 = 0x%08X, lParam2 = 0x%08X", msg, lParam1, lParam2);
+				}
+
+				return DefDriverProc (dwDriverId, hdrvr, msg, lParam1, lParam2);
+			}
+		}
+		break;
+	}
+}
+ 

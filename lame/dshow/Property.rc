@@ -1,0 +1,279 @@
+//Microsoft Developer Studio generated resource script.
+//
+#include "resource.h"
+#include "../libmp3lame/version.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+#define APSTUDIO_HIDDEN_SYMBOLS
+#include "windows.h"
+#undef APSTUDIO_HIDDEN_SYMBOLS
+#include "resource.h"
+
+/////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// Russisch resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_RUS)
+#ifdef _WIN32
+LANGUAGE LANG_RUSSIAN, SUBLANG_DEFAULT
+#pragma code_page(1251)
+#endif //_WIN32
+
+#ifdef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "resource.h\0"
+END
+
+2 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "#define APSTUDIO_HIDDEN_SYMBOLS\r\n"
+    "#include ""windows.h""\r\n"
+    "#undef APSTUDIO_HIDDEN_SYMBOLS\r\n"
+    "#include ""resource.h""\r\n"
+    "\0"
+END
+
+3 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "\r\n"
+    "\0"
+END
+
+#endif    // APSTUDIO_INVOKED
+
+#endif    // Russisch resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+/////////////////////////////////////////////////////////////////////////////
+// Englisch (USA) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+#ifdef _WIN32
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+#endif //_WIN32
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Icon
+//
+
+IDI_ICON                ICON    DISCARDABLE     "../ACM/lame.ico"
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog
+//
+
+IDD_AUDIOENCPROPS DIALOGEX 0, 0, 291, 185
+STYLE DS_SHELLFONT | WS_CHILD | WS_VISIBLE
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "Bitrate",IDC_STATIC,7,7,170,149
+    CONTROL         "&Constant bitrate (CBR)",IDC_RADIO_CBR,"Button",
+                    BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,13,18,152,10
+    CONTROL         "&Variable bitrate (VBR)",IDC_RADIO_VBR,"Button",
+                    BS_AUTORADIOBUTTON,13,32,152,10
+    CONTROL         "&Average bitrate (ABR)",IDC_RADIO_ABR,"Button",
+                    BS_AUTORADIOBUTTON,13,46,152,10
+    LTEXT           "CBR &bitrate:",IDC_STATIC,13,66,58,8
+    COMBOBOX        IDC_COMBO_CBR,74,63,97,92,CBS_DROPDOWNLIST | WS_VSCROLL |
+                    WS_GROUP | WS_TABSTOP
+    LTEXT           "ABR &target:",IDC_STATIC,13,84,58,8
+    COMBOBOX        IDC_COMBO_ABR,74,81,97,92,CBS_DROPDOWNLIST | WS_VSCROLL |
+                    WS_TABSTOP
+    LTEXT           "VBR mi&nimum:",IDC_STATIC,13,102,58,8
+    COMBOBOX        IDC_COMBO_VBRMIN,74,99,97,85,CBS_DROPDOWNLIST |
+                    WS_VSCROLL | WS_TABSTOP
+    LTEXT           "VBR ma&ximum:",IDC_STATIC,13,120,58,8
+    COMBOBOX        IDC_COMBO_VBRMAX,74,117,97,86,CBS_DROPDOWNLIST |
+                    WS_VSCROLL | WS_TABSTOP
+    LTEXT           "VBR &quality:",IDC_STATIC,13,138,58,8
+    COMBOBOX        IDC_COMBO_VBRq,74,135,97,90,CBS_DROPDOWNLIST |
+                    WS_VSCROLL | WS_TABSTOP
+    GROUPBOX        "Output",IDC_STATIC,184,7,100,149
+    LTEXT           "&Sample rate:",IDC_STATIC,190,18,88,8
+    COMBOBOX        IDC_COMBO_SAMPLE_RATE,190,29,88,104,CBS_DROPDOWNLIST |
+                    WS_VSCROLL | WS_TABSTOP
+    CONTROL         "Cop&yright",IDC_CHECK_COPYRIGHT,"Button",BS_AUTOCHECKBOX |
+                    WS_GROUP | WS_TABSTOP,190,50,88,10
+    CONTROL         "&Original",IDC_CHECK_ORIGINAL,"Button",
+                    BS_AUTOCHECKBOX | WS_TABSTOP,190,64,88,10
+    CONTROL         "Chec&ksum",IDC_CHECK_CRC,"Button",BS_AUTOCHECKBOX |
+                    WS_TABSTOP,190,78,88,10
+    CONTROL         "&Private",IDC_CHECK_PRIVATE,"Button",BS_AUTOCHECKBOX |
+                    WS_TABSTOP,190,92,88,10
+    CONTROL         "Bit rese&rvoir",IDC_CHECK_RESERVOIR,"Button",
+                    BS_AUTOCHECKBOX | WS_TABSTOP,190,106,88,10
+    CONTROL         "Force &mono",IDC_FORCE_MONO,"Button",BS_AUTOCHECKBOX |
+                    WS_TABSTOP,190,120,88,10
+    LTEXT           "&Encoding quality:",IDC_STATIC,7,166,64,8
+    CONTROL         "SliderQuality",IDC_SLIDER_QUALITY,"msctls_trackbar32",
+                    TBS_AUTOTICKS | TBS_BOTH | WS_GROUP | WS_TABSTOP,74,163,
+                    120,15
+    LTEXT           "0",IDC_TEXT_QUALITY,197,166,87,8
+END
+
+IDD_ADVPROPS DIALOGEX 0, 0, 271, 98
+STYLE DS_SHELLFONT | WS_CHILD | WS_VISIBLE
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL         "Strictly &enforce VBR minimum bitrate",
+                    IDC_CHECK_ENFORCE_MIN,"Button",BS_AUTOCHECKBOX |
+                    WS_GROUP | WS_TABSTOP,7,7,140,10
+    CONTROL         "&Keep all frequencies",IDC_CHECK_KEEP_ALL_FREQ,"Button",
+                    BS_AUTOCHECKBOX | WS_DISABLED | WS_GROUP | WS_TABSTOP,7,
+                    21,140,10
+    CONTROL         "Strict &ISO compliance",IDC_CHECK_STRICT_ISO,"Button",
+                    BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP,7,35,140,10
+    CONTROL         "Write the &LAME tag",IDC_CHECK_XING_TAG,"Button",
+                    BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP,7,49,140,10
+    CONTROL         "Allow sample &overlap",IDC_CHECK_OVERLAP,"Button",
+                    BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP,7,63,140,10
+    CONTROL         "Set sample sto&p time",IDC_CHECK_STOP,"Button",
+                    BS_AUTOCHECKBOX | WS_GROUP | WS_TABSTOP,7,77,140,10
+    GROUPBOX        "Channel mode",IDC_STATIC,154,7,110,70,WS_GROUP
+    CONTROL         "&Stereo",IDC_RADIO_STEREO,"Button",
+                    BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,160,18,98,10
+    CONTROL         "&Joint stereo",IDC_RADIO_JSTEREO,"Button",
+                    BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,160,32,98,10
+    CONTROL         "Forced &mid / side stereo",IDC_CHECK_FORCE_MS,"Button",
+                    BS_AUTOCHECKBOX | WS_TABSTOP,170,46,88,10
+    CONTROL         "Mo&no",IDC_RADIO_MONO,"Button",BS_AUTORADIOBUTTON |
+                    WS_GROUP | WS_TABSTOP,160,60,98,10
+END
+
+IDD_ABOUT DIALOGEX 0, 0, 291, 153
+STYLE DS_SHELLFONT | WS_CHILD
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    ICON            IDI_ICON,IDC_STATIC,7,7,20,20
+    LTEXT           "LAME Audio Encoder",IDC_LAME_VER,37,7,247,8
+    LTEXT           "Credits",IDC_LAME_CREDITS,37,19,247,16
+    LTEXT           "URL",IDC_LAME_URL,37,39,130,8
+    LTEXT           "Icon",IDC_LAME_ICON,37,51,247,8
+    EDITTEXT        IDC_LAME_LA,7,66,277,80,ES_MULTILINE | ES_READONLY |
+                    WS_VSCROLL
+END
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// DESIGNINFO
+//
+
+#ifdef APSTUDIO_INVOKED
+GUIDELINES DESIGNINFO DISCARDABLE
+BEGIN
+    IDD_AUDIOENCPROPS, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 284
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 178
+    END
+
+    IDD_ADVPROPS, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 264
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 91
+    END
+
+    IDD_ABOUT, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 284
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 146
+    END
+END
+#endif    // APSTUDIO_INVOKED
+
+
+#ifndef _MAC
+/////////////////////////////////////////////////////////////////////////////
+//
+// Version
+//
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION LAME_MAJOR_VERSION,LAME_MINOR_VERSION,LAME_TYPE_VERSION,LAME_PATCH_VERSION
+ PRODUCTVERSION LAME_MAJOR_VERSION,LAME_MINOR_VERSION,LAME_TYPE_VERSION,LAME_PATCH_VERSION
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x2L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "Comments", "LAME DirectShow Filter\0"
+            VALUE "CompanyName", "\0"
+            VALUE "FileDescription", "LAME Audio Encoder\0"
+            VALUE "FileVersion", LAME_VERSION_STRING "\0"
+            VALUE "InternalName", "LAME Audio Encoder\0"
+            VALUE "LegalCopyright", "Copyright © 2005 Elecard Ltd.\0"
+            VALUE "LegalTrademarks", "\0"
+            VALUE "OriginalFilename", "lame.ax\0"
+            VALUE "PrivateBuild", "\0"
+            VALUE "ProductName", "LAME Audio Encoder\0"
+            VALUE "ProductVersion", LAME_VERSION_STRING "\0"
+            VALUE "SpecialBuild", "\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+#endif    // !_MAC
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// String Table
+//
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    IDS_AUDIO_PROPS_TITLE   "MPEG Layer III Audio Encoder"
+    IDS_AUDIO_ADVANCED_TITLE "Advanced"
+    IDS_ABOUT               "About"
+END
+
+#endif    // Englisch (USA) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+
+#ifndef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 3 resource.
+//
+
+
+/////////////////////////////////////////////////////////////////////////////
+#endif    // not APSTUDIO_INVOKED
+
