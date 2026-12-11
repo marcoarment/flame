@@ -21,14 +21,17 @@
  *    in the reservoir after the oldest frame is worth.
  * 4. The oldest frame is then quantized at a few lambdas around the one the
  *    plan expects (with joint gr0/gr1 scalefactor sharing and optional
- *    exact-Huffman line-level RDOQ), and the quantization with the least
- *    distortion plus value of the reservoir it leaves is polished per band
- *    and written.
+ *    exact-Huffman line-level RDOQ including 2D pair, 4-tuple count1, and
+ *    Pass-4 cliff moves), and the quantization with the least distortion plus
+ *    value of the reservoir it leaves is polished per band (with scalefactor
+ *    length-drop search and a post-polish RDOQ pass) and written.
  *
  * In mid/side frames a side band that is 30 dB or more below its mid band
  * (35 dB below about 1.4 kHz) counts as masked by it. Optional high-frequency
- * masking rolloff (above ~8.3 kHz) and smoothed stereo-passage adaptation
- * keep speech and music balanced at low CBR bitrates.
+ * masking rolloff (above ~8.3 kHz), smoothed stereo-passage adaptation,
+ * piecewise sub/above-masking distortion exponents, temporal anti-birdie band
+ * hysteresis, and a compact embedded 1D Bark convolutional neural perceptual
+ * model keep speech and music balanced at low CBR bitrates.
  *
  * The tables are built only as deep as the lambdas a frame is likely to see
  * need, and deepened when a frame turns out to want more.
@@ -160,6 +163,7 @@ typedef struct {
     int     start[SFBMAX + 1];
     int     n_eff[SFBMAX];   /* effective line count for hole penalty */
     float   kappa_u;         /* hole penalty kappa for this unit */
+    float   p_lo_u;          /* sub-masking (x<=1) distortion exponent for this unit */
     float   p_hi_u;          /* unmasked (x>1) distortion exponent for this unit (0 = same as p) */
     float   hole_scale;      /* 3.0103 / hole_db */
     float   hole_floor;      /* 10^(-hole_db / 10): eq <= en * hole_floor saturates penalty */
@@ -243,11 +247,180 @@ typedef struct {
     int     same;            /* the last evaluation changed no unit */
 } fq_scratch;
 
+/*
+ * Compact embedded 1D Bark convolutional neural perceptual model (549 floats).
+ * Pure C99, read-only weights, zero external dependencies, thread-safe.
+ *   Global encoder: 10 -> 10 -> 4 (tanh)
+ *   Per-band MLP + residual depthwise 1D Bark conv (k=3): (12+4) -> 16 -> conv1d(16x3) -> 3 (tanh)
+ *   Heads: dw_db[22], dm_db[22], dk_db[22], dfr_db, dsd_db[22], dp_lo, dp_hi
+ */
+#define FQ_NN_NWEIGHTS 549
+
+static const float fq_nn_w[FQ_NN_NWEIGHTS] = {
+    -0.1324747f, +0.0202151f, +0.0728588f, +0.1528504f, +0.0702136f, -0.1151209f, -0.9386016f, +0.0127864f,
+    +0.8403681f, -0.1063070f, -0.0110312f, -0.0294891f, -0.0843090f, -0.1361752f, +0.0989775f, +0.1029033f,
+    +0.2599321f, -0.1219864f, +0.9671394f, -0.1338731f, +0.0307678f, +0.2619364f, +0.4569878f, -0.0315529f,
+    -0.3447028f, +0.4169755f, -0.0115320f, +0.5170444f, +0.7158407f, +0.0112415f, -0.1483967f, -0.0747885f,
+    +0.1992062f, -0.0215959f, +0.2059331f, -0.1649603f, -0.3051075f, +0.0938546f, -1.0774083f, +0.1193122f,
+    +0.0548925f, +0.1514036f, +0.1866852f, +0.3591611f, +0.5954010f, +0.6466106f, -0.1884099f, -0.4978395f,
+    -0.5491338f, -0.6380734f, +0.1082249f, +0.0303798f, -0.1832161f, +0.0100744f, -0.0178712f, -0.2437373f,
+    +0.0048570f, -0.1243722f, -1.5007192f, -0.3756078f, +0.1363153f, -0.0591630f, +0.0162300f, +0.0519680f,
+    +0.1183697f, -0.3371904f, -0.0536931f, -0.0810620f, +1.3524718f, -0.2833388f, -0.2328964f, +0.0367449f,
+    +0.0149817f, +0.3108948f, -0.0464317f, -0.0845800f, +1.1262467f, +0.1190708f, -0.5021228f, -0.0137155f,
+    +0.6047285f, -0.1319824f, +0.4201490f, +0.2166851f, +0.1879026f, +0.3720337f, +0.2574326f, -0.1385467f,
+    +0.2370172f, -0.3091680f, -0.0968810f, +0.0144439f, -0.5129595f, -0.3430763f, -0.2867637f, -0.3679526f,
+    +0.3079864f, +0.1143777f, -0.1971994f, -0.0010256f, -0.1004867f, -0.1461110f, -0.0471128f, -0.0732902f,
+    -0.3404945f, +0.0109795f, -0.0256810f, +0.0791621f, -0.1207061f, -0.0117659f, -0.2638429f, +0.2871175f,
+    +0.0331418f, -0.5325364f, -0.2603177f, -0.8404031f, +0.6954712f, +0.4808783f, +0.1219814f, -0.6102764f,
+    -0.6822438f, -0.0040174f, -0.0175467f, +0.0981094f, +0.6698791f, +0.4627098f, -0.3476165f, +0.3474777f,
+    +0.0786699f, -0.4513204f, +0.2601450f, -0.6094167f, -0.1833031f, +0.0580057f, -0.6770344f, +0.0422671f,
+    +0.3279966f, +0.2545965f, -0.4271794f, +0.2640224f, +0.1257461f, +0.7240590f, +0.1373037f, -0.3176718f,
+    +0.1076337f, -0.9060258f, +0.8054268f, -0.3514022f, +0.0192342f, +0.1575183f, +0.1095278f, -0.1250164f,
+    +0.1236827f, -0.0342307f, -0.0691669f, +1.2403018f, +0.1089888f, -0.0129787f, -0.0354649f, -0.0020090f,
+    +0.1715472f, -0.0125196f, -0.0402776f, +0.0872975f, -0.0016966f, +0.0396010f, -0.1217427f, -0.0525402f,
+    -0.5641509f, -0.0269215f, +0.8773416f, +0.6487480f, +0.0017406f, -0.1577400f, -0.1252233f, -0.0206466f,
+    -0.1581031f, +0.2388061f, +0.0712559f, +0.0255084f, +0.0178213f, -0.0074873f, -0.3645159f, +0.1854714f,
+    -0.6413607f, -0.5623631f, -0.3592466f, +0.2816913f, -0.0846208f, +0.0618526f, +0.0074170f, +0.3936015f,
+    -0.0535465f, -0.0739900f, -0.0246267f, +0.0126881f, -0.0137860f, -0.0875696f, -0.5173314f, +0.4056017f,
+    +0.0084009f, -0.0432192f, +0.0689032f, +1.3668648f, +0.1684506f, +0.0301248f, +0.1299383f, +0.0381322f,
+    -0.0907996f, +0.0168387f, -0.0872586f, +0.0107093f, -0.0450576f, -0.0375838f, +0.5876376f, -0.0978095f,
+    -0.2927226f, +0.8305996f, +0.0812898f, +0.3257229f, -0.3733401f, +0.0125896f, -0.0452619f, -0.1149027f,
+    -0.4230357f, +0.1407499f, -0.1171497f, +0.0035176f, -0.0142232f, -0.1904221f, -0.6018654f, +0.2052058f,
+    -0.6172961f, +0.4339791f, -0.2809425f, +0.2109162f, +0.2254805f, -0.2799616f, +0.1209987f, +0.0310065f,
+    -0.4713478f, -0.0532343f, +0.0377609f, -0.0191953f, +0.0666795f, +0.0846860f, -0.2230149f, -0.1403457f,
+    +0.0856276f, +0.6602122f, -0.0667505f, +0.0038218f, +0.1847617f, -0.2372400f, +0.3872578f, -0.2329734f,
+    +0.1341790f, +0.5207679f, -0.1900352f, +0.1937806f, +0.3621062f, -0.0013901f, -0.0023662f, -0.0037396f,
+    -0.0912009f, -0.3462823f, +0.3040602f, -0.2730788f, +0.0471933f, +0.1884576f, +0.0926656f, -0.3387641f,
+    -0.2425119f, -0.0516312f, -0.0427486f, +0.0381703f, -0.0116805f, -0.1140973f, +0.3364578f, -0.2087932f,
+    +0.1038141f, -0.3918632f, +0.0387668f, +0.1867811f, +0.2076748f, -0.0453922f, -0.1307507f, +0.0225681f,
+    +0.2213995f, +0.6929010f, -0.1127080f, +0.0173439f, -0.0592591f, +0.1386419f, +0.2489505f, -0.2147867f,
+    +0.4133347f, +0.7147716f, -0.0011762f, -0.1863320f, +0.3462462f, +0.3021426f, +0.1505801f, +0.0058114f,
+    -0.0552387f, +0.6735578f, -0.2869741f, -0.1097042f, -0.3334838f, -0.1167376f, +0.1820230f, +0.1548076f,
+    +0.2246230f, -0.1357215f, -0.0759469f, -0.7029741f, +0.0772895f, +0.2468753f, +0.1948633f, -0.1139744f,
+    +0.0027836f, +0.3721685f, -0.0389559f, +0.0076028f, +0.0189692f, -0.2968335f, +0.3991984f, -0.2988816f,
+    -0.2829263f, +0.3377103f, -0.1715226f, +0.1084709f, +0.0343665f, -0.0724439f, -0.0800811f, -0.2903394f,
+    -0.1942666f, -0.1098021f, +0.0381374f, -0.0070301f, -0.0684641f, -0.0418253f, +0.1948253f, -0.0237991f,
+    -0.2394255f, +0.4721752f, +0.3667928f, -0.2423447f, +0.1483208f, +0.1276642f, +0.0023905f, +0.0204416f,
+    +0.4921665f, +0.1864068f, -0.1032031f, +0.0135714f, +0.2523783f, -0.0621562f, -0.1659133f, -0.3327638f,
+    +0.1857567f, -0.1050991f, +0.0237763f, -0.0505244f, -0.1166798f, +0.1342874f, +0.0968566f, +0.0892928f,
+    +0.1471172f, +1.1502901f, -0.0112705f, -0.0171003f, -0.0400154f, -0.1437882f, +0.1723766f, -0.2795380f,
+    +0.2501377f, -0.2520536f, -0.4541079f, -0.8374346f, -0.0344475f, +0.0341434f, +0.0939417f, -0.0476766f,
+    +0.0826586f, -0.0352202f, -0.0113295f, +0.0028486f, -0.0026485f, -0.1284569f, -0.0199153f, -0.1968084f,
+    +0.3194223f, -0.0773985f, +0.3442853f, +0.8951636f, +0.0390164f, -0.0435684f, -0.0611784f, -0.0208206f,
+    -0.2318903f, -0.0169150f, -0.0756390f, -0.0434333f, +0.0060237f, +0.0132298f, +0.0062980f, +0.1269414f,
+    -0.4910032f, +0.1337459f, -0.5303040f, -0.1064121f, +0.0449656f, -0.0756322f, -0.1179237f, +0.0447681f,
+    +0.0482593f, -0.0807789f, +0.2380002f, -0.1451426f, -0.1195542f, -0.1198916f, +0.2012694f, +0.0901678f,
+    +0.2255215f, -0.2866781f, +0.4837773f, +0.2798309f, +0.9634589f, +0.4752971f, +0.1608060f, +0.3135720f,
+    +0.3257511f, +0.1512501f, +0.1200204f, +0.6330418f, +0.8913069f, +0.5293118f, -0.0395039f, -0.1906027f,
+    +0.0488549f, -0.1132029f, -0.1236248f, +0.2223146f, -0.3409715f, -0.0486642f, -0.0509410f, +0.1978759f,
+    +0.1853724f, +0.4183725f, -0.2158304f, +0.5912343f, -0.1142648f, +0.2656261f, +0.0309327f, -0.2942409f,
+    +0.1350523f, -0.1681615f, +0.5049849f, +0.2481678f, +0.3304067f, +0.1446659f, +0.5540622f, +0.0807535f,
+    +0.0573049f, +0.0593472f, +0.0442041f, +0.2002195f, -0.0745271f, +0.1948573f, +1.5319155f, +0.0501578f,
+    -0.0015622f, +0.2694961f, -0.7076787f, +0.1263252f, -0.2920960f, -0.6255258f, +0.0988175f, +0.0336217f,
+    +0.1256882f, +0.5123892f, +0.5751804f, -0.1301457f, -0.4129937f, -0.5923793f, +0.3226410f, +0.5474699f,
+    +0.0455123f, -0.1145478f, +0.1714049f, -0.1341238f, -0.1379683f, +0.3052277f, -0.8364419f, -0.2762734f,
+    +0.6877187f, +0.2075292f, -0.0496175f, -0.1270675f, -0.6825968f, -0.0123297f, -0.1165614f, +0.1767072f,
+    +0.1104371f, +0.4664422f, -0.1689773f, +0.1886007f, -0.4592482f, -0.5715874f, -0.0524785f, -0.0195276f,
+    +0.2813179f, +0.0245864f, +0.2075538f, -0.0289730f, +0.2073303f, +0.1101877f, +0.1168029f, +0.3021762f,
+    -0.3545831f, -0.6913102f, +0.1843739f, -0.2033370f, -0.0211030f, +0.2507362f, +0.6715090f, -0.4796348f,
+    -0.1095784f, -0.4223212f, -0.2131295f, -0.1548342f, +0.1003462f, -0.3236253f, +0.3291438f, +0.5195681f,
+    +0.1421483f, +0.2610438f, +0.2632883f, +0.5333445f, +0.2781192f, +0.2631104f, +0.3099648f, -0.3479366f,
+    -0.0314388f, -0.1424689f, -0.3067684f, -0.2333862f, -0.1912334f,
+};
+
+static void
+fq_nn_eval(const float g_in[10], const float x_band[22][12], int nb, float stereo_t_env, float sc,
+           float *dw_db_out, float *dm_db_out, float *dk_db_out, float *dfr_db_out,
+           float *dsd_db_out, float *dp_lo_out, float *dp_hi_out)
+{
+    const float *p = fq_nn_w;
+    const float *Wg1 = p; p += 100;  /* 10 x 10 */
+    const float *bg1 = p; p += 10;
+    const float *Wg2 = p; p += 40;   /* 4 x 10 */
+    const float *bg2 = p; p += 4;
+    const float *Wb1 = p; p += 256;  /* 16 x 16 */
+    const float *bb1 = p; p += 16;
+    const float *Wcv = p; p += 48;   /* 16 x 3 depthwise 1D Bark conv */
+    const float *Wb2 = p; p += 48;   /* 3 x 16 */
+    const float *bb2 = p; p += 3;
+    const float *Wfr = p; p += 4;
+    float const  bfr = *p++;
+    const float *Wsd = p; p += 8;    /* ctx[4], zn, stereo_t_env, s2m, ath_m */
+    float const  bsd = *p++;
+    const float *Wpp = p; p += 8;    /* 2 x 4 -> dp_lo, dp_hi */
+    const float *bpp = p; p += 2;
+    float   hg[10], ctx[4], hb_raw[22][16];
+    int     i, j, b;
+    int const nbc = Min(nb, 22);
+
+    for (i = 0; i < 10; i++) {
+        float   s = bg1[i];
+        const float *row = Wg1 + i * 10;
+        for (j = 0; j < 10; j++) s += row[j] * g_in[j];
+        hg[i] = tanhf(s);
+    }
+    for (i = 0; i < 4; i++) {
+        float   s = bg2[i];
+        const float *row = Wg2 + i * 10;
+        for (j = 0; j < 10; j++) s += row[j] * hg[j];
+        ctx[i] = tanhf(s);
+    }
+    {
+        float   s = bfr;
+        for (j = 0; j < 4; j++) s += Wfr[j] * ctx[j];
+        *dfr_db_out = 4.0f * sc * tanhf(s);
+    }
+    if (dp_lo_out && dp_hi_out) {
+        float   s0 = bpp[0], s1 = bpp[1];
+        for (j = 0; j < 4; j++) { s0 += Wpp[j] * ctx[j]; s1 += Wpp[4 + j] * ctx[j]; }
+        *dp_lo_out = 0.15f * sc * tanhf(s0);
+        *dp_hi_out = 0.20f * sc * tanhf(s1);
+    }
+    for (b = 0; b < nbc; b++) {
+        float   xin[16];
+        for (j = 0; j < 12; j++) xin[j] = x_band[b][j];
+        for (j = 0; j < 4; j++) xin[12 + j] = ctx[j];
+        for (i = 0; i < 16; i++) {
+            float   s = bb1[i];
+            const float *row = Wb1 + i * 16;
+            for (j = 0; j < 16; j++) s += row[j] * xin[j];
+            hb_raw[b][i] = tanhf(s);
+        }
+    }
+    for (b = 0; b < nbc; b++) {
+        int const bm = (b > 0) ? (b - 1) : 0;
+        int const bp = (b + 1 < nbc) ? (b + 1) : (nbc - 1);
+        float   hc[16], o[3];
+        for (i = 0; i < 16; i++) {
+            const float *kc = Wcv + i * 3;
+            hc[i] = tanhf(hb_raw[b][i] + kc[0] * hb_raw[bm][i] + kc[1] * hb_raw[b][i] + kc[2] * hb_raw[bp][i]);
+        }
+        for (i = 0; i < 3; i++) {
+            float   s = bb2[i];
+            const float *row = Wb2 + i * 16;
+            for (j = 0; j < 16; j++) s += row[j] * hc[j];
+            o[i] = tanhf(s);
+        }
+        dw_db_out[b] = 6.0f * sc * o[0];
+        dm_db_out[b] = 4.0f * sc * o[1];
+        dk_db_out[b] = 5.0f * sc * o[2];
+        if (dsd_db_out) {
+            float   ss = bsd + Wsd[4] * x_band[b][0] + Wsd[5] * stereo_t_env
+                             + Wsd[6] * x_band[b][9] + Wsd[7] * x_band[b][8];
+            for (j = 0; j < 4; j++) ss += Wsd[j] * ctx[j];
+            dsd_db_out[b] = 10.0f * sc * tanhf(ss);
+        }
+    }
+}
+
 /* what the masking model needs to know of the bands of one block type */
 typedef struct {
     int     ready, nb, nsf;
+    float   zb[SFBMAX];      /* center frequency in Bark */
     float   wz[SFBMAX];      /* width in Bark */
     float   w_band[SFBMAX];  /* lowpass-clipped tilted band weight for fq_build */
+    float   kap_mul[SFBMAX]; /* per-band hole-penalty multiplier (default 1.0) */
+    float   dp_lo, dp_hi;    /* per-granule dynamic p_lo / p_hi offsets from fq_nn_eval */
     int     n_eff[SFBMAX];   /* effective line count for hole penalty */
     float   hf[SFBMAX];      /* factor on the threshold from the hf_offset option */
     float   sthf[SFBMAX];    /* 0..1 Bark ramp 21.4..24.2 (~8.3..15.5 kHz) for hf_rolloff/stereo_hf */
@@ -264,6 +437,10 @@ typedef struct {
     long    nout;            /* frames written */
     double  l2_center;       /* where the last analysed frame used about its own bits */
     float   stereo_env;      /* smooth ~1s IIR envelope of ms_ener_ratio (-1 = uninitialized) */
+    float   prev_en[2][SFBMAX]; /* previous granule band energies for temporal features / hysteresis */
+    int     prev_en_ok[2];
+    unsigned char prev_coded[2][22]; /* whether band was coded nonzero in previous written granule */
+    int     prev_coded_ok;
     float   rdoq_b_ratio;    /* running EMA of (rdoq bits / raw bits) for curve calibration */
     float   est_b_ratio;     /* running EMA of (rdoq bits / est bits) for search-only Stage 1 */
     float   rdoq_D_ratio;    /* running EMA of (rdoq D / raw D) for fast coarse search */
@@ -1607,9 +1784,15 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
     u->nsf = gi->granule.sfbmax;
     u->is_short = (gi->granule.block_type == SHORT_TYPE);
     u->kappa_u = (is_side && fp->side_kappa >= 0.0f) ? fp->side_kappa : fp->kappa;
-    u->p_hi_u = (fp->stereo_p_hi > 0.0f)
-        ? (fp->p + stereo_t_env * (fp->stereo_p_hi - fp->p))
-        : 0.0f;
+    u->p_lo_u = fp->p;
+    u->p_hi_u = (fp->p_hi > 0.0f) ? fp->p_hi
+        : ((fp->stereo_p_hi > 0.0f) ? (fp->p + stereo_t_env * (fp->stereo_p_hi - fp->p)) : 0.0f);
+    if (gm != NULL && !is_side && !u->is_short && fp->nn_scale > 0.0f) {
+        if (gm->dp_lo != 0.0f)
+            u->p_lo_u = Min(Max(u->p_lo_u + gm->dp_lo, 0.72f), 1.35f);
+        if (u->p_hi_u > 0.0f && gm->dp_hi != 0.0f)
+            u->p_hi_u = Min(Max(u->p_hi_u + gm->dp_hi, 1.00f), 1.65f);
+    }
     u->hole_scale = 3.0102999566f / fp->hole_db;
     u->hole_floor = powf(10.0f, -0.1f * fp->hole_db);
     for (b = 0; b < u->nb; b++) {
@@ -1619,6 +1802,21 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
     u->start[u->nb] = j;
     }
 
+    /* Optional decoupled inter-frame vs intra-frame alpha reference scale */
+    float   xmin_ref_pow = 1.0f;
+    if (!extend && fp->alpha_band >= 0.0f && fp->alpha != fp->alpha_band) {
+        double  sw = 0.0, sl = 0.0;
+        for (b = 0; b < u->nb; b++) {
+            float const wb = use_gm ? gm->wz[b] : 1.0f;
+            if (l3_xmin[b] > 1e-20f && wb > 0.0f) {
+                sw += wb;
+                sl += wb * log((double) l3_xmin[b]);
+            }
+        }
+        if (sw > 0.0)
+            xmin_ref_pow = (float) exp((fp->alpha - fp->alpha_band) * (sl / sw));
+    }
+
     for (b = 0; b < u->nb; b++) {
         const FLOAT *const xr = gi->granule.xr + u->start[b];
         const FLOAT *const xp = xrpow + u->start[b];
@@ -1626,9 +1824,12 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
         int     n_eff;
         float   en = 0, mxp = 0, fc;
         float const xmin = extend ? u->xmin[b] : l3_xmin[b];
-        float const xa = extend ? u->xa[b] : ((fp->alpha != 0.0f) ? fq_fast_powf(xmin, fp->alpha) : 1.0f);
+        float const xa = extend ? u->xa[b]
+            : ((fp->alpha_band >= 0.0f)
+                ? (xmin_ref_pow * ((fp->alpha_band != 0.0f) ? fq_fast_powf(xmin, fp->alpha_band) : 1.0f))
+                : ((fp->alpha != 0.0f) ? fq_fast_powf(xmin, fp->alpha) : 1.0f));
         float   inv_xmin, inv_en, wxa, kn_b;
-        float const p_base = fp->p, p_hi_u = u->p_hi_u, hole_p = fp->hole_p;
+        float const p_base = u->p_lo_u, p_hi_u = u->p_hi_u, hole_p = fp->hole_p;
         float const h_scale = u->hole_scale, h_floor = u->hole_floor;
         float   ax[SAMPLES_PER_GRANULE];
         int     i, k, s0, ix0[SAMPLES_PER_GRANULE], ix2[SAMPLES_PER_GRANULE], extra = 0;
@@ -1712,7 +1913,7 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
         inv_xmin = 1.0f / xmin;
         inv_en = (en > 0.0f) ? (1.0f / en) : 0.0f;
         wxa = u->w[b] * xa;
-        kn_b = u->kappa_u * (float) n_eff;
+        kn_b = u->kappa_u * (float) n_eff * (use_gm ? gm->kap_mul[b] : 1.0f);
         has_pen_b = (kn_b > 0.0f && en > xmin);
         u->xmin[b] = xmin;
         u->xa[b] = xa;
@@ -1843,8 +2044,8 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
                         }
                     }
                 }
-                /* wider dead zones only pay at very low bitrates (< 64 kbps); at >= 64 kbps line-level RDOQ subsumes them */
-                if (mx0 <= dzmax && (fp->rho1 > 0 || fp->rho2 > 0) && (gfc->cfg.avg_bitrate < 64 || gfc->cfg.avg_bitrate <= 0)) {
+                /* wider dead zones provide better rate-distortion candidates for small-amplitude bands */
+                if (mx0 <= dzmax && (fp->rho1 > 0 || fp->rho2 > 0)) {
                     if (fp->rho2 > 0) {
                         int     v2_ok = 0;
                         fq_quant_band_two(xp, n, s, mxp, fp->rho1, fp->rho2, ix0, ix2, ix, &mxv[0], &mxv[1], same);
@@ -4207,10 +4408,11 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
     unsigned char has_pen[SFBMAX];
     float const lam_pen = (fp->hole_lam_cap > 0.0f && lambda > fp->hole_lam_cap) ? fp->hole_lam_cap : lambda;
     float const lpks = lam_pen * ks;
-    float const p_base = fp->p, p_hi_u = u->p_hi_u, hole_p = fp->hole_p;
+    float const p_base = u->p_lo_u, p_hi_u = u->p_hi_u, hole_p = fp->hole_p;
     float const h_scale = u->hole_scale, h_floor = u->hole_floor;
     int const convex_ok = (p_base >= 1.0f && (p_hi_u <= 0.0f || p_hi_u >= p_base));
     int const concave_ok = (p_base > 0.0f && p_base <= 1.0f && (p_hi_u <= 0.0f || (p_hi_u >= p_base && p_hi_u <= 1.0f)));
+    int const piecewise_ok = (!convex_ok && !concave_ok && p_base > 0.0f && p_base <= 1.0f && p_hi_u >= 1.0f);
     float   tot_D = 0, tot_pen = 0, orig_D, orig_J;
     int     b, i, orig_huff, bigv, c1_end, orig_c1_end, r0_end, r1_end;
     int     have_final_huff = 0, cached_final_huff = 0, any_chg = 0, have_hc = 0;
@@ -4358,13 +4560,12 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
             int const tbl = gi->huffman.table_select[reg];
             int const qmax = fq_tbl_max(tbl);
             const uint8_t *hlen;
-            int     xlen, is_esc, db_11_00;
+            int     xlen, is_esc;
             if (rs >= re || tbl == 0 || tbl >= 32 || !ht[tbl].hlen || ht[tbl].xlen == 0)
                 continue;
             hlen = ht[tbl].hlen;
             xlen = (int) ht[tbl].xlen;
             is_esc = (tbl >= 16);
-            db_11_00 = (int) hlen[0] - (int) hlen[(is_esc ? 16 : xlen) + 1];
             for (i = rs; i < re; i += 2) {
                 int     lane;
                 if (ix[i] == 0 && ix[i + 1] == 0) {
@@ -4454,6 +4655,27 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
                                     if (lb_dD + lambda * (float) db >= best_dJ)
                                         continue;
                                 }
+                                else if (piecewise_ok && noise[bb] > 0.0f) {
+                                    float const n_cur = noise[bb], n_new = n_cur + dnoise, xm = u->xmin[bb];
+                                    if (n_cur <= xm && n_new <= xm) {
+                                        if (dnoise > 0.0f) {
+                                            float const need = best_dJ - lambda * (float) db - pen_lb;
+                                            if (need <= 0.0f)
+                                                continue;
+                                            if (0.998f * dist[bb] * p_base * dnoise >= need * (n_cur + (1.0f - p_base) * dnoise))
+                                                continue;
+                                        }
+                                        else if (dnoise < 0.0f) {
+                                            if (1.002f * dist[bb] * dnoise + (lambda * (float) db + pen_lb - best_dJ) * n_cur >= 0.0f)
+                                                continue;
+                                        }
+                                    }
+                                    else if (n_cur >= xm && n_new >= xm && no_pen_gain) {
+                                        float const lb_dD = (p_hi_u * dist[bb] / n_cur) * dnoise * (dnoise > 0.0f ? 0.995f : 1.005f);
+                                        if (lb_dD + lambda * (float) db >= best_dJ)
+                                            continue;
+                                    }
+                                }
                             }
                             nn = Max(0.0f, noise[bb] + dnoise);
                             ne = Max(0.0f, eq[bb] + deq);
@@ -4484,42 +4706,51 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
                             dD_dn[bb] = (best_noise > 0.0f) ? (((p_hi_u > 0.0f && best_noise > u->xmin[bb]) ? p_hi_u : p_base) * best_dist / best_noise) : 0.0f;
                     }
                 }
-                /* atomic joint-pair (1,1) -> (0,0) check */
-                if (ix[i] == 1 && ix[i + 1] == 1) {
+                /* Joint 2D pair RDOQ (catches (1,1)->(0,0), (2,1)->(1,1), (2,2)->(1,1), etc.) */
+                if (ix[i] <= 4 && ix[i + 1] <= 4 && (ix[i] | ix[i + 1]) > 0) {
                     int const b0 = b_of[i], b1 = b_of[i + 1];
                     if (b0 >= 0 && b0 == b1) {
-                        float const ax0 = ax_arr[i], ax1 = ax_arr[i + 1];
-                        float const qv = pow43[1] * step[b0];
-                        float const dn2 = (ax0 * ax0 - (ax0 - qv) * (ax0 - qv)) + (ax1 * ax1 - (ax1 - qv) * (ax1 - qv));
-                        int     skip_p1b = 0;
-                        if (concave_ok && noise[b0] > 0.0f && dn2 > 0.0f) {
-                            float const need = -1e-7f - lambda * (float) db_11_00;
-                            if (need <= 0.0f)
-                                skip_p1b = 1;
-                            else {
-                                float const pe = (p_hi_u > 0.0f && noise[b0] > u->xmin[b0]) ? p_hi_u : p_base;
-                                if (0.998f * dist[b0] * pe * dn2 >= need * (noise[b0] + (1.0f - pe) * dn2))
-                                    skip_p1b = 1;
+                        int const q0i = ix[i], q1i = ix[i + 1];
+                        int const base_b = fq_pair_bits(tbl, q0i, q1i);
+                        float const ax0 = ax_arr[i], ax1 = ax_arr[i + 1], stp = step[b0];
+                        float const qo0 = pow43[q0i] * stp, qo1 = pow43[q1i] * stp;
+                        float const eo0 = (ax0 - qo0) * (ax0 - qo0) + (ax1 - qo1) * (ax1 - qo1);
+                        float const qq0 = qo0 * qo0 + qo1 * qo1;
+                        float   best_dJ = -1e-7f, best_nn = 0, best_ne = 0, best_nd = 0, best_np = 0;
+                        int     bq0 = q0i, bq1 = q1i, a0, a1;
+                        int const lo0 = q0i > 0 ? q0i - 1 : 0, hi0 = q0i < qmax ? q0i + 1 : qmax;
+                        int const lo1 = q1i > 0 ? q1i - 1 : 0, hi1 = q1i < qmax ? q1i + 1 : qmax;
+                        for (a0 = lo0; a0 <= hi0; a0++) {
+                            float const qn0 = pow43[a0] * stp;
+                            float const e0 = (ax0 - qn0) * (ax0 - qn0);
+                            float const q0s = qn0 * qn0;
+                            for (a1 = lo1; a1 <= hi1; a1++) {
+                                if (a0 == q0i || a1 == q1i)
+                                    continue; /* 1D moves already checked above */
+                                {
+                                    int const db = fq_pair_bits(tbl, a0, a1) - base_b;
+                                    float const qn1 = pow43[a1] * stp;
+                                    float const nn = Max(0.0f, noise[b0] + (e0 + (ax1 - qn1) * (ax1 - qn1)) - eo0);
+                                    float const ne = Max(0.0f, eq[b0] + (q0s + qn1 * qn1) - qq0);
+                                    float const nd = fq_dist_fast(p_base, p_hi_u, u->wxa[b0], nn, u->inv_xmin[b0]);
+                                    float const np = has_pen[b0] ? fq_hole_pen_fast(u->kn[b0], hole_p, h_scale, h_floor, ne, u->en[b0], u->inv_en[b0]) : 0.0f;
+                                    float const dJ = (nd - dist[b0]) + lpks * (np - pen[b0]) + lambda * (float) db;
+                                    if (dJ < best_dJ) {
+                                        best_dJ = dJ; bq0 = a0; bq1 = a1;
+                                        best_nn = nn; best_ne = ne; best_nd = nd; best_np = np;
+                                    }
+                                }
                             }
                         }
-                        else if (convex_ok && dD_dn[b0] * dn2 * 0.995f + lambda * (float) db_11_00 >= -1e-7f)
-                            skip_p1b = 1;
-                        if (!skip_p1b) {
-                            float const nn = Max(0.0f, noise[b0] + dn2);
-                            float const ne = Max(0.0f, eq[b0] - 2.0f * qv * qv);
-                            float const nd = fq_dist_fast(p_base, p_hi_u, u->wxa[b0], nn, u->inv_xmin[b0]);
-                            float const np = has_pen[b0] ? fq_hole_pen_fast(u->kn[b0], hole_p, h_scale, h_floor, ne, u->en[b0], u->inv_en[b0]) : 0.0f;
-                            float const dJ = (nd - dist[b0]) + lpks * (np - pen[b0]) + lambda * (float) db_11_00;
-                            if (dJ < -1e-7f) {
-                                ix[i] = ix[i + 1] = 0;
-                                any_chg = 1;
-                                if (b0 < SBMAX_l) dirty_b |= (1u << b0);
-                                tot_D += nd - dist[b0];
-                                tot_pen += np - pen[b0];
-                                noise[b0] = nn; eq[b0] = ne; dist[b0] = nd; pen[b0] = np;
-                                if (convex_ok)
-                                    dD_dn[b0] = (nn > 0.0f) ? (((p_hi_u > 0.0f && nn > u->xmin[b0]) ? p_hi_u : p_base) * nd / nn) : 0.0f;
-                            }
+                        if (bq0 != q0i || bq1 != q1i) {
+                            ix[i] = bq0; ix[i + 1] = bq1;
+                            any_chg = 1;
+                            if (b0 < SBMAX_l) dirty_b |= (1u << b0);
+                            tot_D += best_nd - dist[b0];
+                            tot_pen += best_np - pen[b0];
+                            noise[b0] = best_nn; eq[b0] = best_ne; dist[b0] = best_nd; pen[b0] = best_np;
+                            if (convex_ok)
+                                dD_dn[b0] = (best_nn > 0.0f) ? (((p_hi_u > 0.0f && best_nn > u->xmin[b0]) ? p_hi_u : p_base) * best_nd / best_nn) : 0.0f;
                         }
                     }
                 }
@@ -4595,6 +4826,90 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
                     pen[bb] = np;
                     if (convex_ok)
                         dD_dn[bb] = (nn > 0.0f) ? (((p_hi_u > 0.0f && nn > u->xmin[bb]) ? p_hi_u : p_base) * nd / nn) : 0.0f;
+                }
+            }
+            /* Exact joint subset drop across active lanes of the count1 4-tuple */
+            {
+                int     nz_l[4], nz_n = 0;
+                for (lane = 0; lane < 4; lane++)
+                    if (b_of[i + lane] >= 0 && ix[i + lane] == 1)
+                        nz_l[nz_n++] = lane;
+                if (nz_n >= 2) {
+                    int const p_old = ((ix[i] * 2 + ix[i + 1]) * 2 + ix[i + 2]) * 2 + ix[i + 3];
+                    int const b_old = (int) tc1[p_old];
+                    int     sub, best_sub = -1;
+                    float   best_dJ = -1e-7f;
+                    int const nsub = (1 << nz_n) - 1;
+                    for (sub = 0; sub < nsub; sub++) {
+                        int const pc = (sub & 1) + ((sub >> 1) & 1) + ((sub >> 2) & 1) + ((sub >> 3) & 1);
+                        if (pc == nz_n - 1)
+                            continue; /* single-lane drops already tested above */
+                        {
+                            int     p_new = p_old, k_l, nb_chg = 0, b_chg[4];
+                            float   dn_b[4] = { 0, 0, 0, 0 }, de_b[4] = { 0, 0, 0, 0 };
+                            float   dD_s = 0.0f, dP_s = 0.0f, dJ_s;
+                            int     db;
+                            for (k_l = 0; k_l < nz_n; k_l++) {
+                                if (!((sub >> k_l) & 1)) {
+                                    int const ln = nz_l[k_l], idx = i + ln, bb = b_of[idx];
+                                    float const ax = ax_arr[idx], qv = step[bb];
+                                    float const dn = ax * ax - (ax - qv) * (ax - qv);
+                                    float const de = -(qv * qv);
+                                    int     bi, found = -1;
+                                    p_new ^= (1 << (3 - ln));
+                                    for (bi = 0; bi < nb_chg; bi++)
+                                        if (b_chg[bi] == bb) { found = bi; break; }
+                                    if (found < 0) { found = nb_chg++; b_chg[found] = bb; }
+                                    dn_b[found] += dn;
+                                    de_b[found] += de;
+                                }
+                            }
+                            db = (int) tc1[p_new] - b_old;
+                            for (k_l = 0; k_l < nb_chg; k_l++) {
+                                int const bb = b_chg[k_l];
+                                float const nn = Max(0.0f, noise[bb] + dn_b[k_l]);
+                                float const ne = Max(0.0f, eq[bb] + de_b[k_l]);
+                                float const nd = fq_dist_fast(p_base, p_hi_u, u->wxa[bb], nn, u->inv_xmin[bb]);
+                                float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                dD_s += nd - dist[bb];
+                                dP_s += np - pen[bb];
+                            }
+                            dJ_s = dD_s + lpks * dP_s + lambda * (float) db;
+                            if (dJ_s < best_dJ) {
+                                best_dJ = dJ_s;
+                                best_sub = sub;
+                            }
+                        }
+                    }
+                    if (best_sub >= 0) {
+                        int     k_l, nb_chg = 0, b_chg[4];
+                        for (k_l = 0; k_l < nz_n; k_l++) {
+                            if (!((best_sub >> k_l) & 1)) {
+                                int const ln = nz_l[k_l], idx = i + ln, bb = b_of[idx];
+                                float const ax = ax_arr[idx], qv = step[bb];
+                                int     bi, found = 0;
+                                ix[idx] = 0;
+                                any_chg = 1;
+                                if (bb < SBMAX_l) dirty_b |= (1u << bb);
+                                noise[bb] = Max(0.0f, noise[bb] + ax * ax - (ax - qv) * (ax - qv));
+                                eq[bb] = Max(0.0f, eq[bb] - qv * qv);
+                                for (bi = 0; bi < nb_chg; bi++)
+                                    if (b_chg[bi] == bb) { found = 1; break; }
+                                if (!found) b_chg[nb_chg++] = bb;
+                            }
+                        }
+                        for (k_l = 0; k_l < nb_chg; k_l++) {
+                            int const bb = b_chg[k_l];
+                            float const nd = fq_dist_fast(p_base, p_hi_u, u->wxa[bb], noise[bb], u->inv_xmin[bb]);
+                            float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, eq[bb], u->en[bb], u->inv_en[bb]) : 0.0f;
+                            tot_D += nd - dist[bb];
+                            tot_pen += np - pen[bb];
+                            dist[bb] = nd;
+                            pen[bb] = np;
+                            if (convex_ok)
+                                dD_dn[bb] = (noise[bb] > 0.0f) ? (((p_hi_u > 0.0f && noise[bb] > u->xmin[bb]) ? p_hi_u : p_base) * nd / noise[bb]) : 0.0f;
+                        }
+                    }
                 }
             }
         }
@@ -6723,8 +7038,8 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                         u_bits[gr][ch] = gi->huffman.part2_3_length + gi->quant.part2_length;
                     }
                 }
-            /* Run RDOQ Pass 4 (4a big_values->count1 pull + 4b table-class cliff clamping) at very low bitrates (< 64 kbps) */
-            if (fp->rdoq > 0 && (cfg->avg_bitrate < 64 || cfg->avg_bitrate <= 0)) {
+            /* Run RDOQ Pass 4 (4a big_values->count1 pull + 4b table-class cliff clamping) */
+            if (fp->rdoq > 0) {
                 for (ch = 0; ch < cfg->channels_out; ch++) {
                     for (gr = 0; gr < cfg->mode_gr; gr++) {
                         gr_info *const gi = &f->tt[gr][ch];
@@ -6768,7 +7083,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                 } \
                                 noise_b[b__] = nb__; \
                                 eq_b[b__] = eb__; \
-                                dist_b[b__] = fq_dist_fast(fp->p, u->p_hi_u, u->wxa[b__], nb__, u->inv_xmin[b__]); \
+                                dist_b[b__] = fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[b__], nb__, u->inv_xmin[b__]); \
                                 pen_b[b__] = has_pen[b__] ? fq_hole_pen_fast(u->kn[b__], fp->hole_p, u->hole_scale, u->hole_floor, eb__, u->en[b__], u->inv_en[b__]) : 0.0f; \
                                 band_ready |= (1ULL << b__); \
                             } \
@@ -6814,7 +7129,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                         qnew_v = pow43[1] * step_b[bb];
                                         nn = Max(0.0f, tnoise[bb] + (ax - qnew_v) * (ax - qnew_v) - (ax - qold_v) * (ax - qold_v));
                                         ne = Max(0.0f, teq[bb] + qnew_v * qnew_v - qold_v * qold_v);
-                                        nd = fq_dist_fast(fp->p, u->p_hi_u, u->wxa[bb], nn, u->inv_xmin[bb]);
+                                        nd = fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[bb], nn, u->inv_xmin[bb]);
                                         np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
                                         dD += nd - tdist[bb];
                                         dpen += np - tpen[bb];
@@ -6926,7 +7241,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                             qnew_v = pow43[cap] * step_b[bb];
                                             nn = Max(0.0f, tnoise[bb] + (ax - qnew_v) * (ax - qnew_v) - (ax - qold_v) * (ax - qold_v));
                                             ne = Max(0.0f, teq[bb] + qnew_v * qnew_v - qold_v * qold_v);
-                                            nd = fq_dist_fast(fp->p, u->p_hi_u, u->wxa[bb], nn, u->inv_xmin[bb]);
+                                            nd = fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[bb], nn, u->inv_xmin[bb]);
                                             np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
                                             dD += nd - tdist[bb];
                                             dpen += np - tpen[bb];
@@ -7040,7 +7355,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                 ax_b[ii_b] = fabsf(xr_b[ii_b]);
 #endif
                             n_old = fq_noise_band_ax_mx(ax_b, ix_b, n, s_old, hc->bm[b], &eq_old);
-                            d_old = fq_dist_fast(fp->p, u->p_hi_u, u->wxa[b], n_old, u->inv_xmin[b]);
+                            d_old = fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[b], n_old, u->inv_xmin[b]);
                             p_old = has_pen_b ? fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_old, u->en[b], u->inv_en[b]) : 0.0f;
                             memcpy(saved_ix, ix_b, n * sizeof(int));
                             for (dsf = -1; dsf <= 1; dsf += 2) {
@@ -7059,7 +7374,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                 mx = fq_quant_noise_fits(xp_b, ax_b, n, s_new, u->mxp[b], ix_b, &n_new, &eq_new);
                                 if (!memcmp(ix_b, saved_ix, n * sizeof(int)))
                                     continue;
-                                d_new = fq_dist_fast(fp->p, u->p_hi_u, u->wxa[b], n_new, u->inv_xmin[b]);
+                                d_new = fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[b], n_new, u->inv_xmin[b]);
                                 p_new = has_pen_b ? fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_new, u->en[b], u->inv_en[b]) : 0.0f;
                                 d_dp = (d_new - d_old) + lam_pen * (p_new - p_old);
                                 /* Conservative lower-bound prune before updating Huffman cache:
@@ -7204,6 +7519,216 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                 if (!any_imp)
                     break;
             }
+            /* Scalefac_compress (slen1/slen2) drop search: save 5-11 bits/granule by clamping 1-3 outlier scalefactors */
+            {
+                for (ch = 0; ch < cfg->channels_out; ch++) {
+                    for (gr = 0; gr < cfg->mode_gr; gr++) {
+                        gr_info *const gi = &f->tt[gr][ch];
+                        fq_unit const *const u = &f->units[gr * 2 + ch];
+                        int const mult = 2 << gi->quant.scalefac_scale;
+                        int     comp_cur = gi->quant.scalefac_compress;
+                        int     n1_u = 11, n2_u = 10, grp;
+                        if (!u->active || gi->granule.block_type != NORM_TYPE || gi->granule.max_nonzero_coeff <= 0)
+                            continue;
+                        if (gr == 1 && f->share[ch]) {
+                            n1_u = ((f->share[ch] & 1) ? 0 : 6) + ((f->share[ch] & 2) ? 0 : 5);
+                            n2_u = ((f->share[ch] & 4) ? 0 : 5) + ((f->share[ch] & 8) ? 0 : 5);
+                        }
+                        for (grp = 0; grp < 2; grp++) {
+                            int const b_lo = grp == 0 ? 0 : 11;
+                            int const b_hi = grp == 0 ? Min(11, u->nsf) : u->nsf;
+                            int const sl_cur = grp == 0 ? fq_slen1[comp_cur] : fq_slen2[comp_cur];
+                            int const n_u = grp == 0 ? n1_u : n2_u;
+                            int     sl_try, cap_try, b, cnt_over = 0, over_b[4], new_comp = -1, new_p2 = 999, ii;
+                            int     other_max = 0;
+                            if (sl_cur <= 0 || n_u == 0)
+                                continue;
+                            sl_try = sl_cur - 1;
+                            cap_try = grp == 0 ? fq_cap1[sl_try] : fq_cap2[sl_try];
+                            for (b = 0; b < u->nsf; b++) {
+                                int const cl = b < 6 ? 0 : b < 11 ? 1 : b < 16 ? 2 : 3;
+                                if (gr == 1 && ((f->share[ch] >> cl) & 1))
+                                    continue;
+                                if (b < b_lo || b >= b_hi) {
+                                    if (gi->quant.scalefac[b] > other_max)
+                                        other_max = gi->quant.scalefac[b];
+                                }
+                            }
+                            for (ii = 0; ii < 16; ii++) {
+                                int const c1 = fq_cap1[fq_slen1[ii]], c2 = fq_cap2[fq_slen2[ii]];
+                                int const ok_g = (grp == 0) ? (c1 >= cap_try && fq_slen1[ii] <= sl_try && c2 >= other_max)
+                                                            : (c2 >= cap_try && fq_slen2[ii] <= sl_try && c1 >= other_max);
+                                int const p2 = fq_slen1[ii] * n1_u + fq_slen2[ii] * n2_u;
+                                if (ok_g && p2 < new_p2) { new_p2 = p2; new_comp = ii; }
+                            }
+                            if (new_comp < 0 || new_p2 >= gi->quant.part2_length)
+                                continue;
+                            for (b = b_lo; b < b_hi; b++) {
+                                int const cl = b < 6 ? 0 : b < 11 ? 1 : b < 16 ? 2 : 3;
+                                if (gi->quant.scalefac[b] > cap_try) {
+                                    if ((f->share[ch] >> cl) & 1) { cnt_over = 99; break; }
+                                    if (cnt_over < 4) over_b[cnt_over] = b;
+                                    cnt_over++;
+                                }
+                            }
+                            if (cnt_over == 0 || cnt_over > 3)
+                                continue;
+                            {
+                                int     saved_ix_all[SAMPLES_PER_GRANULE], k_o;
+                                fq_hcache saved_hc = hc_u[gr][ch];
+                                float   dD_tot = 0.0f, dP_tot = 0.0f;
+                                int     ok_q = 1;
+                                memcpy(saved_ix_all, gi->quant.l3_enc, SAMPLES_PER_GRANULE * sizeof(int));
+                                for (k_o = 0; k_o < cnt_over; k_o++) {
+                                    int const bb = over_b[k_o];
+                                    int const n = gi->granule.width[bb], st_b = u->start[bb];
+                                    int    *const ix_b = gi->quant.l3_enc + st_b;
+                                    const FLOAT *const xr_b = gi->granule.xr + st_b;
+                                    const FLOAT *const xp_b = f->xrpow[gr][ch] + st_b;
+                                    float   ax_b[SAMPLES_PER_GRANULE], eq_o, n_o, eq_n, n_n, d_o, d_n, p_o, p_n;
+                                    int     s_o = gi->quant.global_gain - mult * (gi->quant.scalefac[bb] + (gi->quant.preflag ? pretab[bb] : 0));
+                                    int     s_n = gi->quant.global_gain - mult * (cap_try + (gi->quant.preflag ? pretab[bb] : 0));
+                                    int const hp = (u->kappa_u > 0.0f && u->n_eff[bb] > 0 && u->en[bb] > u->xmin[bb]);
+                                    int     ii_b;
+                                    if (s_o < -FQ_SOFF) s_o = -FQ_SOFF;
+                                    if (s_o >= 300) s_o = 299;
+                                    if (s_n < -FQ_SOFF || s_n >= 300 || u->mxp[bb] * fq_istep[s_n + FQ_SOFF] > 8190.0f) { ok_q = 0; break; }
+                                    for (ii_b = 0; ii_b < n; ii_b++) ax_b[ii_b] = fabsf(xr_b[ii_b]);
+                                    n_o = fq_noise_band_ax_mx(ax_b, ix_b, n, s_o, hc_u[gr][ch].bm[bb], &eq_o);
+                                    d_o = fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[bb], n_o, u->inv_xmin[bb]);
+                                    p_o = hp ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, eq_o, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                    (void) fq_quant_noise_fits(xp_b, ax_b, n, s_n, u->mxp[bb], ix_b, &n_n, &eq_n);
+                                    d_n = fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[bb], n_n, u->inv_xmin[bb]);
+                                    p_n = hp ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, eq_n, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                    dD_tot += (d_n - d_o);
+                                    dP_tot += (p_n - p_o);
+                                    fq_hcache_update_band(&hc_u[gr][ch], gi->quant.l3_enc, sfb_l, bb);
+                                }
+                                if (ok_q) {
+                                    fq_hlayout lo_try;
+                                    int const nh = fq_huff_bits_cached(gfc, gi, &hc_u[gr][ch], &lo_try);
+                                    int const new_ub = nh + new_p2;
+                                    int const new_tot = cur_bits - u_bits[gr][ch] + new_ub;
+                                    int const new_sh = (f->mean_bits >= new_tot) ? (f->mean_bits - new_tot) / 8 : -((new_tot - f->mean_bits + 7) / 8);
+                                    int const new_r = r0 + new_sh;
+                                    if (new_ub <= MAX_BITS_PER_CHANNEL && new_r >= 0) {
+                                        float const new_V = Vfut[new_r > rcap ? rcap : new_r];
+                                        if (dD_tot + lam_pen * dP_tot + (new_V - cur_V) < -1e-6f) {
+                                            for (k_o = 0; k_o < cnt_over; k_o++)
+                                                gi->quant.scalefac[over_b[k_o]] = cap_try;
+                                            gi->quant.scalefac_compress = new_comp;
+                                            gi->quant.part2_length = new_p2;
+                                            comp_cur = new_comp;
+                                            cur_D += dD_tot;
+                                            cur_bits = new_tot;
+                                            cur_r = new_r;
+                                            cur_V = new_V;
+                                            u_bits[gr][ch] = new_ub;
+                                            lo_u[gr][ch] = lo_try;
+                                            continue;
+                                        }
+                                    }
+                                }
+                                memcpy(gi->quant.l3_enc, saved_ix_all, SAMPLES_PER_GRANULE * sizeof(int));
+                                hc_u[gr][ch] = saved_hc;
+                            }
+                        }
+                    }
+                }
+            }
+            /* Post-sf_polish RDOQ pass: re-runs line-level RDOQ under updated scalefactors & Huffman tables */
+            if (fp->rdoq > 0) {
+                for (ch = 0; ch < cfg->channels_out; ch++) {
+                    for (gr = 0; gr < cfg->mode_gr; gr++) {
+                        gr_info *const gi = &f->tt[gr][ch];
+                        fq_unit const *const u = &f->units[gr * 2 + ch];
+                        int     saved_ix[SAMPLES_PER_GRANULE], b, new_ub, new_tot, new_sh, new_r, hc_ok_try = 0;
+                        fq_choice c_cur;
+                        fq_hcache hc_try;
+                        fq_hlayout lo_try;
+                        float   d_old_u = 0.0f, p_old_u = 0.0f, d_new_u = 0.0f, p_new_u = 0.0f;
+                        int const mult = 2 << gi->quant.scalefac_scale;
+                        if (!u->active || gi->granule.block_type != NORM_TYPE || gi->granule.max_nonzero_coeff <= 0)
+                            continue;
+                        memset(&c_cur, 0, sizeof(c_cur));
+                        c_cur.g = gi->quant.global_gain;
+                        c_cur.scale = gi->quant.scalefac_scale;
+                        c_cur.pre = gi->quant.preflag;
+                        c_cur.comp = gi->quant.scalefac_compress;
+                        c_cur.estbits = u_bits[gr][ch] + 16;
+                        for (b = 0; b < u->nb; b++) {
+                            int     s = c_cur.g, ii_b;
+                            float   ax_b[SAMPLES_PER_GRANULE], eq_b, n_b;
+                            int const n = gi->granule.width[b], st_b = u->start[b];
+                            int const hp = (u->kappa_u > 0.0f && u->n_eff[b] > 0 && u->en[b] > u->xmin[b]);
+                            if (b < u->nsf) {
+                                c_cur.sf[b] = gi->quant.scalefac[b];
+                                s -= mult * (c_cur.sf[b] + (c_cur.pre ? pretab[b] : 0));
+                            }
+                            if (s < -FQ_SOFF) s = -FQ_SOFF;
+                            if (s >= 300) s = 299;
+                            c_cur.k[b] = (b < SBMAX_l && hc_u[gr][ch].bm[b] == 0) ? 0 : 1;
+                            if (c_cur.k[b] == 0) {
+                                d_old_u += u->dz[b];
+                                if (hp) p_old_u += u->pz[b];
+                            }
+                            else {
+                                for (ii_b = 0; ii_b < n; ii_b++) ax_b[ii_b] = fabsf(gi->granule.xr[st_b + ii_b]);
+                                n_b = fq_noise_band_ax_mx(ax_b, gi->quant.l3_enc + st_b, n, s, b < SBMAX_l ? hc_u[gr][ch].bm[b] : 99, &eq_b);
+                                d_old_u += fq_dist_fast(u->p_lo_u, u->p_hi_u, u->wxa[b], n_b, u->inv_xmin[b]);
+                                if (hp) p_old_u += fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_b, u->en[b], u->inv_en[b]);
+                            }
+                        }
+                        c_cur.D = d_old_u;
+                        memcpy(saved_ix, gi->quant.l3_enc, SAMPLES_PER_GRANULE * sizeof(int));
+                        new_ub = fq_rdoq(gfc, fp, gi, u, &c_cur, f->xrpow[gr][ch], lam_use, 1.0f, &d_new_u, 0, &hc_try, &lo_try, &hc_ok_try);
+                        if (!memcmp(saved_ix, gi->quant.l3_enc, SAMPLES_PER_GRANULE * sizeof(int)))
+                            continue;
+                        for (b = 0; b < u->nb; b++) {
+                            int const hp = (u->kappa_u > 0.0f && u->n_eff[b] > 0 && u->en[b] > u->xmin[b]);
+                            if (!hp)
+                                continue;
+                            {
+                                int     s = c_cur.g, ii_b;
+                                int const n = gi->granule.width[b], st_b = u->start[b];
+                                float   eq_b = 0.0f, stp;
+                                if (b < u->nsf) s -= mult * (c_cur.sf[b] + (c_cur.pre ? pretab[b] : 0));
+                                if (s < -FQ_SOFF) s = -FQ_SOFF;
+                                if (s >= 300) s = 299;
+                                stp = fq_step[s + FQ_SOFF];
+                                for (ii_b = 0; ii_b < n; ii_b++) {
+                                    float const q = pow43[gi->quant.l3_enc[st_b + ii_b]] * stp;
+                                    eq_b += q * q;
+                                }
+                                p_new_u += fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_b, u->en[b], u->inv_en[b]);
+                            }
+                        }
+                        new_tot = cur_bits - u_bits[gr][ch] + new_ub;
+                        new_sh = (f->mean_bits >= new_tot) ? (f->mean_bits - new_tot) / 8 : -((new_tot - f->mean_bits + 7) / 8);
+                        new_r = r0 + new_sh;
+                        if (new_ub <= MAX_BITS_PER_CHANNEL && new_r >= 0) {
+                            float const new_V = Vfut[new_r > rcap ? rcap : new_r];
+                            if ((d_new_u - d_old_u) + lam_pen * (p_new_u - p_old_u) + (new_V - cur_V) < -1e-6f) {
+                                cur_D += (d_new_u - d_old_u);
+                                cur_bits = new_tot;
+                                cur_r = new_r;
+                                cur_V = new_V;
+                                u_bits[gr][ch] = new_ub;
+                                if (hc_ok_try) {
+                                    hc_u[gr][ch] = hc_try;
+                                    lo_u[gr][ch] = lo_try;
+                                }
+                                else {
+                                    fq_hcache_init(&hc_u[gr][ch], gi->quant.l3_enc, sfb_l);
+                                    (void) fq_huff_bits_cached(gfc, gi, &hc_u[gr][ch], &lo_u[gr][ch]);
+                                }
+                                continue;
+                            }
+                        }
+                        memcpy(gi->quant.l3_enc, saved_ix, SAMPLES_PER_GRANULE * sizeof(int));
+                    }
+                }
+            }
             best_bits = cur_bits;
             best_D = cur_D;
         }
@@ -7306,7 +7831,9 @@ fq_geom_init(const lame_internal_flags * gfc, const flame_params_t * fp, const g
             win[b] = 1 + (b - nl) % 3;
         }
         z[b] = fq_bark(0.5f * (lo + hi));
+        g->zb[b] = z[b];
         g->wz[b] = fq_bark(hi) - fq_bark(lo);
+        g->kap_mul[b] = 1.0f;
         hi_clip = (lp_hz > 0.0f && hi > lp_hz) ? Max(lo, lp_hz) : hi;
         g->w_band[b] = (fq_bark(hi_clip) - fq_bark(lo)) * (is_short ? (1.0f / 3.0f) : 1.0f);
         fc = 0.5f * (lo + hi_clip);
@@ -7335,6 +7862,8 @@ fq_geom_init(const lame_internal_flags * gfc, const flame_params_t * fp, const g
             /* the windows of a short block do not mask each other here */
             g->S[b][k] = (win[k] == win[b] && a < 80) ? powf(10.0f, -0.1f * a) : 0.0f;
         }
+    g->dp_lo = 0.0f;
+    g->dp_hi = 0.0f;
     g->nb = nb;
     g->nsf = nsf;
     g->ready = 1;
@@ -7435,6 +7964,8 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
 
     f->mode_ext = mode_ext;
     for (gr = 0; gr < cfg->mode_gr; gr++) {
+        float   mid_dsd_db[22];
+        int     mid_dsd_nb = 0;
         if (mode_ext == MPG_MD_MS_LR)
             ms_convert(&gfc->l3_side, gr);
         for (ch = 0; ch < cfg->channels_out; ch++) {
@@ -7474,13 +8005,160 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                         int     b;
                         if (um->active && um->nb == gi->granule.psymax)
                             for (b = 0; b < um->nb; b++) {
-                                float const t = st->side_mask * (b < nlow ? FQ_SIDEMASK_LOW : 1.0f) * um->en[b];
-                                if (l3_xmin[b] < t)
-                                    l3_xmin[b] = t;
+                                float   sm = st->side_mask * (b < nlow ? FQ_SIDEMASK_LOW : 1.0f);
+                                if (b < mid_dsd_nb)
+                                    sm *= powf(10.0f, 0.1f * mid_dsd_db[b]);
+                                {
+                                    float const t = sm * um->en[b];
+                                    if (l3_xmin[b] < t)
+                                        l3_xmin[b] = t;
+                                }
                             }
                     }
-                    cfg->hf_masking_cap = orig_hfcap;
-                    fq_build(gfc, &st->p, gm, gi, l3_xmin, f->xrpow[gr][ch], u, (float) pow(2.0, f->l2_floor), 0, is_side, stereo_t_env);
+                    /* Embedded neural perceptual model + anti-birdie temporal band hysteresis (long blocks) */
+                    {
+                        float   cur_en_t[SFBMAX], w_save[SFBMAX];
+                        int     did_w_mod = 0, did_kap_mod = 0, b_t;
+                        int const need_nn = (st->p.nn_scale > 0.0f) && gi->granule.block_type != SHORT_TYPE && gm->ready && gi->granule.psymax <= 22;
+                        if ((st->p.hyst != 0.0f || need_nn) && gi->granule.block_type != SHORT_TYPE && gm->ready) {
+                            int     jj_t = 0;
+                            float   tonal_b[22];
+                            int const nb_t = gi->granule.psymax;
+                            for (b_t = 0; b_t < nb_t; b_t++) {
+                                int const nw = gi->granule.width[b_t];
+                                float   eb_t = 0.0f, pk_t = 0.0f;
+                                int     ii_t;
+                                for (ii_t = 0; ii_t < nw; ii_t++) {
+                                    float const v = gi->granule.xr[jj_t + ii_t];
+                                    float const v2 = v * v;
+                                    eb_t += v2;
+                                    if (v2 > pk_t) pk_t = v2;
+                                }
+                                cur_en_t[b_t] = eb_t;
+                                if (b_t < 22) {
+                                    float   ton = 0.0f;
+                                    if (eb_t > 1e-20f && nw >= 4) {
+                                        float const rn = 0.58f + logf((float) nw), rt = Max(0.7f * nw, rn * 1.3f);
+                                        ton = logf(pk_t * nw / eb_t / rn) / logf(rt / rn);
+                                        ton = Min(Max(ton, 0.0f), 1.0f);
+                                    }
+                                    tonal_b[b_t] = ton;
+                                }
+                                jj_t += nw;
+                            }
+                            if (need_nn && !is_side) {
+                                float   g_in[10], x_band[22][12], le[22], ath_b[22], side_en[22];
+                                float   e_tot = 1e-12f, e0 = 0, e1 = 0, e2 = 0, e3 = 0, e4 = 0, sum_le = 0, sum_ton = 0, sum_flux = 0;
+                                ATH_t const *const ATH = gfc->ATH;
+                                int const has_side_xr = (ch == 0 && mode_ext == MPG_MD_MS_LR && cfg->channels_out == 2
+                                                         && l3_side->tt[gr][1].granule.block_type != SHORT_TYPE);
+                                int     js_t = 0;
+                                for (b_t = 0; b_t < nb_t; b_t++) {
+                                    int const nw = gi->granule.width[b_t];
+                                    float const eb = cur_en_t[b_t];
+                                    float const zb = gm->zb[b_t];
+                                    float   se_t = 0.0f;
+                                    if (has_side_xr) {
+                                        int     ii_s;
+                                        const FLOAT *const sxr = l3_side->tt[gr][1].granule.xr + js_t;
+                                        for (ii_s = 0; ii_s < nw; ii_s++)
+                                            se_t += sxr[ii_s] * sxr[ii_s];
+                                    }
+                                    side_en[b_t] = se_t;
+                                    ath_b[b_t] = athAdjust(ATH->adjust_factor, ATH->l[b_t], ATH->floor, cfg->ATHfixpoint) * gfc->sv_qnt.longfact[b_t];
+                                    le[b_t] = fq_fast_log2f(eb + 1e-12f);
+                                    sum_le += le[b_t];
+                                    sum_ton += tonal_b[b_t];
+                                    e_tot += eb;
+                                    if (zb < 5.0f) e0 += eb;
+                                    else if (zb < 11.0f) e1 += eb;
+                                    else if (zb < 18.5f) e2 += eb;
+                                    else if (zb < 23.0f) e3 += eb;
+                                    else e4 += eb;
+                                    js_t += nw;
+                                }
+                                {
+                                    float const mean_le = sum_le / (float) nb_t;
+                                    float const ltot = fq_fast_log2f(e_tot);
+                                    float   dw_db[22], dm_db[22], dk_db[22], dfr_db = 0.0f, dp_lo = 0.0f, dp_hi = 0.0f;
+                                    g_in[0] = Min(Max((fq_fast_log2f(e0 + 1e-12f) - ltot) * 0.1f, -2.0f), 1.0f);
+                                    g_in[1] = Min(Max((fq_fast_log2f(e1 + 1e-12f) - ltot) * 0.1f, -2.0f), 1.0f);
+                                    g_in[2] = Min(Max((fq_fast_log2f(e2 + 1e-12f) - ltot) * 0.1f, -2.0f), 1.0f);
+                                    g_in[3] = Min(Max((fq_fast_log2f(e3 + 1e-12f) - ltot) * 0.1f, -2.0f), 1.0f);
+                                    g_in[4] = Min(Max((fq_fast_log2f(e4 + 1e-12f) - ltot) * 0.1f, -2.0f), 1.0f);
+                                    g_in[5] = Min(Max((mean_le - 10.0f) * 0.1f, -2.0f), 2.0f);
+                                    g_in[6] = stereo_t_env;
+                                    g_in[7] = sum_ton / (float) nb_t;
+                                    for (b_t = 0; b_t < nb_t; b_t++) {
+                                        float const zn = gm->zb[b_t] * (1.0f / 24.0f);
+                                        float const pe = st->prev_en_ok[ch] ? st->prev_en[ch][b_t] : cur_en_t[b_t];
+                                        float const l_lo = (b_t > 0) ? le[b_t - 1] : le[b_t];
+                                        float const l_hi = (b_t + 1 < nb_t) ? le[b_t + 1] : le[b_t];
+                                        x_band[b_t][0] = zn;
+                                        x_band[b_t][1] = zn * zn;
+                                        x_band[b_t][2] = Min(Max((le[b_t] - mean_le) * (1.0f / 12.0f), -2.0f), 2.0f);
+                                        x_band[b_t][3] = Min(Max((l_lo - le[b_t]) * (1.0f / 8.0f), -2.0f), 2.0f);
+                                        x_band[b_t][4] = Min(Max((l_hi - le[b_t]) * (1.0f / 8.0f), -2.0f), 2.0f);
+                                        x_band[b_t][5] = tonal_b[b_t];
+                                        x_band[b_t][6] = Min(Max((le[b_t] - fq_fast_log2f(l3_xmin[b_t] + 1e-12f)) * 0.1f, -2.0f), 2.0f);
+                                        x_band[b_t][7] = Min(Max((le[b_t] - fq_fast_log2f(pe + 1e-12f)) * (1.0f / 6.0f), -2.0f), 2.0f);
+                                        x_band[b_t][8] = Min(Max((le[b_t] - fq_fast_log2f(ath_b[b_t] + 1e-12f)) * 0.08f - 1.0f, -2.0f), 2.0f);
+                                        x_band[b_t][9] = has_side_xr
+                                            ? Min(Max((fq_fast_log2f(side_en[b_t] + 1e-12f) - le[b_t]) * 0.125f + 1.0f, -2.0f), 2.0f)
+                                            : -2.0f;
+                                        x_band[b_t][10] = (st->prev_coded_ok && st->prev_coded[ch][b_t]) ? 1.0f : -1.0f;
+                                        x_band[b_t][11] = Min(Max((0.5f * (l_lo + l_hi) - le[b_t]) * 0.25f, -2.0f), 2.0f);
+                                        sum_flux += fabsf(x_band[b_t][7]);
+                                    }
+                                    g_in[8] = Min(Max(((float) cfg->avg_bitrate - 64.0f) * (1.0f / 32.0f), -1.0f), 2.0f);
+                                    g_in[9] = Min(Max(sum_flux / (float) nb_t, 0.0f), 2.0f);
+                                    fq_nn_eval(g_in, x_band, nb_t, stereo_t_env, st->p.nn_scale,
+                                               dw_db, dm_db, dk_db, &dfr_db, mid_dsd_db, &dp_lo, &dp_hi);
+                                    mid_dsd_nb = nb_t;
+                                    memcpy(w_save, gm->w_band, sizeof(w_save));
+                                    did_w_mod = 1;
+                                    did_kap_mod = 1;
+                                    for (b_t = 0; b_t < nb_t; b_t++) {
+                                        gm->w_band[b_t] *= powf(10.0f, 0.1f * (dw_db[b_t] + dfr_db));
+                                        l3_xmin[b_t] *= powf(10.0f, 0.1f * dm_db[b_t]);
+                                        gm->kap_mul[b_t] = powf(10.0f, 0.1f * dk_db[b_t]);
+                                    }
+                                    gm->dp_lo = dp_lo;
+                                    gm->dp_hi = dp_hi;
+                                }
+                            }
+                            if (st->p.hyst != 0.0f && st->prev_coded_ok && st->prev_en_ok[ch]) {
+                                did_kap_mod = 1;
+                                for (b_t = 0; b_t < nb_t && b_t < 22; b_t++) {
+                                    if (gm->zb[b_t] > 14.0f && cur_en_t[b_t] > l3_xmin[b_t]) {
+                                        float const pe = st->prev_en[ch][b_t];
+                                        float const d_en = fabsf(fq_fast_log2f((cur_en_t[b_t] + 1e-12f) / (pe + 1e-12f)));
+                                        if (d_en < 1.5f) {
+                                            if (st->prev_coded[ch][b_t])
+                                                gm->kap_mul[b_t] *= (1.0f + st->p.hyst);
+                                            else
+                                                gm->kap_mul[b_t] *= (1.0f / (1.0f + 0.5f * st->p.hyst));
+                                        }
+                                    }
+                                }
+                            }
+                            memcpy(st->prev_en[ch], cur_en_t, (size_t) nb_t * sizeof(float));
+                            st->prev_en_ok[ch] = 1;
+                        }
+                        else if (gi->granule.block_type == SHORT_TYPE) {
+                            st->prev_en_ok[ch] = 0;
+                        }
+                        cfg->hf_masking_cap = orig_hfcap;
+                        fq_build(gfc, &st->p, gm, gi, l3_xmin, f->xrpow[gr][ch], u, (float) pow(2.0, f->l2_floor), 0, is_side, stereo_t_env);
+                        if (did_kap_mod) {
+                            for (b_t = 0; b_t < 22; b_t++)
+                                gm->kap_mul[b_t] = 1.0f;
+                            gm->dp_lo = 0.0f;
+                            gm->dp_hi = 0.0f;
+                        }
+                        if (did_w_mod)
+                            memcpy(gm->w_band, w_save, sizeof(w_save));
+                    }
                 }
             }
             gfc->sv_qnt.sfb21_extra = sfb21_extra;
@@ -7568,6 +8246,23 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
     budget = fq_plan(st, gfc->sv_enc.ResvSize, gfc->sv_enc.ResvMax);
     bits = fq_frame_solve(gfc, &st->p, &st->sc, f, budget, st->Vfut, st->r0, st->rcap0,
                           &st->est_b_ratio, &st->rdoq_D_ratio, &l2_used, &D_used);
+    if (st->p.hyst != 0.0f || st->p.nn_scale > 0.0f) {
+        int const last_gr = cfg->mode_gr - 1;
+        for (ch = 0; ch < cfg->channels_out; ch++) {
+            const gr_info *const gi1 = &f->tt[last_gr][ch];
+            const fq_unit *const u1 = &f->units[last_gr * 2 + ch];
+            if (u1->active && !u1->is_short) {
+                int     bb;
+                for (bb = 0; bb < u1->nb && bb < 22; bb++) {
+                    int     ii, nz = 0;
+                    for (ii = u1->start[bb]; ii < u1->start[bb + 1]; ii++)
+                        if (gi1->quant.l3_enc[ii]) { nz = 1; break; }
+                    st->prev_coded[ch][bb] = (unsigned char) nz;
+                }
+            }
+        }
+        st->prev_coded_ok = 1;
+    }
     st->l2_last = l2_used;
     if ((st->nout < 8 || (st->nout & 3) == 0) && bits > 0 && D_used > 0.0f) {
         float   lam_u = (float) pow(2.0, l2_used), pb_u, pD_u;

@@ -2876,6 +2876,10 @@ lame_init_old(lame_global_flags * gfp)
     gfp->flame.hf_rolloff = 0.0f;
     gfp->flame.stereo_hf = 0.0f;
     gfp->flame.stereo_p_hi = 0.0f;
+    gfp->flame.p_hi = 0.0f;
+    gfp->flame.alpha_band = -1.0f;
+    gfp->flame.hyst = 0.0f;
+    gfp->flame.nn_scale = 0.0f;
     gfp->flame.side_mask = -30.0f;
     gfp->flame.hole_lam_cap = 0.0f;
     gfp->flame.side_kappa = 0.0f;

@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, and 2026-12-10 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-11 for FLAME
  * (https://github.com/marcoarment/flame): declarations of the FLAME
  * quantizer option (lame_set_flame_option) and of the tuning options
  * hf_masking_cap, near_mono_side_reduction, short_threshold_lrm,
@@ -652,8 +652,15 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  * the name is not known. MPEG-1 sample rates and CBR only; ignored otherwise.
  *   "enabled"     1 = on
  *   "lookahead"   frames of lookahead (output is delayed by this many frames)
- *   "p", "alpha", "tilt"            distortion measure
+ *   "p", "p_hi", "alpha", "alpha_band", "tilt"   distortion measure
+ *                 (p_hi > 0 sets the unmasked x > 1 exponent for all frames;
+ *                  alpha_band >= 0 decouples intra-frame band weighting from
+ *                  inter-frame loudness scaling alpha)
  *   "kappa", "hole_db", "hole_p"    penalty for losing band energy
+ *   "hyst"        anti-birdie temporal band hysteresis multiplier for steady HF
+ *                 bands (0 = off)
+ *   "nn_scale"    scale factor on the embedded 1D Bark convolutional neural
+ *                 perceptual model (0 = off, 1 = full strength)
  *   "tau", "rho1", "rho2"           rounding variants
  *   "endval", "ptstep", "fine", "gdown", "gup", "iters"   search
  *   "mask_blend", "mask_tonal", "mask_up", "mask_lo"   FLAME's own masking

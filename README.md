@@ -2,7 +2,7 @@
 
 FLAME is [Forecast](https://overcast.fm/forecast)'s modified version of the [LAME](https://lame.sourceforge.io/) MP3 encoder, with optimizations specifically tuned for speech and podcasts at lower bitrates.
 
-Its main addition is a rate-distortion optimized CBR quantizer with lookahead (including exact-Huffman line-level RDOQ, joint `gr0`/`gr1` scalefactor sharing, post-solve scalefactor polish, high-frequency masking rolloff, and smoothed stereo-passage adaptation) that replaces LAME's CBR iteration loop when enabled. It also adds a few tuning options optimized for speech.
+Its main addition is a rate-distortion optimized CBR quantizer with lookahead (including exact-Huffman 2D-pair and 4-tuple line-level RDOQ, joint `gr0`/`gr1` scalefactor sharing, post-solve scalefactor polish with length-drop search and post-polish RDOQ, piecewise sub/above-masking distortion exponents, temporal anti-birdie band hysteresis, high-frequency masking rolloff, smoothed stereo-passage adaptation, and a compact embedded 1D Bark convolutional neural perceptual model) that replaces LAME's CBR iteration loop when enabled. It also adds a few tuning options optimized for speech.
 
 This repository is the complete source of the `libmp3lame.dylib` that ships in Forecast, published as the LGPL requires.
 
@@ -24,16 +24,16 @@ Objective quality comparison of **FLAME** (with Forecast's settings) against **s
 
 | Bitrate | Equivalent Stock LAME | HAAQI (FLAME / Stock / Fhg) | PESQ-WB (FLAME / Stock / Fhg) | Bark NMR dB ↓ (FLAME / Stock / Fhg) |
 |---:|---:|---:|---:|---:|
-| **32 kbps** | **47 kbps** | **0.534** / 0.270 / 0.267 | **3.66** / 2.64 / 1.80 | **+3.73** / +6.02 / +6.66 |
-| **48 kbps** | **82 kbps** | **0.769** / 0.545 / 0.349 | **4.38** / 3.92 / 2.68 | **+1.32** / +3.86 / +5.52 |
-| **56 kbps** | **100 kbps** | **0.826** / 0.591 / 0.392 | **4.47** / 4.02 / 3.03 | **+0.16** / +3.22 / +5.05 |
-| **64 kbps** | **117 kbps** | **0.859** / 0.658 / 0.511 | **4.51** / 4.20 / 3.69 | **−0.91** / +2.45 / +3.69 |
-| **80 kbps** | **156 kbps** | **0.905** / 0.747 / 0.599 | **4.58** / 4.38 / 4.05 | **−2.98** / +0.96 / +2.47 |
-| **96 kbps** | **174 kbps** | **0.935** / 0.814 / 0.692 | **4.60** / 4.46 / 4.35 | **−5.19** / −0.63 / +1.11 |
-| **128 kbps** | **203 kbps** | **0.966** / 0.870 / 0.849 | **4.62** / 4.52 / 4.55 | **−8.72** / −2.15 / −1.78 |
-| **192 kbps** | **306 kbps** | **0.988** / 0.960 / 0.946 | **4.64** / 4.62 / 4.61 | **−15.94** / −7.66 / −6.22 |
+| **32 kbps** | **47 kbps** | **0.533** / 0.270 / 0.267 | **3.73** / 2.64 / 1.80 | **+3.72** / +6.02 / +6.66 |
+| **48 kbps** | **83 kbps** | **0.766** / 0.545 / 0.349 | **4.39** / 3.92 / 2.68 | **+1.33** / +3.86 / +5.52 |
+| **56 kbps** | **103 kbps** | **0.826** / 0.591 / 0.392 | **4.49** / 4.02 / 3.03 | **+0.19** / +3.22 / +5.05 |
+| **64 kbps** | **134 kbps** | **0.869** / 0.658 / 0.511 | **4.54** / 4.20 / 3.69 | **−0.88** / +2.45 / +3.69 |
+| **80 kbps** | **164 kbps** | **0.916** / 0.747 / 0.599 | **4.59** / 4.38 / 4.05 | **−3.16** / +0.96 / +2.47 |
+| **96 kbps** | **182 kbps** | **0.945** / 0.814 / 0.692 | **4.61** / 4.46 / 4.35 | **−5.39** / −0.63 / +1.11 |
+| **128 kbps** | **211 kbps** | **0.970** / 0.870 / 0.849 | **4.63** / 4.52 / 4.55 | **−8.82** / −2.15 / −1.78 |
+| **192 kbps** | **306 kbps** | **0.987** / 0.959 / 0.946 | **4.64** / 4.62 / 4.61 | **−15.87** / −7.66 / −6.22 |
 
-Across **64 clips from 32 top podcasts** (44.1 and 48 kHz, covering mono-in-stereo speech and stereo music), FLAME wins HAAQI, PESQ-WB, and Bark NMR on **64/64 clips** at every bitrate tested (48, 56, 64, and 80 kbps): at 48 kbps (`HAAQI 0.753 / PESQ 4.38`) it outperforms stock LAME 4.1 at 64 kbps (`0.734 / 4.33`), and at 56 kbps (`0.818 / 4.48`) it outperforms stock LAME 4.1 at 80 kbps (`0.808 / 4.46`).
+Across **64 clips from 32 top podcasts** (44.1 and 48 kHz, covering mono-in-stereo speech and stereo music), FLAME wins HAAQI, PESQ-WB, and Bark NMR on **64/64 clips** at 56, 64, and 80 kbps (and 63/64 HAAQI, 64/64 PESQ-WB & Bark NMR at 48 kbps): at 48 kbps (`HAAQI 0.753 / PESQ 4.40`) it outperforms stock LAME 4.1 at 64 kbps (`0.734 / 4.33`), and at 56 kbps (`0.819 / 4.50`) it outperforms stock LAME 4.1 at 80 kbps (`0.808 / 4.46`). Across **40 additional held-out high-bitrate (192–320 kbps) podcast clips** (20 distinct shows, 44.1 & 48 kHz), FLAME at 64 kbps (`HAAQI 0.837 / PESQ 4.52 / NMR −1.34 dB`) outperforms stock LAME 4.1 at 80 kbps (`0.779 / 4.43 / −0.55 dB`) on every metric.
 
 Open [`FLAME-COMPARISON.html`](FLAME-COMPARISON.html) in a browser for the full interactive 32–320 kbps charts, hover readouts, and complete tables across all five objective quality models (HAAQI, PESQ wideband, eSTOI, and long/short-window Bark noise-to-mask ratio).
 
@@ -43,12 +43,12 @@ Single-core encoding throughput on Apple Silicon (M5 Max, median of 5 runs on a 
 
 | Bitrate | Mode | Stock LAME 4.1 (mix / speech) | FLAME (mix / speech) |
 |---:|---|---:|---:|
-| **48 kbps** | Stereo CBR | 206.7× / 199.6× RT | **205.7× / 218.3× RT** |
-| **56 kbps** | Stereo CBR | 190.5× / 184.6× RT | **188.6× / 199.8× RT** |
-| **64 kbps** | Stereo CBR | 183.2× / 179.7× RT | **200.3× / 204.9× RT** |
-| **80 kbps** | Stereo CBR | 182.9× / 165.7× RT | **183.3× / 191.7× RT** |
-| **128 kbps** | Stereo CBR | 106.4× / 100.8× RT | **136.5× / 133.8× RT** |
-| **32 / 48 / 64 kbps** | Mono CBR | 399× / 330× / 289× RT | **294× / 242× / 225× RT** |
+| **48 kbps** | Stereo CBR | 250.5× / 239.7× RT | **156.7× / 165.8× RT** |
+| **56 kbps** | Stereo CBR | 227.8× / 218.6× RT | **144.3× / 151.8× RT** |
+| **64 kbps** | Stereo CBR | 218.2× / 212.4× RT | **133.3× / 139.8× RT** |
+| **80 kbps** | Stereo CBR | 219.3× / 194.5× RT | **118.5× / 127.1× RT** |
+| **128 kbps** | Stereo CBR | 117.1× / 110.0× RT | **91.8× / 94.9× RT** |
+| **32 / 48 / 64 kbps** | Mono CBR | 437× / 357× / 309× RT | **218× / 175× / 153× RT** |
 
 ## Contents
 

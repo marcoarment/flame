@@ -21,6 +21,7 @@ typedef struct {
     float   mask_blend, mask_tonal, mask_up, mask_lo;
     float   hf_offset, side_mask;
     float   hf_rolloff, stereo_hf, stereo_p_hi;
+    float   p_hi, alpha_band, hyst, nn_scale;
     float   hole_lam_cap, side_kappa, side_hfcap;
     int     rdoq, sf_polish;
     int     reset_frame;
