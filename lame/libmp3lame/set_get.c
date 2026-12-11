@@ -1,6 +1,6 @@
 /* -*- mode: C; mode: fold -*- */
 /*
- * Modified on 2026-12-04 and 2026-12-05 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, and 2026-12-10 for FLAME
  * (https://github.com/marcoarment/flame): setters and getters for the
  * options added to lame.h. See CHANGES.patch.
  */
@@ -3358,7 +3358,15 @@ lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
     FLAME_OPT(mask_up, float)
     FLAME_OPT(mask_lo, float)
     FLAME_OPT(hf_offset, float)
+    FLAME_OPT(hf_rolloff, float)
+    FLAME_OPT(stereo_hf, float)
+    FLAME_OPT(stereo_p_hi, float)
     FLAME_OPT(side_mask, float)
+    FLAME_OPT(hole_lam_cap, float)
+    FLAME_OPT(side_kappa, float)
+    FLAME_OPT(side_hfcap, float)
+    FLAME_OPT(rdoq, int)
+    FLAME_OPT(sf_polish, int)
     FLAME_OPT(reset_frame, int)
     FLAME_OPT(scfsi, int)
     FLAME_OPT(verbose, int)

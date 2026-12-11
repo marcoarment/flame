@@ -1,4 +1,10 @@
 /*
+ * Modified on 2026-12-11 for FLAME
+ * (https://github.com/marcoarment/flame): ARM NEON vectorization of
+ * psychoacoustic energy, attack detection, loudness, and 4-channel masking
+ * accumulation (including AArch64 table lookup). See CHANGES.patch.
+ */
+/*
  *      psymodel.c
  *
  *      Copyright (c) 1999-2000 Mark Taylor
@@ -108,6 +114,11 @@
 #endif
 
 #include <float.h>
+#include <stdint.h>
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#define PSY_NEON 1
+#endif
 
 #include "lame.h"
 #include "machine.h"
@@ -195,12 +206,21 @@ future:  Data indicates that the shape of the equal loudness curve varies
 static  FLOAT
 psycho_loudness_approx(FLOAT const *energy, FLOAT const *eql_w)
 {
-    int     i;
-    FLOAT   loudness_power;
+    int     i = 0;
+    FLOAT   loudness_power = 0.0f;
 
-    loudness_power = 0.0;
+#ifdef PSY_NEON
+    {
+        float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
+        for (; i + 8 <= BLKSIZE / 2; i += 8) {
+            acc0 = vfmaq_f32(acc0, vld1q_f32(energy + i), vld1q_f32(eql_w + i));
+            acc1 = vfmaq_f32(acc1, vld1q_f32(energy + i + 4), vld1q_f32(eql_w + i + 4));
+        }
+        loudness_power = vaddvq_f32(vaddq_f32(acc0, acc1));
+    }
+#endif
     /* apply weights to power in freq. bands */
-    for (i = 0; i < BLKSIZE / 2; ++i)
+    for (; i < BLKSIZE / 2; ++i)
         loudness_power += energy[i] * eql_w[i];
     loudness_power *= VO_SCALE;
 
@@ -307,53 +327,61 @@ init_mask_add_max_values(void)
  *
  * Naoki Shibata, 2000.
  */
-inline static FLOAT
-vbrpsy_mask_add(FLOAT m1, FLOAT m2, int b, int delta)
+static inline FLOAT
+psy_fast_log10f(FLOAT x)
 {
-    static const FLOAT table2[] = {
-        1.33352 * 1.33352, 1.35879 * 1.35879, 1.38454 * 1.38454, 1.39497 * 1.39497,
-        1.40548 * 1.40548, 1.3537 * 1.3537, 1.30382 * 1.30382, 1.22321 * 1.22321,
-        1.14758 * 1.14758,
-        1
+    uint32_t u, u2, m_bits;
+    int32_t e;
+    float   m, f, f2, p0, p1, p2;
+    memcpy(&u, &x, sizeof(u));
+    u2 = u + 0x004afb0du;
+    e = (int32_t) (u2 >> 23) - 127;
+    m_bits = (u2 & 0x007fffffu) + 0x3f3504f3u;
+    memcpy(&m, &m_bits, sizeof(m));
+    f = m - 1.0f;
+    f2 = f * f;
+    p0 = 1.44270180f + f * -0.72120847f;
+    p1 = 0.47979388f + f * -0.36641326f;
+    p2 = 0.31840712f + f * -0.20685812f;
+    return 0.3010299956639812f * ((float) e + f * (p0 + f2 * (p1 + f2 * p2)));
+}
+
+static inline FLOAT
+vbrpsy_mask_add_far(FLOAT m1, FLOAT m2)
+{
+    FLOAT const hi = m1 > m2 ? m1 : m2;
+    FLOAT const lo = m1 > m2 ? m2 : m1;
+    return (hi < lo * ma_max_i2) ? (m1 + m2) : hi;
+}
+
+static inline FLOAT
+vbrpsy_mask_add_near(FLOAT m1, FLOAT m2)
+{
+    static const FLOAT table2[10] = {
+        1.33352f * 1.33352f, 1.35879f * 1.35879f, 1.38454f * 1.38454f, 1.39497f * 1.39497f,
+        1.40548f * 1.40548f, 1.3537f * 1.3537f, 1.30382f * 1.30382f, 1.22321f * 1.22321f,
+        1.14758f * 1.14758f, 1.0f
     };
-
-    FLOAT   ratio;
-
-    if (m1 < 0) {
-        m1 = 0;
-    }
-    if (m2 < 0) {
-        m2 = 0;
-    }
-    if (m1 <= 0) {
-        return m2;
-    }
-    if (m2 <= 0) {
-        return m1;
-    }
-    if (m2 > m1) {
-        ratio = m2 / m1;
+    FLOAT const hi = m1 > m2 ? m1 : m2;
+    FLOAT const lo = m1 > m2 ? m2 : m1;
+    int     i;
+    if (lo <= 0.0f)
+        return hi;
+    if (hi >= lo * ma_max_i1)
+        return m1 + m2;
+    if (hi >= lo * 1.77827941f) {
+        if (hi >= lo * 2.37137371f)
+            i = (hi >= lo * 3.16227766f) ? 8 : ((hi >= lo * 2.73841963f) ? 7 : 6);
+        else
+            i = (hi >= lo * 2.05352503f) ? 5 : 4;
     }
     else {
-        ratio = m1 / m2;
+        if (hi >= lo * 1.33352143f)
+            i = (hi >= lo * 1.53992653f) ? 3 : 2;
+        else
+            i = (hi >= lo * 1.15478198f) ? 1 : 0;
     }
-    if (abs(b) <= delta) {       /* approximately, 1 bark = 3 partitions */
-        /* originally 'if(i > 8)' */
-        if (ratio >= ma_max_i1) {
-            return m1 + m2;
-        }
-        else {
-            int     i = (int) (FAST_LOG10_X(ratio, 16.0f));
-            return (m1 + m2) * table2[i];
-        }
-    }
-    if (ratio < ma_max_i2) {
-        return m1 + m2;
-    }
-    if (m1 < m2) {
-        m1 = m2;
-    }
-    return m1;
+    return (m1 + m2) * table2[i];
 }
 
 
@@ -546,7 +574,7 @@ pecalc_s(III_psy_ratio const *mr, FLOAT masking_lower)
                     }
                     else {
                         assert(x > 0);
-                        pe_s += regcoef_s[sb] * FAST_LOG10(en / x);
+                        pe_s += regcoef_s[sb] * psy_fast_log10f(en / x);
                     }
                 }
             }
@@ -605,7 +633,7 @@ pecalc_l(III_psy_ratio const *mr, FLOAT masking_lower)
                 }
                 else {
                     assert(x > 0);
-                    pe_l += regcoef_l[sb] * FAST_LOG10(en / x);
+                    pe_l += regcoef_l[sb] * psy_fast_log10f(en / x);
                 }
             }
         }
@@ -627,9 +655,23 @@ calc_energy(PsyConst_CB2SB_t const *l, FLOAT const *fftenergy, FLOAT * eb, FLOAT
     int     b, j;
 
     for (b = j = 0; b < l->npart; ++b) {
-        FLOAT   ebb = 0, m = 0;
-        int     i;
-        for (i = 0; i < l->numlines[b]; ++i, ++j) {
+        int const nl = l->numlines[b];
+        FLOAT   ebb = 0.0f, m = 0.0f;
+        int     i = 0;
+#ifdef PSY_NEON
+        if (nl >= 4) {
+            float32x4_t vsum = vdupq_n_f32(0.0f);
+            float32x4_t vmax = vdupq_n_f32(0.0f);
+            for (; i + 4 <= nl; i += 4, j += 4) {
+                float32x4_t const v = vld1q_f32(fftenergy + j);
+                vsum = vaddq_f32(vsum, v);
+                vmax = vmaxq_f32(vmax, v);
+            }
+            ebb = vaddvq_f32(vsum);
+            m = vmaxvq_f32(vmax);
+        }
+#endif
+        for (; i < nl; ++i, ++j) {
             FLOAT const el = fftenergy[j];
             assert(el >= 0);
             ebb += el;
@@ -743,12 +785,20 @@ calc_mask_index(PsyConst_CB2SB_t const *gd, FLOAT const *max,
  * \param n  the number of FFT values.
  */
 static inline void
-ms_from_lr(FLOAT * l, FLOAT * r, int n)
+ms_from_lr(FLOAT * restrict l, FLOAT * restrict r, int n)
 {
     FLOAT const sqrt2_half = SQRT2 * 0.5f;
-    int     j;
-
-    for (j = n - 1; j >= 0; --j) {
+    int     j = 0;
+#ifdef PSY_NEON
+    float32x4_t const vs = vdupq_n_f32(sqrt2_half);
+    for (; j + 4 <= n; j += 4) {
+        float32x4_t const vl = vld1q_f32(l + j);
+        float32x4_t const vr = vld1q_f32(r + j);
+        vst1q_f32(l + j, vmulq_f32(vaddq_f32(vl, vr), vs));
+        vst1q_f32(r + j, vmulq_f32(vsubq_f32(vl, vr), vs));
+    }
+#endif
+    for (; j < n; ++j) {
         FLOAT const lj = l[j];
         FLOAT const rj = r[j];
         l[j] = (lj + rj) * sqrt2_half;
@@ -766,17 +816,31 @@ ms_from_lr(FLOAT * l, FLOAT * r, int n)
  * \param n  the FFT size.
  */
 static inline void
-power_spectrum(FLOAT const *w, FLOAT * e, int n)
+power_spectrum(FLOAT const * restrict w, FLOAT * restrict e, int n)
 {
-    int     j;
+    int const half = n / 2;
+    int     k = 1;
 
-    e[0] = w[0];
-    e[0] *= e[0];
-    for (j = n / 2 - 1; j >= 0; --j) {
-        FLOAT const re = w[n / 2 - j];
-        FLOAT const im = w[n / 2 + j];
-        e[n / 2 - j] = (re * re + im * im) * 0.5f;
+    e[0] = w[0] * w[0];
+#ifdef PSY_NEON
+    {
+        float32x4_t const vhalf = vdupq_n_f32(0.5f);
+        for (; k + 4 <= half; k += 4) {
+            float32x4_t const re = vld1q_f32(w + k);
+            /* w[n-k], w[n-k-1], w[n-k-2], w[n-k-3] is reversed load of w[n-k-3 .. n-k] */
+            float32x4_t const im_r = vld1q_f32(w + n - k - 3);
+            float32x4_t const im_sw = vrev64q_f32(im_r);
+            float32x4_t const im = vextq_f32(im_sw, im_sw, 2);
+            vst1q_f32(e + k, vmulq_f32(vfmaq_f32(vmulq_f32(re, re), im, im), vhalf));
+        }
     }
+#endif
+    for (; k < half; ++k) {
+        FLOAT const re = w[k];
+        FLOAT const im = w[n - k];
+        e[k] = (re * re + im * im) * 0.5f;
+    }
+    e[half] = w[half] * w[half];
 }
 
 
@@ -803,7 +867,18 @@ vbrpsy_compute_fft_l(lame_internal_flags * gfc, const sample_t * const buffer[2]
     /* total energy */
     {
         FLOAT   totalenergy = 0.0f;
-        for (j = 11; j < HBLKSIZE; j++)
+        j = 11;
+#ifdef PSY_NEON
+        {
+            float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
+            for (; j + 8 <= HBLKSIZE; j += 8) {
+                acc0 = vaddq_f32(acc0, vld1q_f32(fftenergy + j));
+                acc1 = vaddq_f32(acc1, vld1q_f32(fftenergy + j + 4));
+            }
+            totalenergy = vaddvq_f32(vaddq_f32(acc0, acc1));
+        }
+#endif
+        for (; j < HBLKSIZE; j++)
             totalenergy += fftenergy[j];
 
         psv->tot_ener[chn] = totalenergy;
@@ -932,7 +1007,7 @@ vbrpsy_attack_detection(lame_internal_flags * gfc, const sample_t * const buffer
     int const n_chn_out = cfg->channels_out;
     /* chn=2 and 3 = Mid and Side channels */
     int const n_chn_psy = (cfg->mode == JOINT_STEREO) ? 4 : n_chn_out;
-    int     chn, i, j;
+    int     chn, i;
 
     vbrpsy_return_previous(psv, gr_out, n_chn_out, n_chn_psy, masking_ratio, masking_MS_ratio,
                            energy);
@@ -940,23 +1015,36 @@ vbrpsy_attack_detection(lame_internal_flags * gfc, const sample_t * const buffer
     /* Don't copy the input buffer into a temporary buffer */
     /* unroll the loop 2 times */
     for (chn = 0; chn < n_chn_out; chn++) {
-        static const FLOAT fircoef[] = {
-            -8.65163e-18 * 2, -0.00851586 * 2, -6.74764e-18 * 2, 0.0209036 * 2,
-            -3.36639e-17 * 2, -0.0438162 * 2, -1.54175e-17 * 2, 0.0931738 * 2,
-            -5.52212e-17 * 2, -0.313819 * 2
-        };
-        /* apply high pass filter of fs/4 */
+        /* apply high pass filter of fs/4: even taps are ~1e-17 (zero), only 5 symmetric odd taps contribute */
         const sample_t *const firbuf = &buffer[chn][SAMPLES_PER_GRANULE - 350 - NSFIRLEN + 192];
-        assert(dimension_of(fircoef) == ((NSFIRLEN - 1) / 2));
-        for (i = 0; i < SAMPLES_PER_GRANULE; i++) {
-            FLOAT   sum1, sum2;
-            sum1 = firbuf[i + 10];
-            sum2 = 0.0;
-            for (j = 0; j < ((NSFIRLEN - 1) / 2) - 1; j += 2) {
-                sum1 += fircoef[j] * (firbuf[i + j] + firbuf[i + NSFIRLEN - j]);
-                sum2 += fircoef[j + 1] * (firbuf[i + j + 1] + firbuf[i + NSFIRLEN - j - 1]);
+        FLOAT const c1 = -0.00851586f * 2.0f;
+        FLOAT const c3 =  0.0209036f  * 2.0f;
+        FLOAT const c5 = -0.0438162f  * 2.0f;
+        FLOAT const c7 =  0.0931738f  * 2.0f;
+        FLOAT const c9 = -0.313819f   * 2.0f;
+        i = 0;
+#ifdef PSY_NEON
+        {
+            float32x4_t const vc1 = vdupq_n_f32(c1), vc3 = vdupq_n_f32(c3);
+            float32x4_t const vc5 = vdupq_n_f32(c5), vc7 = vdupq_n_f32(c7), vc9 = vdupq_n_f32(c9);
+            for (; i + 4 <= SAMPLES_PER_GRANULE; i += 4) {
+                float32x4_t s = vld1q_f32(firbuf + i + 10);
+                s = vfmaq_f32(s, vc1, vaddq_f32(vld1q_f32(firbuf + i + 1), vld1q_f32(firbuf + i + 20)));
+                s = vfmaq_f32(s, vc3, vaddq_f32(vld1q_f32(firbuf + i + 3), vld1q_f32(firbuf + i + 18)));
+                s = vfmaq_f32(s, vc5, vaddq_f32(vld1q_f32(firbuf + i + 5), vld1q_f32(firbuf + i + 16)));
+                s = vfmaq_f32(s, vc7, vaddq_f32(vld1q_f32(firbuf + i + 7), vld1q_f32(firbuf + i + 14)));
+                s = vfmaq_f32(s, vc9, vaddq_f32(vld1q_f32(firbuf + i + 9), vld1q_f32(firbuf + i + 12)));
+                vst1q_f32(ns_hpfsmpl[chn] + i, s);
             }
-            ns_hpfsmpl[chn][i] = sum1 + sum2;
+        }
+#endif
+        for (; i < SAMPLES_PER_GRANULE; i++) {
+            ns_hpfsmpl[chn][i] = firbuf[i + 10]
+                + c1 * (firbuf[i + 1] + firbuf[i + 20])
+                + c3 * (firbuf[i + 3] + firbuf[i + 18])
+                + c5 * (firbuf[i + 5] + firbuf[i + 16])
+                + c7 * (firbuf[i + 7] + firbuf[i + 14])
+                + c9 * (firbuf[i + 9] + firbuf[i + 12]);
         }
     }
     for (chn = 0; chn < n_chn_psy; chn++) {
@@ -967,7 +1055,16 @@ vbrpsy_attack_detection(lame_internal_flags * gfc, const sample_t * const buffer
         int     ns_uselongblock = 1;
 
         if (chn == 2) {
-            for (i = 0, j = SAMPLES_PER_GRANULE; j > 0; ++i, --j) {
+            i = 0;
+#ifdef PSY_NEON
+            for (; i + 4 <= SAMPLES_PER_GRANULE; i += 4) {
+                float32x4_t const vl = vld1q_f32(ns_hpfsmpl[0] + i);
+                float32x4_t const vr = vld1q_f32(ns_hpfsmpl[1] + i);
+                vst1q_f32(ns_hpfsmpl[0] + i, vaddq_f32(vl, vr));
+                vst1q_f32(ns_hpfsmpl[1] + i, vsubq_f32(vl, vr));
+            }
+#endif
+            for (; i < SAMPLES_PER_GRANULE; ++i) {
                 FLOAT const l = ns_hpfsmpl[0][i];
                 FLOAT const r = ns_hpfsmpl[1][i];
                 ns_hpfsmpl[0][i] = l + r;
@@ -987,10 +1084,25 @@ vbrpsy_attack_detection(lame_internal_flags * gfc, const sample_t * const buffer
 
         for (i = 0; i < 9; i++) {
             FLOAT const *const pfe = pf + SAMPLES_PER_GRANULE / 9;
-            FLOAT   p = 1.;
-            for (; pf < pfe; pf++)
-                if (p < fabs(*pf))
-                    p = fabs(*pf);
+            FLOAT   p = 1.0f;
+#ifdef PSY_NEON
+            {
+                float32x4_t vp0 = vdupq_n_f32(1.0f), vp1 = vdupq_n_f32(1.0f);
+                float32x4_t vp2 = vdupq_n_f32(1.0f), vp3 = vdupq_n_f32(1.0f);
+                for (; pf + 16 <= pfe; pf += 16) {
+                    vp0 = vmaxq_f32(vp0, vabsq_f32(vld1q_f32(pf)));
+                    vp1 = vmaxq_f32(vp1, vabsq_f32(vld1q_f32(pf + 4)));
+                    vp2 = vmaxq_f32(vp2, vabsq_f32(vld1q_f32(pf + 8)));
+                    vp3 = vmaxq_f32(vp3, vabsq_f32(vld1q_f32(pf + 12)));
+                }
+                p = vmaxvq_f32(vmaxq_f32(vmaxq_f32(vp0, vp1), vmaxq_f32(vp2, vp3)));
+            }
+#endif
+            for (; pf < pfe; pf++) {
+                FLOAT const ap = fabsf(*pf);
+                if (p < ap)
+                    p = ap;
+            }
             psv->last_en_subshort[chn][i] = en_subshort[i + 3] = p;
             en_short[1 + i / 3] += p;
             if (p > en_subshort[i + 3 - 2]) {
@@ -1173,7 +1285,7 @@ vbrpsy_compute_masking_s(lame_internal_flags * gfc, const FLOAT(*fftenergy_s)[HB
 {
     PsyStateVar_t *const psv = &gfc->sv_psy;
     PsyConst_CB2SB_t const *const gds = &gfc->cd_psy->s;
-    FLOAT   max[CBANDS], avg[CBANDS];
+    FLOAT   max[CBANDS], avg[CBANDS], eb_tab[CBANDS];
     int     j, b;
     unsigned char mask_idx_s[CBANDS];
 
@@ -1182,23 +1294,41 @@ vbrpsy_compute_masking_s(lame_internal_flags * gfc, const FLOAT(*fftenergy_s)[HB
 
     calc_energy(gds, fftenergy_s[sblock], eb, max, avg);
     calc_mask_index(gds, max, avg, mask_idx_s);
+    for (b = 0; b < gds->npart; b++)
+        eb_tab[b] = eb[b] * tab[mask_idx_s[b]];
     for (j = b = 0; b < gds->npart; b++) {
         int     kk = gds->s3ind[b][0];
         int const last = gds->s3ind[b][1];
         int const delta = mask_add_delta(mask_idx_s[b]);
+        int const near_lo = b - delta;
+        int const near_hi = b + delta;
         int     dd, dd_n;
-        FLOAT   x, ecb, avg_mask;
+        FLOAT   ecb, avg_mask;
         FLOAT const masking_lower = gds->masking_lower[b] * gfc->sv_qnt.masking_lower;
 
         dd = mask_idx_s[kk];
-        dd_n = 1;
-        ecb = gds->s3[j] * eb[kk] * tab[mask_idx_s[kk]];
+        dd_n = last - kk + 1;
+        ecb = gds->s3[j] * eb_tab[kk];
         ++j, ++kk;
+        {
+            int const lim1 = (near_lo - 1 < last) ? (near_lo - 1) : last;
+            while (kk <= lim1) {
+                dd += mask_idx_s[kk];
+                ecb = vbrpsy_mask_add_far(ecb, gds->s3[j] * eb_tab[kk]);
+                ++j, ++kk;
+            }
+        }
+        {
+            int const lim2 = (near_hi < last) ? near_hi : last;
+            while (kk <= lim2) {
+                dd += mask_idx_s[kk];
+                ecb = vbrpsy_mask_add_near(ecb, gds->s3[j] * eb_tab[kk]);
+                ++j, ++kk;
+            }
+        }
         while (kk <= last) {
             dd += mask_idx_s[kk];
-            dd_n += 1;
-            x = gds->s3[j] * eb[kk] * tab[mask_idx_s[kk]];
-            ecb = vbrpsy_mask_add(ecb, x, kk - b, delta);
+            ecb = vbrpsy_mask_add_far(ecb, gds->s3[j] * eb_tab[kk]);
             ++j, ++kk;
         }
         dd = (1 + 2 * dd) / (2 * dd_n);
@@ -1238,7 +1368,7 @@ vbrpsy_compute_masking_l(lame_internal_flags * gfc, const FLOAT fftenergy[HBLKSI
 {
     PsyStateVar_t *const psv = &gfc->sv_psy;
     PsyConst_CB2SB_t const *const gdl = &gfc->cd_psy->l;
-    FLOAT   max[CBANDS], avg[CBANDS];
+    FLOAT   max[CBANDS], avg[CBANDS], eb_tab[CBANDS];
     unsigned char mask_idx_l[CBANDS + 2];
     int     k, b;
 
@@ -1247,6 +1377,8 @@ vbrpsy_compute_masking_l(lame_internal_flags * gfc, const FLOAT fftenergy[HBLKSI
  *********************************************************************/
     calc_energy(gdl, fftenergy, eb_l, max, avg);
     calc_mask_index(gdl, max, avg, mask_idx_l);
+    for (b = 0; b < gdl->npart; b++)
+        eb_tab[b] = eb_l[b] * tab[mask_idx_l[b]];
 
  /*********************************************************************
     *      convolve the partitioned energy and unpredictability
@@ -1254,24 +1386,37 @@ vbrpsy_compute_masking_l(lame_internal_flags * gfc, const FLOAT fftenergy[HBLKSI
  ********************************************************************/
     k = 0;
     for (b = 0; b < gdl->npart; b++) {
-        FLOAT   x, ecb, avg_mask, t;
+        FLOAT   ecb, avg_mask;
         FLOAT const masking_lower = gdl->masking_lower[b] * gfc->sv_qnt.masking_lower;
         /* convolve the partitioned energy with the spreading function */
         int     kk = gdl->s3ind[b][0];
         int const last = gdl->s3ind[b][1];
         int const delta = mask_add_delta(mask_idx_l[b]);
-        int     dd = 0, dd_n = 0;
+        int const near_lo = b - delta;
+        int const near_hi = b + delta;
+        int     dd = mask_idx_l[kk], dd_n = last - kk + 1;
 
-        dd = mask_idx_l[kk];
-        dd_n += 1;
-        ecb = gdl->s3[k] * eb_l[kk] * tab[mask_idx_l[kk]];
+        ecb = gdl->s3[k] * eb_tab[kk];
         ++k, ++kk;
+        {
+            int const lim1 = (near_lo - 1 < last) ? (near_lo - 1) : last;
+            while (kk <= lim1) {
+                dd += mask_idx_l[kk];
+                ecb = vbrpsy_mask_add_far(ecb, gdl->s3[k] * eb_tab[kk]);
+                ++k, ++kk;
+            }
+        }
+        {
+            int const lim2 = (near_hi < last) ? near_hi : last;
+            while (kk <= lim2) {
+                dd += mask_idx_l[kk];
+                ecb = vbrpsy_mask_add_near(ecb, gdl->s3[k] * eb_tab[kk]);
+                ++k, ++kk;
+            }
+        }
         while (kk <= last) {
             dd += mask_idx_l[kk];
-            dd_n += 1;
-            x = gdl->s3[k] * eb_l[kk] * tab[mask_idx_l[kk]];
-            t = vbrpsy_mask_add(ecb, x, kk - b, delta);
-            ecb = t;
+            ecb = vbrpsy_mask_add_far(ecb, gdl->s3[k] * eb_tab[kk]);
             ++k, ++kk;
         }
         dd = (1 + 2 * dd) / (2 * dd_n);
@@ -1334,6 +1479,198 @@ vbrpsy_compute_masking_l(lame_internal_flags * gfc, const FLOAT fftenergy[HBLKSI
         thr[b] = 0;
     }
 }
+
+#ifdef PSY_NEON
+/* 4-channel-parallel (L, R, M, S) long-block masking convolution:
+   all 4 channels share identical s3ind[b][0..1] and gdl->s3[k], so both far and near
+   mask_add run 4 channels simultaneously in branchless NEON (bit-exact to 4x scalar calls). */
+static inline float32x4_t
+vbrpsy_mask_add_far_v4(float32x4_t m1, float32x4_t m2, float32x4_t vmax_i2)
+{
+    float32x4_t const hi = vmaxq_f32(m1, m2);
+    float32x4_t const lo = vminq_f32(m1, m2);
+    uint32x4_t const add_m = vcltq_f32(hi, vmulq_f32(lo, vmax_i2));
+    return vbslq_f32(add_m, vaddq_f32(m1, m2), hi);
+}
+
+#ifdef __aarch64__
+static inline float32x4_t
+vbrpsy_mask_add_near_v4(float32x4_t m1, float32x4_t m2)
+{
+    static const FLOAT tbl2[16] = {
+        1.33352f * 1.33352f, 1.35879f * 1.35879f, 1.38454f * 1.38454f, 1.39497f * 1.39497f,
+        1.40548f * 1.40548f, 1.3537f * 1.3537f, 1.30382f * 1.30382f, 1.22321f * 1.22321f,
+        1.14758f * 1.14758f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f
+    };
+    static const uint8_t dup_idx[16] = { 0, 0, 0, 0, 4, 4, 4, 4, 8, 8, 8, 8, 12, 12, 12, 12 };
+    static const uint8_t add_idx[16] = { 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3 };
+    float32x4_t const hi = vmaxq_f32(m1, m2);
+    float32x4_t const lo = vminq_f32(m1, m2);
+    float32x4_t const sum = vaddq_f32(m1, m2);
+    int32x4_t idx = vdupq_n_s32(0);
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(1.15478198f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(1.33352143f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(1.53992653f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(1.77827941f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(2.05352503f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(2.37137371f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(2.73841963f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(3.16227766f)))));
+    idx = vsubq_s32(idx, vreinterpretq_s32_u32(vcgeq_f32(hi, vmulq_f32(lo, vdupq_n_f32(ma_max_i1)))));
+    {
+        uint8x16x4_t const t = vld1q_u8_x4((const uint8_t *) tbl2);
+        uint8x16_t const bi = vorrq_u8(vqtbl1q_u8(vreinterpretq_u8_u32(vshlq_n_u32(vreinterpretq_u32_s32(idx), 2)),
+                                                  vld1q_u8(dup_idx)),
+                                       vld1q_u8(add_idx));
+        float32x4_t const fac = vreinterpretq_f32_u8(vqtbl4q_u8(t, bi));
+        float32x4_t const res = vmulq_f32(sum, fac);
+        return vbslq_f32(vcleq_f32(lo, vdupq_n_f32(0.0f)), hi, res);
+    }
+}
+#endif
+
+static void
+vbrpsy_compute_masking_l_4ch(lame_internal_flags * gfc,
+                             FLOAT const fftenergy4[4][HBLKSIZE],
+                             FLOAT eb[4][CBANDS], FLOAT thr[4][CBANDS])
+{
+    PsyStateVar_t *const psv = &gfc->sv_psy;
+    PsyConst_CB2SB_t const *const gdl = &gfc->cd_psy->l;
+    int const npart = gdl->npart;
+    FLOAT   max4[4][CBANDS], avg4[4][CBANDS];
+    unsigned char mask_idx4[4][CBANDS + 2];
+    FLOAT   eb_tab4[CBANDS][4];
+    uint32_t midx4[CBANDS][4];
+    float32x4_t const vmax_i2 = vdupq_n_f32(ma_max_i2);
+    int     c, k, b;
+
+    for (c = 0; c < 4; c++) {
+        calc_energy(gdl, fftenergy4[c], eb[c], max4[c], avg4[c]);
+        calc_mask_index(gdl, max4[c], avg4[c], mask_idx4[c]);
+    }
+    for (b = 0; b < npart; b++) {
+        for (c = 0; c < 4; c++) {
+            unsigned char const mi = mask_idx4[c][b];
+            eb_tab4[b][c] = eb[c][b] * tab[mi];
+            midx4[b][c] = (uint32_t) mi;
+        }
+    }
+
+    k = 0;
+    for (b = 0; b < npart; b++) {
+        FLOAT const masking_lower = gdl->masking_lower[b] * gfc->sv_qnt.masking_lower;
+        int     kk = gdl->s3ind[b][0];
+        int const last = gdl->s3ind[b][1];
+        int const dd_n = last - kk + 1;
+        int     delta[4], max_delta = -1;
+        float   ecb_s[4];
+        uint32_t dd_s[4];
+        float32x4_t vecb;
+        uint32x4_t vdd;
+
+        for (c = 0; c < 4; c++) {
+            delta[c] = mask_add_delta(mask_idx4[c][b]);
+            if (delta[c] > max_delta)
+                max_delta = delta[c];
+        }
+
+        vecb = vmulq_f32(vdupq_n_f32(gdl->s3[k]), vld1q_f32(eb_tab4[kk]));
+        vdd = vld1q_u32(midx4[kk]);
+        ++k, ++kk;
+
+        if (max_delta < 0) {
+            /* All 4 channels are strictly far for the entire range */
+            while (kk <= last) {
+                float32x4_t const m2 = vmulq_f32(vdupq_n_f32(gdl->s3[k]), vld1q_f32(eb_tab4[kk]));
+                vecb = vbrpsy_mask_add_far_v4(vecb, m2, vmax_i2);
+                vdd = vaddq_u32(vdd, vld1q_u32(midx4[kk]));
+                ++k, ++kk;
+            }
+            vst1q_f32(ecb_s, vecb);
+            vst1q_u32(dd_s, vdd);
+        }
+        else {
+            int const lim1 = (b - max_delta - 1 < last) ? (b - max_delta - 1) : last;
+            int const lim2 = (b + max_delta < last) ? (b + max_delta) : last;
+            while (kk <= lim1) {
+                float32x4_t const m2 = vmulq_f32(vdupq_n_f32(gdl->s3[k]), vld1q_f32(eb_tab4[kk]));
+                vecb = vbrpsy_mask_add_far_v4(vecb, m2, vmax_i2);
+                vdd = vaddq_u32(vdd, vld1q_u32(midx4[kk]));
+                ++k, ++kk;
+            }
+            if (kk <= lim2) {
+#ifdef __aarch64__
+                int32x4_t const vdelta = vld1q_s32(delta);
+                while (kk <= lim2) {
+                    float32x4_t const m2 = vmulq_f32(vdupq_n_f32(gdl->s3[k]), vld1q_f32(eb_tab4[kk]));
+                    int const dist_b = (kk >= b) ? (kk - b) : (b - kk);
+                    uint32x4_t const is_near = vcleq_s32(vdupq_n_s32(dist_b), vdelta);
+                    float32x4_t const vnear = vbrpsy_mask_add_near_v4(vecb, m2);
+                    float32x4_t const vfar = vbrpsy_mask_add_far_v4(vecb, m2, vmax_i2);
+                    vecb = vbslq_f32(is_near, vnear, vfar);
+                    vdd = vaddq_u32(vdd, vld1q_u32(midx4[kk]));
+                    ++k, ++kk;
+                }
+#else
+                vst1q_f32(ecb_s, vecb);
+                while (kk <= lim2) {
+                    FLOAT const s3k = gdl->s3[k];
+                    int const dist_b = (kk >= b) ? (kk - b) : (b - kk);
+                    vdd = vaddq_u32(vdd, vld1q_u32(midx4[kk]));
+                    for (c = 0; c < 4; c++) {
+                        FLOAT const m2c = s3k * eb_tab4[kk][c];
+                        ecb_s[c] = (dist_b <= delta[c])
+                            ? vbrpsy_mask_add_near(ecb_s[c], m2c)
+                            : vbrpsy_mask_add_far(ecb_s[c], m2c);
+                    }
+                    ++k, ++kk;
+                }
+                vecb = vld1q_f32(ecb_s);
+#endif
+            }
+            while (kk <= last) {
+                float32x4_t const m2 = vmulq_f32(vdupq_n_f32(gdl->s3[k]), vld1q_f32(eb_tab4[kk]));
+                vecb = vbrpsy_mask_add_far_v4(vecb, m2, vmax_i2);
+                vdd = vaddq_u32(vdd, vld1q_u32(midx4[kk]));
+                ++k, ++kk;
+            }
+            vst1q_f32(ecb_s, vecb);
+            vst1q_u32(dd_s, vdd);
+        }
+
+        for (c = 0; c < 4; c++) {
+            int const dd = (int) (1 + 2 * dd_s[c]) / (2 * dd_n);
+            FLOAT const avg_mask = tab[dd] * 0.5f;
+            FLOAT const ecb = ecb_s[c] * avg_mask;
+            FLOAT   t;
+            if (psv->blocktype_old[c & 0x01] == SHORT_TYPE) {
+                FLOAT const ecb_limit = rpelev * psv->nb_l1[c][b];
+                t = (ecb_limit > 0) ? Min(ecb, ecb_limit) : Min(ecb, eb[c][b] * NS_PREECHO_ATT2);
+            }
+            else {
+                FLOAT   ecb_limit_2 = rpelev2 * psv->nb_l2[c][b];
+                FLOAT   ecb_limit_1 = rpelev * psv->nb_l1[c][b];
+                FLOAT   ecb_limit;
+                if (ecb_limit_2 <= 0) ecb_limit_2 = ecb;
+                if (ecb_limit_1 <= 0) ecb_limit_1 = ecb;
+                ecb_limit = (psv->blocktype_old[c & 0x01] == NORM_TYPE)
+                    ? Min(ecb_limit_1, ecb_limit_2) : ecb_limit_1;
+                t = Min(ecb, ecb_limit);
+            }
+            psv->nb_l2[c][b] = psv->nb_l1[c][b];
+            psv->nb_l1[c][b] = ecb;
+            thr[c][b] = bound_threshold(t, max4[c][b], gdl->minval[b], avg_mask, masking_lower, eb[c][b]);
+            assert(thr[c][b] >= 0);
+        }
+    }
+    for (; b < CBANDS; ++b) {
+        for (c = 0; c < 4; c++) {
+            eb[c][b] = 0;
+            thr[c][b] = 0;
+        }
+    }
+}
+#endif
 
 
 /**
@@ -1649,6 +1986,19 @@ L3psycho_anal_vbr(lame_internal_flags * gfc,
 
     /* LONG BLOCK CASE */
     {
+#ifdef PSY_NEON
+        if (n_chn_psy == 4) {
+            FLOAT   fftenergy4[4][HBLKSIZE];
+            for (chn = 0; chn < 4; chn++) {
+                int const ch01 = chn & 0x01;
+                wsamp_l = wsamp_L + ch01;
+                vbrpsy_compute_fft_l(gfc, buffer, chn, gr_out, fftenergy4[chn], wsamp_l);
+                vbrpsy_compute_loudness_approximation_l(gfc, gr_out, chn, fftenergy4[chn]);
+            }
+            vbrpsy_compute_masking_l_4ch(gfc, fftenergy4, eb, thr);
+        }
+        else
+#endif
         for (chn = 0; chn < n_chn_psy; chn++) {
             int const ch01 = chn & 0x01;
 

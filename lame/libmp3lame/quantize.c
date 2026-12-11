@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04 and 2026-12-05 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, and 2026-12-11 for FLAME
  * (https://github.com/marcoarment/flame): FLAME (flame_quant.h) replaces the
  * CBR iteration loop when enabled; cbr_keep_bit_budget;
  * near_mono_side_reduction is passed to reduce_side(). See CHANGES.patch.
@@ -46,6 +46,9 @@
 #ifdef HAVE_SSE2_INTRINSICS
 #include "vector/lame_intrin.h"
 #endif
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
 
 
 
@@ -75,6 +78,7 @@ ms_convert(III_side_info_t * l3_side, int gr)
  *
  ************************************************************************/
 
+#if !defined(__ARM_NEON) && !defined(__ARM_NEON__)
 static void
 init_xrpow_core_c(gr_info * const cod_info, FLOAT xrpow[SAMPLES_PER_GRANULE], int upper, FLOAT * sum)
 {
@@ -91,6 +95,38 @@ init_xrpow_core_c(gr_info * const cod_info, FLOAT xrpow[SAMPLES_PER_GRANULE], in
     }
 }
 
+#else
+static void
+init_xrpow_core_neon(gr_info * const cod_info, FLOAT xrpow[SAMPLES_PER_GRANULE], int upper, FLOAT * sum)
+{
+    const float *restrict xr = cod_info->granule.xr;
+    float  *restrict xp = xrpow;
+    int     i = 0, n = upper + 1;
+    float32x4_t vsum = vdupq_n_f32(0.0f);
+    float32x4_t vmax = vdupq_n_f32(cod_info->quant.xrpow_max);
+    float   sacc, xrmax;
+    for (; i + 4 <= n; i += 4) {
+        float32x4_t const ax = vabsq_f32(vld1q_f32(xr + i));
+        float32x4_t const r = vsqrtq_f32(vmulq_f32(ax, vsqrtq_f32(ax)));
+        vsum = vaddq_f32(vsum, ax);
+        vmax = vmaxq_f32(vmax, r);
+        vst1q_f32(xp + i, r);
+    }
+    sacc = vaddvq_f32(vsum);
+    xrmax = vmaxvq_f32(vmax);
+    for (; i < n; ++i) {
+        float const tmp = fabsf(xr[i]);
+        float const r = sqrtf(tmp * sqrtf(tmp));
+        sacc += tmp;
+        xp[i] = r;
+        if (r > xrmax)
+            xrmax = r;
+    }
+    *sum = sacc;
+    cod_info->quant.xrpow_max = xrmax;
+}
+#endif
+
 
 
 
@@ -98,7 +134,11 @@ init_xrpow_core_c(gr_info * const cod_info, FLOAT xrpow[SAMPLES_PER_GRANULE], in
 void
 init_xrpow_core_init(lame_internal_flags * const gfc)
 {
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    gfc->init_xrpow_core = init_xrpow_core_neon;
+#else
     gfc->init_xrpow_core = init_xrpow_core_c;
+#endif
 
 #if defined(HAVE_SSE2_INTRINSICS)
     if (vector_implementation(gfc) >= VECTOR_IMPL_SSE2)

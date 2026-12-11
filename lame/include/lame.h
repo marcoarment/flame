@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04 and 2026-12-05 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, and 2026-12-10 for FLAME
  * (https://github.com/marcoarment/flame): declarations of the FLAME
  * quantizer option (lame_set_flame_option) and of the tuning options
  * hf_masking_cap, near_mono_side_reduction, short_threshold_lrm,
@@ -660,7 +660,19 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *                 model: how far the thresholds move from LAME's to it (0 = off)
  *                 and its tonality and spreading terms
  *   "hf_offset"   dB on the thresholds from 12 kHz up, less down to 4.5 kHz
+ *   "hf_rolloff"  dB on the thresholds from ~8.3 kHz up to 15.5 kHz (protects
+ *                 0-8 kHz speech/music clarity at low bitrates without hard cutoff)
+ *   "stereo_hf"   extra dB of hf_rolloff smoothly applied on stereo frames only
+ *   "stereo_p_hi" unmasked (noise > xmin) distortion exponent smoothly applied
+ *                 on stereo frames via a 1s stereo envelope (0 = off)
  *   "side_mask"   dB below the mid channel up to which it masks the side
+ *   "hole_lam_cap" cap on the Lagrange multiplier applied to hole penalties
+ *                 (0 = uncapped); lets hole protection yield under bit starvation
+ *   "side_kappa"  hole-penalty kappa for the M/S side channel (< 0 = inherit kappa)
+ *   "side_hfcap"  HF masking cap for the M/S side channel (0 = inherit
+ *                 hf_masking_cap, > 0 = off on side, < 0 = explicit cap in dB)
+ *   "rdoq"        1 = post-realize exact-Huffman line-level RDOQ (default 1)
+ *   "sf_polish"   post-solve exact-Huffman band scalefactor polish passes (default 1)
  *   "scfsi"       1 = the second granule may reuse the scalefactors of the first
  *   "reset_frame" the frame with this index (0 = off) starts with an empty
  *                 bit reservoir, so the stream can be cut in front of it

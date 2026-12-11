@@ -1,4 +1,9 @@
 /*
+ * Modified on 2026-12-11 for FLAME
+ * (https://github.com/marcoarment/flame): ARM NEON vectorization of the
+ * split-radix FHT inner stages. See CHANGES.patch.
+ */
+/*
 ** FFT and FHT routines
 **  Copyright 1988, 1993; Ron Mayer
 **      Copyright (c) 1999-2000 Takehiro Tominaga
@@ -46,6 +51,141 @@
 #include "fft_pvt.h"
 
 #include "vector/lame_intrin.h"
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+
+static inline float32x4_t
+fht_rev4(float32x4_t v)
+{
+    float32x4_t const r = vrev64q_f32(v);
+    return vextq_f32(r, r, 2);
+}
+
+static void
+fht_NEON(FLOAT * fz, int n)
+{
+    const FLOAT *tri = costab;
+    int     k4;
+    FLOAT  *fi, *gi;
+    FLOAT const *fn;
+
+    n <<= 1;            /* callers pass half the transform length */
+    fn = fz + n;
+    k4 = 4;
+    do {
+        FLOAT   s1, c1;
+        int     i, k1, k2, k3, kx;
+        kx = k4 >> 1;
+        k1 = k4;
+        k2 = k4 << 1;
+        k3 = k2 + k1;
+        k4 = k2 << 1;
+        fht_pass_head(fz, fn, k1, k2, k3, k4, kx);
+        c1 = tri[0];
+        s1 = tri[1];
+        i = 1;
+        for (; i + 3 < kx; i += 4) {
+            float   c1a[4], s1a[4];
+            float32x4_t vc1, vs1, vc2, vs2, v2s1;
+            int     l;
+            for (l = 0; l < 4; l++) {
+                float const ct = c1;
+                c1a[l] = c1;
+                s1a[l] = s1;
+                c1 = ct * tri[0] - s1 * tri[1];
+                s1 = ct * tri[1] + s1 * tri[0];
+            }
+            vc1 = vld1q_f32(c1a);
+            vs1 = vld1q_f32(s1a);
+            v2s1 = vaddq_f32(vs1, vs1);
+            vc2 = vfmsq_f32(vdupq_n_f32(1.0f), v2s1, vs1);
+            vs2 = vmulq_f32(v2s1, vc1);
+            fi = fz + i;
+            gi = fz + k1 - i;
+            do {
+                float32x4_t const fik1 = vld1q_f32(fi + k1);
+                float32x4_t const gik1 = fht_rev4(vld1q_f32(gi + k1 - 3));
+                float32x4_t const b0 = vfmsq_f32(vmulq_f32(vs2, fik1), vc2, gik1);
+                float32x4_t const a0 = vfmaq_f32(vmulq_f32(vc2, fik1), vs2, gik1);
+                float32x4_t const fi0 = vld1q_f32(fi);
+                float32x4_t const gi0 = fht_rev4(vld1q_f32(gi - 3));
+                float32x4_t const f1 = vsubq_f32(fi0, a0);
+                float32x4_t const f0 = vaddq_f32(fi0, a0);
+                float32x4_t const g1 = vsubq_f32(gi0, b0);
+                float32x4_t const g0 = vaddq_f32(gi0, b0);
+
+                float32x4_t const fik3 = vld1q_f32(fi + k3);
+                float32x4_t const gik3 = fht_rev4(vld1q_f32(gi + k3 - 3));
+                float32x4_t const b1 = vfmsq_f32(vmulq_f32(vs2, fik3), vc2, gik3);
+                float32x4_t const a1 = vfmaq_f32(vmulq_f32(vc2, fik3), vs2, gik3);
+                float32x4_t const fik2 = vld1q_f32(fi + k2);
+                float32x4_t const gik2 = fht_rev4(vld1q_f32(gi + k2 - 3));
+                float32x4_t const f3 = vsubq_f32(fik2, a1);
+                float32x4_t const f2 = vaddq_f32(fik2, a1);
+                float32x4_t const g3 = vsubq_f32(gik2, b1);
+                float32x4_t const g2 = vaddq_f32(gik2, b1);
+
+                float32x4_t const b2 = vfmsq_f32(vmulq_f32(vs1, f2), vc1, g3);
+                float32x4_t const a2 = vfmaq_f32(vmulq_f32(vc1, f2), vs1, g3);
+                vst1q_f32(fi + k2, vsubq_f32(f0, a2));
+                vst1q_f32(fi,      vaddq_f32(f0, a2));
+                vst1q_f32(gi + k3 - 3, fht_rev4(vsubq_f32(g1, b2)));
+                vst1q_f32(gi + k1 - 3, fht_rev4(vaddq_f32(g1, b2)));
+
+                float32x4_t const b3 = vfmsq_f32(vmulq_f32(vc1, g2), vs1, f3);
+                float32x4_t const a3 = vfmaq_f32(vmulq_f32(vs1, g2), vc1, f3);
+                vst1q_f32(gi + k2 - 3, fht_rev4(vsubq_f32(g0, a3)));
+                vst1q_f32(gi - 3,      fht_rev4(vaddq_f32(g0, a3)));
+                vst1q_f32(fi + k3, vsubq_f32(f1, b3));
+                vst1q_f32(fi + k1, vaddq_f32(f1, b3));
+
+                gi += k4;
+                fi += k4;
+            } while (fi < fn);
+        }
+        for (; i < kx; i++) {
+            FLOAT   c2, s2;
+            c2 = 1 - (2 * s1) * s1;
+            s2 = (2 * s1) * c1;
+            fi = fz + i;
+            gi = fz + k1 - i;
+            do {
+                FLOAT   a, b, g0, f0, f1, g1, f2, g2, f3, g3;
+                b = s2 * fi[k1] - c2 * gi[k1];
+                a = c2 * fi[k1] + s2 * gi[k1];
+                f1 = fi[0] - a;
+                f0 = fi[0] + a;
+                g1 = gi[0] - b;
+                g0 = gi[0] + b;
+                b = s2 * fi[k3] - c2 * gi[k3];
+                a = c2 * fi[k3] + s2 * gi[k3];
+                f3 = fi[k2] - a;
+                f2 = fi[k2] + a;
+                g3 = gi[k2] - b;
+                g2 = gi[k2] + b;
+                b = s1 * f2 - c1 * g3;
+                a = c1 * f2 + s1 * g3;
+                fi[k2] = f0 - a;
+                fi[0] = f0 + a;
+                gi[k3] = g1 - b;
+                gi[k1] = g1 + b;
+                b = c1 * g2 - s1 * f3;
+                a = s1 * g2 + c1 * f3;
+                gi[k2] = g0 - a;
+                gi[0] = g0 + a;
+                fi[k3] = f1 - b;
+                fi[k1] = f1 + b;
+                gi += k4;
+                fi += k4;
+            } while (fi < fn);
+            c2 = c1;
+            c1 = c2 * tri[0] - s1 * tri[1];
+            s1 = c2 * tri[1] + s1 * tri[0];
+        }
+        tri += 2;
+    } while (k4 < n);
+}
+#else
 
 
 
@@ -113,6 +253,7 @@ fht(FLOAT * fz, int n)
         tri += 2;
     } while (k4 < n);
 }
+#endif
 
 
 static const unsigned char rv_tbl[] = {
@@ -237,7 +378,11 @@ init_fft(lame_internal_flags * const gfc)
     for (i = 0; i < BLKSIZE_s / 2; i++)
         gfc->cd_psy->window_s[i] = 0.5 * (1.0 - cos(2.0 * PI * (i + 0.5) / BLKSIZE_s));
 
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+    gfc->fft_fht = fht_NEON;
+#else
     gfc->fft_fht = fht;
+#endif
 #ifdef HAVE_SSE2_INTRINSICS
     if (vector_implementation(gfc) >= VECTOR_IMPL_SSE2) {
         gfc->fft_fht = fht_SSE2;

@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04 and 2026-12-05 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, and 2026-12-10 for FLAME
  * (https://github.com/marcoarment/flame): a frame held in FLAME's lookahead
  * queue is not written yet. See CHANGES.patch.
  */
@@ -658,6 +658,8 @@ lame_encode_mp3_frame(       /* Output */
     {
     default:
     case vbr_off:
+        gfc->flame_masking_ms = (const III_psy_ratio (*)[2]) masking_MS;
+        gfc->flame_ms_ener_ratio = ms_ener_ratio;
         CBR_iteration_loop(gfc, (const FLOAT (*)[2])pe_use, ms_ener_ratio, masking);
         break;
     case vbr_abr:

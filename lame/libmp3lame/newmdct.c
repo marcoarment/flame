@@ -1,4 +1,10 @@
 /*
+ * Modified on 2026-12-11 for FLAME
+ * (https://github.com/marcoarment/flame): ARM NEON vectorization of
+ * window_subband, transposed window coefficients, and MDCT aliasing-reduction
+ * butterflies. See CHANGES.patch.
+ */
+/*
  *      MP3 window subband -> subband filtering -> mdct routine
  *
  *      Copyright (c) 1999-2000 Takehiro Tominaga
@@ -35,6 +41,10 @@
 #include "encoder.h"
 #include "util.h"
 #include "newmdct.h"
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#define MDCT_NEON 1
+#endif
 
 
 
@@ -429,14 +439,113 @@ static const int order[] = {
 
 
 /* returns sum_j=0^31 a[j]*cos(PI*j*(k+1/2)/32), 0<=k<32 */
+#ifdef MDCT_NEON
+static float enw_t[4][18][4];
+static int enw_t_ready = 0;
+
+static void
+init_enw_t(void)
+{
+    static const int r0_tab[4] = { 0, 4, 8, 11 };
+    int     g, c, lane;
+    for (g = 0; g < 4; g++) {
+        int const r0 = r0_tab[g];
+        for (c = 0; c < 18; c++)
+            for (lane = 0; lane < 4; lane++)
+                enw_t[g][c][lane] = enwindow[(r0 + lane) * 18 + c];
+    }
+    enw_t_ready = 1;
+}
+
+static inline __attribute__((always_inline)) float32x4_t
+mdct_load_rev4(const sample_t *p)
+{
+    float32x4_t const v = vld1q_f32(p);
+    float32x4_t const s = vrev64q_f32(v);
+    return vextq_f32(s, s, 2);
+}
+#endif
+
 inline static void
 window_subband(const sample_t * x1, FLOAT a[SBLIMIT])
 {
-    int     i;
     FLOAT const *wp = enwindow + 10;
-
     const sample_t *x2 = &x1[238 - 14 - 286];
 
+#ifdef MDCT_NEON
+    {
+        static const int r0_tab[4] = { 0, 4, 8, 11 };
+        int     g;
+        for (g = 0; g < 4; g++) {
+            int const r0 = r0_tab[g];
+            const sample_t *const p1 = x1 - r0 - 3;
+            const sample_t *const p2 = x2 + r0;
+            float32x4_t w, s, t;
+
+            w = vld1q_f32(enw_t[g][0]);
+            s = vmulq_f32(vld1q_f32(p2 - 224), w);
+            t = vmulq_f32(mdct_load_rev4(p1 + 224), w);
+            w = vld1q_f32(enw_t[g][1]);
+            s = vfmaq_f32(s, vld1q_f32(p2 - 160), w);
+            t = vfmaq_f32(t, mdct_load_rev4(p1 + 160), w);
+            w = vld1q_f32(enw_t[g][2]);
+            s = vfmaq_f32(s, vld1q_f32(p2 - 96), w);
+            t = vfmaq_f32(t, mdct_load_rev4(p1 + 96), w);
+            w = vld1q_f32(enw_t[g][3]);
+            s = vfmaq_f32(s, vld1q_f32(p2 - 32), w);
+            t = vfmaq_f32(t, mdct_load_rev4(p1 + 32), w);
+            w = vld1q_f32(enw_t[g][4]);
+            s = vfmaq_f32(s, vld1q_f32(p2 + 32), w);
+            t = vfmaq_f32(t, mdct_load_rev4(p1 - 32), w);
+            w = vld1q_f32(enw_t[g][5]);
+            s = vfmaq_f32(s, vld1q_f32(p2 + 96), w);
+            t = vfmaq_f32(t, mdct_load_rev4(p1 - 96), w);
+            w = vld1q_f32(enw_t[g][6]);
+            s = vfmaq_f32(s, vld1q_f32(p2 + 160), w);
+            t = vfmaq_f32(t, mdct_load_rev4(p1 - 160), w);
+            w = vld1q_f32(enw_t[g][7]);
+            s = vfmaq_f32(s, vld1q_f32(p2 + 224), w);
+            t = vfmaq_f32(t, mdct_load_rev4(p1 - 224), w);
+
+            w = vld1q_f32(enw_t[g][8]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1 - 256), w);
+            t = vfmsq_f32(t, vld1q_f32(p2 + 256), w);
+            w = vld1q_f32(enw_t[g][9]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1 - 192), w);
+            t = vfmsq_f32(t, vld1q_f32(p2 + 192), w);
+            w = vld1q_f32(enw_t[g][10]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1 - 128), w);
+            t = vfmsq_f32(t, vld1q_f32(p2 + 128), w);
+            w = vld1q_f32(enw_t[g][11]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1 - 64), w);
+            t = vfmsq_f32(t, vld1q_f32(p2 + 64), w);
+            w = vld1q_f32(enw_t[g][12]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1), w);
+            t = vfmsq_f32(t, vld1q_f32(p2), w);
+            w = vld1q_f32(enw_t[g][13]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1 + 64), w);
+            t = vfmsq_f32(t, vld1q_f32(p2 - 64), w);
+            w = vld1q_f32(enw_t[g][14]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1 + 128), w);
+            t = vfmsq_f32(t, vld1q_f32(p2 - 128), w);
+            w = vld1q_f32(enw_t[g][15]);
+            s = vfmaq_f32(s, mdct_load_rev4(p1 + 192), w);
+            t = vfmsq_f32(t, vld1q_f32(p2 - 192), w);
+
+            s = vmulq_f32(s, vld1q_f32(enw_t[g][16]));
+            {
+                float32x4x2_t pair;
+                pair.val[0] = vaddq_f32(t, s);
+                pair.val[1] = vmulq_f32(vld1q_f32(enw_t[g][17]), vsubq_f32(t, s));
+                vst2q_f32(a + 2 * r0, pair);
+            }
+        }
+        wp += 15 * 18;
+        x1 -= 15;
+    }
+#else
+    {
+    int     i;
     for (i = -15; i < 0; i++) {
         FLOAT   w, s, t;
 
@@ -503,6 +612,8 @@ window_subband(const sample_t * x1, FLOAT a[SBLIMIT])
         x1--;
         x2++;
     }
+    }
+#endif
     {
         FLOAT   s, t, u, v;
         t = x1[-16] * wp[-10];
@@ -955,6 +1066,10 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
     FLOAT const *const ca = win[SHORT_TYPE] + CA_OFFSET;
     FLOAT const *const cs = win[SHORT_TYPE] + CS_OFFSET;
 
+#ifdef MDCT_NEON
+    if (!enw_t_ready)
+        init_enw_t();
+#endif
     wk = w0 + SUBBAND_LOOKBACK;
     /* thinking cache performance, ch->gr loop is better than gr->ch loop */
     for (ch = 0; ch < cfg->channels_out; ch++) {
@@ -1026,6 +1141,25 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                  * Perform aliasing reduction butterfly
                  */
                 if (type != SHORT_TYPE && band != 0) {
+#ifdef MDCT_NEON
+                    float32x4_t const vca0 = vld1q_f32(ca), vca1 = vld1q_f32(ca + 4);
+                    float32x4_t const vcs0 = vld1q_f32(cs), vcs1 = vld1q_f32(cs + 4);
+                    float32x4_t const vp0 = vld1q_f32(mdct_enc), vp1 = vld1q_f32(mdct_enc + 4);
+                    float32x4_t const vm0 = mdct_load_rev4(mdct_enc - 4);
+                    float32x4_t const vm1 = mdct_load_rev4(mdct_enc - 8);
+                    float32x4_t const bu0 = vfmaq_f32(vmulq_f32(vp0, vca0), vm0, vcs0);
+                    float32x4_t const bd0 = vfmsq_f32(vmulq_f32(vp0, vcs0), vm0, vca0);
+                    float32x4_t const bu1 = vfmaq_f32(vmulq_f32(vp1, vca1), vm1, vcs1);
+                    float32x4_t const bd1 = vfmsq_f32(vmulq_f32(vp1, vcs1), vm1, vca1);
+                    vst1q_f32(mdct_enc, bd0);
+                    vst1q_f32(mdct_enc + 4, bd1);
+                    {
+                        float32x4_t const s0 = vrev64q_f32(bu0);
+                        float32x4_t const s1 = vrev64q_f32(bu1);
+                        vst1q_f32(mdct_enc - 4, vextq_f32(s0, s0, 2));
+                        vst1q_f32(mdct_enc - 8, vextq_f32(s1, s1, 2));
+                    }
+#else
                     for (k = 7; k >= 0; --k) {
                         FLOAT   bu, bd;
                         bu = mdct_enc[k] * ca[k] + mdct_enc[-1 - k] * cs[k];
@@ -1034,6 +1168,7 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                         mdct_enc[-1 - k] = bu;
                         mdct_enc[k] = bd;
                     }
+#endif
                 }
             }
         }

@@ -1,6 +1,6 @@
 /* -*- mode: C; mode: fold -*- */
 /*
- * Modified on 2026-12-04 and 2026-12-05 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, and 2026-12-11 for FLAME
  * (https://github.com/marcoarment/flame): defaults and setup of the options
  * added to lame.h; the flush also pushes out the frames still in FLAME's
  * queue. See CHANGES.patch.
@@ -2866,14 +2866,22 @@ lame_init_old(lame_global_flags * gfp)
     gfp->flame.hole_p = 1.0f;
     gfp->flame.tau = 0.3f;
     gfp->flame.rho1 = 0.75f;
-    gfp->flame.rho2 = 0.5f;
+    gfp->flame.rho2 = 0.0f;
     gfp->flame.endval = 1.0f;
     gfp->flame.mask_blend = 0.4f;
     gfp->flame.mask_tonal = 12.0f;
     gfp->flame.mask_up = 8.0f;
     gfp->flame.mask_lo = 20.0f;
     gfp->flame.hf_offset = 0.0f;
+    gfp->flame.hf_rolloff = 0.0f;
+    gfp->flame.stereo_hf = 0.0f;
+    gfp->flame.stereo_p_hi = 0.0f;
     gfp->flame.side_mask = -30.0f;
+    gfp->flame.hole_lam_cap = 0.0f;
+    gfp->flame.side_kappa = 0.0f;
+    gfp->flame.side_hfcap = 0.0f;
+    gfp->flame.rdoq = 1;
+    gfp->flame.sf_polish = 1;
     gfp->flame.ptstep = 0.5f;
     gfp->flame.fine = 0.01f;
     gfp->flame.gdown = 10;
