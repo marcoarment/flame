@@ -1,6 +1,6 @@
 /* -*- mode: C; mode: fold -*- */
 /*
- * Modified on 2026-12-04, 2026-12-05, and 2026-12-11 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-11, and 2026-12-12 for FLAME
  * (https://github.com/marcoarment/flame): defaults and setup of the options
  * added to lame.h; the flush also pushes out the frames still in FLAME's
  * queue. See CHANGES.patch.
@@ -2880,6 +2880,7 @@ lame_init_old(lame_global_flags * gfp)
     gfp->flame.alpha_band = -1.0f;
     gfp->flame.hyst = 0.0f;
     gfp->flame.nn_scale = 0.0f;
+    gfp->flame.mus_nn_scale = 0.0f;
     gfp->flame.side_mask = -30.0f;
     gfp->flame.hole_lam_cap = 0.0f;
     gfp->flame.side_kappa = 0.0f;

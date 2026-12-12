@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, and 2026-12-10 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-12 for FLAME
  * (https://github.com/marcoarment/flame): fields for the options added to
  * lame.h. See CHANGES.patch.
  */
@@ -21,7 +21,7 @@ typedef struct {
     float   mask_blend, mask_tonal, mask_up, mask_lo;
     float   hf_offset, side_mask;
     float   hf_rolloff, stereo_hf, stereo_p_hi;
-    float   p_hi, alpha_band, hyst, nn_scale;
+    float   p_hi, alpha_band, hyst, nn_scale, mus_nn_scale;
     float   hole_lam_cap, side_kappa, side_hfcap;
     int     rdoq, sf_polish;
     int     reset_frame;

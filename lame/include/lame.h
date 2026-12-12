@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-11 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, and 2026-12-12 for FLAME
  * (https://github.com/marcoarment/flame): declarations of the FLAME
  * quantizer option (lame_set_flame_option) and of the tuning options
  * hf_masking_cap, near_mono_side_reduction, short_threshold_lrm,
@@ -661,6 +661,9 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *                 bands (0 = off)
  *   "nn_scale"    scale factor on the embedded 1D Bark convolutional neural
  *                 perceptual model (0 = off, 1 = full strength)
+ *   "mus_nn_scale" scale factor on the stereo-music residual neural specialist
+ *                 and count1 high-frequency air coding (0 = off, 1 = full;
+ *                 automatically gated to zero on mono and speech passages)
  *   "tau", "rho1", "rho2"           rounding variants
  *   "endval", "ptstep", "fine", "gdown", "gup", "iters"   search
  *   "mask_blend", "mask_tonal", "mask_up", "mask_lo"   FLAME's own masking
