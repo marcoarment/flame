@@ -26,7 +26,7 @@
 <text x="362.0" y="238" text-anchor="middle" class="ax">320</text>
 <path d="M54.0,215.7L77.7,208.5L101.4,201.1L125.1,193.6L148.8,172.4L172.5,156.8L196.2,140.3L219.8,123.5L243.5,112.6L267.2,100.8L290.9,95.4L314.6,92.4L338.3,90.4L362.0,88.5" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M54.0,215.1L77.7,190.2L101.4,166.4L125.1,158.2L148.8,146.4L172.5,130.6L196.2,118.7L219.8,111.5L243.5,108.9L267.2,100.2L290.9,93.0L314.6,90.1L338.3,88.5L362.0,87.7" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,168.5L77.7,144.1L101.4,127.2L125.1,116.6L148.8,109.1L172.5,100.6L196.2,95.5L219.8,93.2L243.5,91.2L267.2,89.2L290.9,88.0L314.6,87.4L338.3,87.1L362.0,86.9" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,168.4L77.7,143.6L101.4,126.5L125.1,115.8L148.8,108.5L172.5,100.0L196.2,95.5L219.8,93.3L243.5,91.2L267.2,89.2L290.9,88.0L314.6,87.4L338.3,87.1L362.0,86.9" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="394" y="60" class="pt">PESQ wideband (23 excerpts, 32–320 kbps)</text>
 <text x="394" y="73" class="sub">MOS 1–4.64, higher is better</text>
 <line x1="426" y1="210.1" x2="734" y2="210.1" stroke="#262c36" stroke-width="1"/>
@@ -50,7 +50,7 @@
 <text x="734.0" y="238" text-anchor="middle" class="ax">320</text>
 <path d="M426.0,219.3L449.7,198.1L473.4,178.4L497.1,162.5L520.8,131.7L544.5,115.2L568.2,101.3L591.8,94.7L615.5,92.1L639.2,90.0L662.9,89.1L686.6,88.6L710.3,88.2L734.0,87.9" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M426.0,180.4L449.7,140.8L473.4,121.3L497.1,116.6L520.8,108.0L544.5,99.7L568.2,96.0L591.8,93.9L615.5,93.3L639.2,90.9L662.9,88.7L686.6,88.2L710.3,87.9L734.0,87.8" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M426.0,130.1L449.7,109.1L473.4,99.4L497.1,94.6L520.8,92.3L544.5,90.2L568.2,89.3L591.8,88.8L615.5,88.4L639.2,88.0L662.9,87.8L686.6,87.7L710.3,87.6L734.0,87.6" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M426.0,130.6L449.7,108.7L473.4,99.0L497.1,94.5L520.8,92.0L544.5,90.0L568.2,89.2L591.8,88.8L615.5,88.4L639.2,88.0L662.9,87.8L686.6,87.7L710.3,87.6L734.0,87.6" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="22" y="270" class="pt">Noise-to-mask ratio (23 excerpts, 32–320 kbps)</text>
 <text x="22" y="283" class="sub">dB, lower is better (axis flipped)</text>
 <line x1="54" y1="421.8" x2="362" y2="421.8" stroke="#262c36" stroke-width="1"/>
@@ -76,7 +76,7 @@
 <text x="362.0" y="448" text-anchor="middle" class="ax">320</text>
 <path d="M54.0,428.5L77.7,426.1L101.4,423.9L125.1,422.0L148.8,416.5L172.5,411.6L196.2,406.0L219.8,399.7L243.5,394.3L267.2,385.1L290.9,376.3L314.6,367.4L338.3,358.9L362.0,346.3" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M54.0,426.0L77.7,421.2L101.4,417.2L125.1,414.6L148.8,411.5L172.5,405.4L196.2,399.0L219.8,394.9L243.5,392.8L267.2,382.8L290.9,370.4L314.6,358.8L338.3,346.8L362.0,336.2" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,416.6L77.7,411.8L101.4,406.9L125.1,402.3L148.8,398.0L172.5,388.7L196.2,379.7L219.8,372.8L243.5,365.8L267.2,350.1L290.9,337.1L314.6,324.7L338.3,313.0L362.0,297.8" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,416.6L77.7,411.8L101.4,407.0L125.1,402.3L148.8,397.7L172.5,388.4L196.2,379.0L219.8,372.3L243.5,365.2L267.2,350.1L290.9,337.1L314.6,324.7L338.3,313.0L362.0,297.8" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="394" y="270" class="pt">32 Top Podcasts (64 clips, 48–80 kbps)</text>
 <text x="394" y="283" class="sub">HAAQI · FLAME wins 64/64 at 56–80k (63/64 at 48k)</text>
 <line x1="426" y1="416.5" x2="734" y2="416.5" stroke="#262c36" stroke-width="1"/>
@@ -91,21 +91,21 @@
 <text x="464.5" y="448" text-anchor="middle" class="ax">48k</text>
 <rect x="435.5" y="413.7" width="26" height="20.3" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="448.5" y="409.7" text-anchor="middle" class="val" fill="#2dd4bf">0.608</text>
-<rect x="467.5" y="363.0" width="26" height="71.0" rx="3" fill="#f59e0b" opacity="1"/>
-<text x="480.5" y="359.0" text-anchor="middle" class="val" fill="#f59e0b">0.753</text>
+<rect x="467.5" y="361.8" width="26" height="72.2" rx="3" fill="#f59e0b" opacity="1"/>
+<text x="480.5" y="357.8" text-anchor="middle" class="val" fill="#f59e0b">0.756</text>
 <text x="541.5" y="448" text-anchor="middle" class="ax">56k</text>
 <rect x="512.5" y="391.9" width="26" height="42.1" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="525.5" y="387.9" text-anchor="middle" class="val" fill="#2dd4bf">0.670</text>
-<rect x="544.5" y="339.9" width="26" height="94.1" rx="3" fill="#f59e0b" opacity="1"/>
-<text x="557.5" y="335.9" text-anchor="middle" class="val" fill="#f59e0b">0.819</text>
+<rect x="544.5" y="338.2" width="26" height="95.8" rx="3" fill="#f59e0b" opacity="1"/>
+<text x="557.5" y="334.2" text-anchor="middle" class="val" fill="#f59e0b">0.824</text>
 <text x="618.5" y="448" text-anchor="middle" class="ax">64k</text>
 <rect x="589.5" y="369.7" width="26" height="64.3" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="602.5" y="365.7" text-anchor="middle" class="val" fill="#2dd4bf">0.734</text>
-<rect x="621.5" y="324.0" width="26" height="110.0" rx="3" fill="#f59e0b" opacity="1"/>
-<text x="634.5" y="320.0" text-anchor="middle" class="val" fill="#f59e0b">0.864</text>
+<rect x="621.5" y="322.6" width="26" height="111.4" rx="3" fill="#f59e0b" opacity="1"/>
+<text x="634.5" y="318.6" text-anchor="middle" class="val" fill="#f59e0b">0.868</text>
 <text x="695.5" y="448" text-anchor="middle" class="ax">80k</text>
 <rect x="666.5" y="343.7" width="26" height="90.3" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="679.5" y="339.7" text-anchor="middle" class="val" fill="#2dd4bf">0.808</text>
-<rect x="698.5" y="306.4" width="26" height="127.6" rx="3" fill="#f59e0b" opacity="1"/>
-<text x="711.5" y="302.4" text-anchor="middle" class="val" fill="#f59e0b">0.915</text>
+<rect x="698.5" y="305.4" width="26" height="128.6" rx="3" fill="#f59e0b" opacity="1"/>
+<text x="711.5" y="301.4" text-anchor="middle" class="val" fill="#f59e0b">0.917</text>
 </svg>

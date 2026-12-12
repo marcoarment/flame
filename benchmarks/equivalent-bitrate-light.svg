@@ -39,26 +39,26 @@
 <text x="394.0" y="359" text-anchor="middle" class="ax">Encoded bitrate (kbps)</text>
 <path d="M52.0,320.0L104.6,320.0L157.2,312.7L209.8,306.6L262.5,289.8L315.1,261.1L367.7,233.6L420.3,211.4L472.9,171.7L525.5,147.9L578.2,137.2L630.8,126.8L683.4,113.6L736.0,93.2" fill="none" stroke="#257de0" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M52.0,320.0L104.6,301.2L157.2,282.5L209.8,263.7L262.5,244.9L315.1,226.2L367.7,207.4L420.3,188.6L472.9,169.8L525.5,151.1L578.2,132.3L630.8,113.5L683.4,94.8L736.0,76.0" fill="none" stroke="#00a383" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 3"/>
-<path d="M52.0,284.3L104.6,244.0L157.2,222.7L209.8,198.5L262.5,166.1L315.1,148.6L367.7,138.0L420.3,133.0L472.9,121.1L525.5,103.5L578.2,79.8L630.8,76.0L683.4,76.0L736.0,76.0" fill="none" stroke="#e87800" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="52.0" cy="284.3" r="3.2" fill="#e87800"/>
-<circle cx="104.6" cy="244.0" r="3.2" fill="#e87800"/>
-<circle cx="157.2" cy="222.7" r="3.2" fill="#e87800"/>
-<circle cx="209.8" cy="198.5" r="3.2" fill="#e87800"/>
-<circle cx="262.5" cy="166.1" r="3.2" fill="#e87800"/>
-<circle cx="315.1" cy="148.6" r="3.2" fill="#e87800"/>
-<circle cx="367.7" cy="138.0" r="3.2" fill="#e87800"/>
-<circle cx="420.3" cy="133.0" r="3.2" fill="#e87800"/>
-<circle cx="472.9" cy="121.1" r="3.2" fill="#e87800"/>
+<path d="M52.0,284.0L104.6,243.7L157.2,221.0L209.8,196.9L262.5,164.3L315.1,146.7L367.7,137.9L420.3,133.2L472.9,120.9L525.5,103.5L578.2,79.8L630.8,76.0L683.4,76.0L736.0,76.0" fill="none" stroke="#e87800" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="52.0" cy="284.0" r="3.2" fill="#e87800"/>
+<circle cx="104.6" cy="243.7" r="3.2" fill="#e87800"/>
+<circle cx="157.2" cy="221.0" r="3.2" fill="#e87800"/>
+<circle cx="209.8" cy="196.9" r="3.2" fill="#e87800"/>
+<circle cx="262.5" cy="164.3" r="3.2" fill="#e87800"/>
+<circle cx="315.1" cy="146.7" r="3.2" fill="#e87800"/>
+<circle cx="367.7" cy="137.9" r="3.2" fill="#e87800"/>
+<circle cx="420.3" cy="133.2" r="3.2" fill="#e87800"/>
+<circle cx="472.9" cy="120.9" r="3.2" fill="#e87800"/>
 <circle cx="525.5" cy="103.5" r="3.2" fill="#e87800"/>
 <circle cx="578.2" cy="79.8" r="3.2" fill="#e87800"/>
 <circle cx="630.8" cy="76.0" r="3.2" fill="#e87800"/>
 <circle cx="683.4" cy="76.0" r="3.2" fill="#e87800"/>
 <circle cx="736.0" cy="76.0" r="3.2" fill="#e87800"/>
-<text x="54.0" y="274.3" text-anchor="middle" class="lbl">47k</text>
-<text x="153.2" y="212.7" text-anchor="middle" class="lbl">83k</text>
-<text x="258.5" y="156.1" text-anchor="middle" class="lbl">134k</text>
-<text x="311.1" y="138.6" text-anchor="middle" class="lbl">164k</text>
-<text x="468.9" y="111.1" text-anchor="middle" class="lbl">211k</text>
+<text x="54.0" y="274.0" text-anchor="middle" class="lbl">47k</text>
+<text x="153.2" y="211.0" text-anchor="middle" class="lbl">84k</text>
+<text x="258.5" y="154.3" text-anchor="middle" class="lbl">137k</text>
+<text x="311.1" y="136.7" text-anchor="middle" class="lbl">167k</text>
+<text x="468.9" y="110.9" text-anchor="middle" class="lbl">211k</text>
 <text x="574.2" y="69.8" text-anchor="middle" class="lbl">306k</text>
 <text x="683.4" y="66.0" text-anchor="middle" class="lbl">>320k</text>
 </svg>
