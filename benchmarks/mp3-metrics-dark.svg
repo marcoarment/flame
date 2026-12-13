@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="278" viewBox="0 0 760 278" role="img" aria-label="MP3-only waveform and speech metrics (HAAQI, PESQ-WB, Waveform Bark NMR) comparing FLAME vs Stock LAME 4.1">
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.hdr{font-size:15px;font-weight:600;fill:#e6edf3}.pt{font-size:12px;font-weight:600;fill:#e6edf3}.sub{font-size:10px;fill:#8b949e}.hsub{font-size:11px;fill:#8b949e}.ax{font-size:9.5px;fill:#8b949e}.leg{font-size:11.2px;fill:#e6edf3}</style>
+<rect x="0.5" y="0.5" width="759" height="277" rx="10" fill="#161b22" stroke="#30363d"/>
+<text x="20" y="26" class="hdr">MP3-Only Speech &amp; Waveform Metrics (Excluded from Combined Cross-Codec Metrics)</text>
+<text x="20" y="42" class="hsub">Phase-sensitive and speech-band models comparing MP3 encoders only (not apples-to-apples for Opus CELT / HE-AAC SBR)</text>
+<line x1="20" y1="62" x2="36" y2="62" stroke="#f59e0b" stroke-width="2.8" stroke-linecap="round"/><text x="42" y="66" class="leg" font-weight="600">FLAME (MP3)</text>
+<line x1="142" y1="62" x2="158" y2="62" stroke="#2dd4bf" stroke-width="1.9" stroke-linecap="round"/><text x="164" y="66" class="leg">Stock LAME 4.1 (MP3)</text>
+<text x="20" y="94" class="pt">HAAQI (24 balanced clips)</text>
+<text x="20" y="107" class="sub">0–1, higher is better</text>
+<line x1="48" y1="231.6" x2="242" y2="231.6" stroke="#262c36" stroke-width="1"/>
+<text x="42" y="234.8" text-anchor="end" class="ax">0.3</text>
+<line x1="48" y1="202.3" x2="242" y2="202.3" stroke="#262c36" stroke-width="1"/>
+<text x="42" y="205.5" text-anchor="end" class="ax">0.5</text>
+<line x1="48" y1="173.1" x2="242" y2="173.1" stroke="#262c36" stroke-width="1"/>
+<text x="42" y="176.3" text-anchor="end" class="ax">0.7</text>
+<line x1="48" y1="143.9" x2="242" y2="143.9" stroke="#262c36" stroke-width="1"/>
+<text x="42" y="147.1" text-anchor="end" class="ax">0.9</text>
+<line x1="48" y1="129.3" x2="242" y2="129.3" stroke="#262c36" stroke-width="1"/>
+<text x="42" y="132.5" text-anchor="end" class="ax">1</text>
+<text x="48.0" y="256" text-anchor="middle" class="ax">32</text>
+<text x="118.5" y="256" text-anchor="middle" class="ax">64</text>
+<text x="171.5" y="256" text-anchor="middle" class="ax">128</text>
+<text x="242.0" y="256" text-anchor="middle" class="ax">320</text>
+<path d="M48.0,234.7L65.6,218.1L83.3,203.1L100.9,193.0L118.5,183.3L136.2,168.0L153.8,159.3L171.5,150.6L189.1,143.2L206.7,137.0L224.4,132.9L242.0,132.0" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M48.0,224.8L65.6,211.7L83.3,199.0L100.9,187.9L118.5,178.7L136.2,160.8L153.8,150.5L171.5,141.0L189.1,135.6L206.7,133.3L224.4,131.6L242.0,131.1" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="266" y="94" class="pt">PESQ-WB (8 speech clips)</text>
+<text x="266" y="107" class="sub">MOS 1–4.64, higher is better</text>
+<line x1="294" y1="234.7" x2="488" y2="234.7" stroke="#262c36" stroke-width="1"/>
+<text x="288" y="237.9" text-anchor="end" class="ax">2.5</text>
+<line x1="294" y1="210.1" x2="488" y2="210.1" stroke="#262c36" stroke-width="1"/>
+<text x="288" y="213.3" text-anchor="end" class="ax">3</text>
+<line x1="294" y1="185.5" x2="488" y2="185.5" stroke="#262c36" stroke-width="1"/>
+<text x="288" y="188.7" text-anchor="end" class="ax">3.5</text>
+<line x1="294" y1="160.9" x2="488" y2="160.9" stroke="#262c36" stroke-width="1"/>
+<text x="288" y="164.1" text-anchor="end" class="ax">4</text>
+<line x1="294" y1="131.4" x2="488" y2="131.4" stroke="#262c36" stroke-width="1"/>
+<text x="288" y="134.6" text-anchor="end" class="ax">4.6</text>
+<text x="294.0" y="256" text-anchor="middle" class="ax">32</text>
+<text x="364.5" y="256" text-anchor="middle" class="ax">64</text>
+<text x="417.5" y="256" text-anchor="middle" class="ax">128</text>
+<text x="488.0" y="256" text-anchor="middle" class="ax">320</text>
+<path d="M294.0,222.7L311.6,186.1L329.3,159.9L346.9,154.9L364.5,146.8L382.2,139.0L399.8,136.8L417.5,135.7L435.1,133.4L452.7,130.5L470.4,129.6L488.0,129.5" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M294.0,202.4L311.6,179.0L329.3,164.4L346.9,153.9L364.5,146.8L382.2,135.9L399.8,132.5L417.5,130.1L435.1,129.6L452.7,129.4L470.4,129.3L488.0,129.3" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="512" y="94" class="pt">Waveform Bark NMR (24 clips)</text>
+<text x="512" y="107" class="sub">dB, lower is better (axis flipped)</text>
+<line x1="544" y1="231.9" x2="738" y2="231.9" stroke="#262c36" stroke-width="1"/>
+<text x="538" y="235.1" text-anchor="end" class="ax">5</text>
+<line x1="544" y1="214.8" x2="738" y2="214.8" stroke="#262c36" stroke-width="1"/>
+<text x="538" y="218.0" text-anchor="end" class="ax">0</text>
+<line x1="544" y1="197.7" x2="738" y2="197.7" stroke="#262c36" stroke-width="1"/>
+<text x="538" y="200.9" text-anchor="end" class="ax">−5</text>
+<line x1="544" y1="180.6" x2="738" y2="180.6" stroke="#262c36" stroke-width="1"/>
+<text x="538" y="183.8" text-anchor="end" class="ax">−10</text>
+<line x1="544" y1="163.5" x2="738" y2="163.5" stroke="#262c36" stroke-width="1"/>
+<text x="538" y="166.7" text-anchor="end" class="ax">−15</text>
+<line x1="544" y1="146.4" x2="738" y2="146.4" stroke="#262c36" stroke-width="1"/>
+<text x="538" y="149.6" text-anchor="end" class="ax">−20</text>
+<line x1="544" y1="129.3" x2="738" y2="129.3" stroke="#262c36" stroke-width="1"/>
+<text x="538" y="132.5" text-anchor="end" class="ax">−25</text>
+<text x="544.0" y="256" text-anchor="middle" class="ax">32</text>
+<text x="614.5" y="256" text-anchor="middle" class="ax">64</text>
+<text x="667.5" y="256" text-anchor="middle" class="ax">128</text>
+<text x="738.0" y="256" text-anchor="middle" class="ax">320</text>
+<path d="M544.0,234.7L561.6,231.0L579.3,227.9L596.9,225.4L614.5,222.9L632.2,217.9L649.8,213.3L667.5,206.8L685.1,198.5L702.7,188.5L720.4,170.3L738.0,161.6" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M544.0,231.5L561.6,227.8L579.3,224.1L596.9,221.1L614.5,217.0L632.2,209.6L649.8,202.8L667.5,190.9L685.1,180.2L702.7,169.4L720.4,150.1L738.0,134.6" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

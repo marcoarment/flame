@@ -10,7 +10,9 @@ FLAME's modifications, and most of this README, were entirely AI-written.
 
 ## Benchmarks
 
-Objective quality comparison of **FLAME** (with Forecast's settings) against **stock LAME 4.1** (CBR, joint stereo, quality 2), **Fraunhofer** (Logic Pro exports), **Apple CoreAudio HE-AAC v1** (`afconvert -d aach -s 1 -q 127`, 32–80 kbps), and **Opus 1.6.1** (`opusenc --vbr --comp 10`, 32–320 kbps) across 23 stereo 44.1 kHz podcast excerpts (speech and stereo music segments) from 32 to 320 kbps, plus generalization across **32 top podcasts** (64 clips, 44.1 & 48 kHz) at 48–80 kbps.
+Objective quality comparison of **FLAME** (with Forecast's settings) against **stock LAME 4.1** (CBR, joint stereo, quality 2), **Apple CoreAudio HE-AAC v1** (`afconvert -d aach -s 1 -q 127`, 32–80 kbps), and **Opus 1.6.1** (`opusenc --vbr --comp 10`, 32–320 kbps) across a balanced **24-clip uncompressed multi-producer podcast suite** (**8 speech-only · 8 music-only · 8 music + speech**, 44.1 & 48 kHz stereo) from 32 to 320 kbps.
+
+Cross-codec benchmarks and combined Equivalent Stock LAME Bitrate use **four full-band, phase-fair perceptual metrics**: **Google ViSQOL v3** (48 kHz Audio Mode, MOS-LQO 1–5 ↑), **CDPAM** (learned human-JND timbral distance ×1000 ↓), **Full-Band Spectral Envelope LSD** (0–20 kHz dB ↓), and **Magnitude-Only Bark NMR** (0–20 kHz phase-invariant dB ↓).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/equivalent-bitrate-dark.svg">
@@ -19,25 +21,33 @@ Objective quality comparison of **FLAME** (with Forecast's settings) against **s
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/quality-metrics-dark.svg">
-  <img alt="Objective Quality Benchmarks (HAAQI, PESQ wideband, Noise-to-mask ratio, and 32 Top Podcasts across MP3, HE-AAC, and Opus)" src="benchmarks/quality-metrics-light.svg">
+  <img alt="Cross-Codec Full-Band Quality Benchmarks (ViSQOL v3, CDPAM, Full-Band LSD, Magnitude-Only Bark NMR across MP3, HE-AAC, and Opus)" src="benchmarks/quality-metrics-light.svg">
 </picture>
 
-| Bitrate | Equiv. Stock LAME (FLAME / Opus / HE-AAC) | HAAQI (FLAME / Opus / HE-AAC / Stock) | PESQ-WB (FLAME / Opus / HE-AAC / Stock) | Bark NMR dB ↓ (FLAME / Opus / HE-AAC / Stock) |
-|---:|---:|---:|---:|---:|
-| **32 kbps** | **49k** / **64k** / 42k | 0.541 / **0.688** / 0.474 / 0.270 | 3.78 / **4.44** / 3.53 / 2.64 | **+3.65** / +6.77 / +7.64 / +6.02 |
-| **48 kbps** | **89k** / 87k / 61k | 0.782 / **0.799** / 0.692 / 0.545 | 4.43 / **4.52** / 4.07 / 3.92 | **+1.54** / +6.23 / +4.73 / +3.86 |
-| **56 kbps** | **112k** / 84k / 68k | **0.841** / 0.782 / 0.765 / 0.591 | **4.51** / 4.38 / 4.14 / 4.02 | +0.57 / **−0.57** / +3.34 / +3.22 |
-| **64 kbps** | **142k** / 94k / 83k | **0.885** / 0.821 / 0.833 / 0.658 | **4.55** / 4.43 / 4.26 / 4.20 | −0.36 / **−1.93** / +2.63 / +2.45 |
-| **80 kbps** | **171k** / 121k / 151k | **0.931** / 0.874 / 0.919 / 0.747 | **4.59** / 4.50 / 4.54 / 4.38 | −2.67 / **−3.61** / +1.60 / +0.96 |
-| **96 kbps** | **188k** / 147k / — | **0.956** / 0.910 / — / 0.814 | **4.61** / 4.53 / — / 4.46 | −5.02 / **−5.41** / — / −0.63 |
-| **128 kbps** | **212k** / 177k / — | **0.970** / 0.952 / — / 0.870 | **4.62** / 4.58 / — / 4.52 | −9.29 / **−9.32** / — / −2.15 |
-| **192 kbps** | **302k** / 213k / — | **0.987** / 0.979 / — / 0.959 | **4.64** / 4.61 / — / 4.62 | **−16.05** / −15.39 / — / −7.66 |
+| Bitrate | Equiv. Stock LAME (FLAME / Opus / HE-AAC) | ViSQOL v3 ↑ (FLAME / Opus / HE-AAC / Stock) | CDPAM ↓ (FLAME / Opus / HE-AAC / Stock) | Full-Band LSD dB ↓ (FLAME / Opus / HE-AAC / Stock) | Mag Bark NMR dB ↓ (FLAME / Opus / HE-AAC / Stock) |
+|---:|---:|---:|---:|---:|---:|
+| **32 kbps** | 51k / **87k** / 72k | 2.87 / **4.17** / 3.58 / 1.88 | 166.4 / **38.4** / 65.3 / 253.6 | 11.99 / **2.12** / 3.82 / 16.49 | +3.34 / **+0.86** / +2.84 / +4.82 |
+| **48 kbps** | 70k / **99k** / 79k | 3.68 / **4.37** / 4.17 / 2.05 | 76.1 / **26.6** / 58.5 / 226.9 | 5.92 / **1.59** / 2.89 / 12.61 | +0.46 / **−1.60** / +0.49 / +2.74 |
+| **56 kbps** | 81k / **104k** / 84k | 4.01 / **4.44** / 4.41 / 2.58 | 54.2 / **21.6** / 49.6 / 131.4 | 3.53 / **1.45** / 2.49 / 10.15 | −0.71 / **−2.57** / −0.68 / +1.66 |
+| **64 kbps** | 90k / **110k** / 92k | 4.15 / **4.49** / 4.42 / 2.86 | 42.4 / **18.8** / 44.4 / 65.0 | 2.58 / **1.32** / 1.99 / 8.55 | −2.10 / **−3.61** / −1.63 / +0.70 |
+| **80 kbps** | 112k / **127k** / 106k | 4.31 / **4.53** / 4.44 / 3.56 | 23.3 / **14.8** / 40.2 / 30.5 | 1.54 / **1.04** / 1.34 / 4.76 | −4.43 / **−5.25** / −2.92 / −1.38 |
+| **96 kbps** | 126k / **144k** / — | 4.39 / **4.56** / — / 4.14 | 16.1 / **12.3** / — / 19.0 | 1.03 / **0.88** / — / 2.28 | −6.51 / **−6.78** / — / −3.32 |
+| **128 kbps** | 174k / **184k** / — | 4.50 / **4.60** / — / 4.45 | 8.6 / **7.8** / — / 14.2 | **0.62** / 0.65 / — / 1.07 | **−10.07** / −9.88 / — / −5.51 |
+| **160 kbps** | **215k** / 207k / — | 4.53 / **4.65** / — / 4.51 | **4.0** / 6.5 / — / 10.3 | **0.37** / 0.53 / — / 0.72 | **−13.14** / −12.33 / — / −7.89 |
+| **192 kbps** | **259k** / 235k / — | 4.60 / **4.65** / — / 4.57 | **2.8** / 5.0 / — / 7.2 | **0.24** / 0.44 / — / 0.44 | **−16.25** / −14.75 / — / −10.71 |
 
-> **Codec notes:** Apple HE-AAC v1 is evaluated over its spec-supported 32–80 kbps stereo range; its Spectral Band Replication (SBR) parametrically synthesizes high frequencies without preserving waveform phase, which waveform-referenced Bark NMR penalizes more harshly than human listeners perceive. Opus 1.6.1 uses hybrid SILK + CELT speech coding at 32–48 kbps (where it leads HAAQI and PESQ-WB at 32–48 kbps) and switches to full-band CELT at ≥56 kbps (where FLAME MP3 leads HAAQI, PESQ-WB, and eSTOI while Opus leads Bark NMR from 56–128 kbps).
+> **Codec notes:** Modern non-MP3 codecs (Opus 1.6.1 and Apple HE-AAC v1) retain a clear advantage at 32–64 kbps, especially on dense stereo music, while FLAME closes much of the gap over stock LAME 4.1 across the entire MP3 bitrate range — matching stock LAME at ~70 kbps from 48 kbps, ~90 kbps from 64 kbps (and outperforming HE-AAC on CDPAM and Magnitude Bark NMR at 64–80 kbps), ~112 kbps from 80 kbps, and ~174 kbps from 128 kbps (where FLAME passes Opus on full-band LSD and Magnitude Bark NMR, and leads overall equivalent bitrate from 160 kbps up). At 64 kbps stereo, strict-CBR Opus (`--hard-cbr`) scores nearly identically to VBR (`ViSQOL 4.50`, `CDPAM 22.3`, `LSD 1.43 dB`, `magNMR −3.00 dB`). On speech-only clips at 64–96 kbps, FLAME reaches 95k / 141k / 172k equivalent Stock LAME quality (surpassing Opus on speech CDPAM and Magnitude Bark NMR from 80 kbps up).
 
-Across **64 clips from 32 top podcasts** (44.1 and 48 kHz, covering mono-in-stereo speech and stereo music), FLAME wins HAAQI, PESQ-WB, and Bark NMR vs stock LAME 4.1 across all four bitrates, and outperforms both Apple HE-AAC v1 and Opus 1.6.1 on HAAQI across 48–80 kbps (`48k: 0.763 vs Opus 0.742 / HE-AAC 0.675`; `56k: 0.829 vs 0.750 / 0.743`; `64k: 0.876 vs 0.790 / 0.816`; `80k: 0.927 vs 0.851 / 0.903`, where FLAME leads all five metrics including Bark NMR `−3.58` vs Opus `−2.81 dB`). At 48 kbps (`HAAQI 0.763 / PESQ 4.43`) FLAME outperforms stock LAME 4.1 at 64 kbps (`0.734 / 4.33`), and at 56 kbps (`0.829 / 4.52`) it outperforms stock LAME 4.1 at 80 kbps (`0.808 / 4.46`). Across **40 additional held-out high-bitrate (192–320 kbps) podcast clips** (20 distinct shows, 44.1 & 48 kHz) and **37 strictly unseen multi-producer uncompressed podcast clips** (5 held-out 44.1/48 kHz shows from 3 producers, speech and stereo music), FLAME generalizes consistently across 32–96 kbps stereo and 32–64 kbps mono under both `libmpg123` and Apple CoreAudio `afconvert` decoding.
+### MP3-Only Speech & Waveform Metrics
 
-Open [`FLAME-COMPARISON.html`](FLAME-COMPARISON.html) in a browser for the full interactive 32–320 kbps charts, hover readouts, and complete tables across all five objective quality models (HAAQI, PESQ wideband, eSTOI, and long/short-window Bark noise-to-mask ratio) for FLAME, stock LAME 4.1, Fraunhofer, Apple HE-AAC, and Opus 1.6.1.
+HAAQI, PESQ wideband (ITU-T P.862.2, speech-calibrated), and phase-sensitive Waveform Bark NMR are reported separately for **MP3 formats only** and **excluded from the combined cross-codec metrics above**, because they focus on narrower frequency bands (≤7–10 kHz) and penalize parametric/band-folded coding in HE-AAC SBR and Opus CELT more harshly than human listeners perceive.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/mp3-metrics-dark.svg">
+  <img alt="MP3-Only Speech and Waveform Metrics (HAAQI, PESQ-WB, Waveform Bark NMR for FLAME vs Stock LAME 4.1)" src="benchmarks/mp3-metrics-light.svg">
+</picture>
+
+Open [`FLAME-COMPARISON.html`](FLAME-COMPARISON.html) in a browser for the full interactive 32–320 kbps charts, **Overall / Speech Only / Music Only / Music + Speech** category filters, hover readouts, and complete tables for both the cross-codec full-band metrics and the separate MP3-only metrics.
 
 ### Encoding Speed
 
@@ -45,12 +55,12 @@ Single-core encoding throughput on Apple Silicon (M5 Max, median of 5 runs on 44
 
 | Bitrate | Mode | Stock LAME 4.1 (mix / speech) | FLAME (mix / speech) |
 |---:|---|---:|---:|
-| **64 kbps** | Stereo CBR | 219.2× / 213.8× RT | **142.3× / 153.9× RT** |
-| **80 kbps** | Stereo CBR | 220.3× / 195.0× RT | **134.0× / 143.1× RT** |
-| **128 kbps** | Stereo CBR | 117.4× RT | **111.3× RT** |
-| **48 / 64 kbps** | Mono CBR | 360.4× / 311.1× RT | **196.8× / 185.1× RT** |
+| **64 kbps** | Stereo CBR | 219.2× / 213.8× RT | **153.8× / 163.7× RT** |
+| **80 kbps** | Stereo CBR | 220.3× / 195.0× RT | **140.0× / 150.9× RT** |
+| **128 kbps** | Stereo CBR | 117.4× RT | **117.7× RT** |
+| **48 / 64 kbps** | Mono CBR | 360.4× / 311.1× RT | **206.1× / 198.1× RT** |
 
-On pure wide-stereo music, FLAME encodes at **136.3× / 121.7× RT** at 64 / 80 kbps single-core.
+On pure wide-stereo music, FLAME encodes at **138.4× / 125.5× RT** at 64 / 80 kbps single-core.
 
 ## Contents
 
@@ -58,7 +68,7 @@ On pure wide-stereo music, FLAME encodes at **136.3× / 121.7× RT** at 64 / 80 
   (`https://svn.code.sf.net/p/lame/svn/trunk/lame`, checked out 2026-12-04), with the changes applied.
 - `CHANGES.patch`: every change from that revision. Apply it with `patch -p1` in a checkout of r7153.
 - `build-dylib.sh`: the script that builds the universal (x86_64 and arm64) `libmp3lame.dylib` as Forecast ships it.
-- `FLAME-COMPARISON.html`: interactive objective quality comparison of FLAME against stock LAME 4.1, Fraunhofer, Apple HE-AAC, and Opus 1.6.1 (32–320 kbps).
+- `FLAME-COMPARISON.html`: interactive objective quality comparison of FLAME against stock LAME 4.1, Apple HE-AAC, and Opus 1.6.1 across balanced speech, music, and mixed podcast clips (32–320 kbps).
 - `benchmarks/`: light- and dark-theme SVG charts embedded in this README.
 - `COPYING`: the license.
 
