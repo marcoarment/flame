@@ -2,7 +2,7 @@
 
 FLAME is [Forecast](https://overcast.fm/forecast)'s modified version of the [LAME](https://lame.sourceforge.io/) MP3 encoder, with optimizations specifically tuned for speech and podcasts at lower bitrates.
 
-Its main addition is a rate-distortion optimized CBR quantizer with 48-frame lookahead (including exact-Huffman 2D-pair and 4-tuple line-level RDOQ with Pass 2b `count1` quad-completion and short-block RDOQ, ISO/IEC 11172-3 mixed blocks, start/stop window folding, joint `gr0`/`gr1` scalefactor sharing and post-solve `scfsi` polish with length-drop search and post-polish RDOQ, per-band piecewise sub/above-masking distortion exponents, temporal anti-birdie band hysteresis, high-frequency masking rolloff, frequency-shaped M/S stereo switching, balance-gated energy-preserving HF side folding above ~7 kHz at ≤64 kbps stereo, an embedded bidirectional multi-scale 1D Bark convolutional neural perceptual model with Squeeze-and-Excitation attention, dedicated side-channel and 48-frame reservoir-salience neural heads trained on multi-producer 44.1/48 kHz uncompressed podcasts, and frequency-ramped diffuse `count1` HF air coding with dynamic 4-tuple quad-packing, temporal dithering, and short-block transient air) that replaces LAME's CBR iteration loop when enabled. It also adds a few tuning options optimized for speech.
+Its main addition is a rate-distortion optimized CBR quantizer with 48-frame lookahead (including exact-Huffman line-level and 4-tuple RDOQ with Pass 2b `count1` quad-completion and short-block RDOQ, ISO/IEC 11172-3 mixed blocks, start/stop window folding, joint `gr0`/`gr1` scalefactor sharing and post-solve `scfsi` polish with length-drop search, per-band piecewise sub/above-masking distortion exponents, temporal anti-birdie band hysteresis, high-frequency masking rolloff, frequency-shaped M/S stereo switching, balance-gated energy-preserving HF side folding above ~7 kHz at ≤64 kbps stereo, an embedded bidirectional multi-scale 1D Bark convolutional neural perceptual model with Squeeze-and-Excitation attention, dedicated side-channel and 48-frame reservoir-salience neural heads trained on multi-producer 44.1/48 kHz uncompressed podcasts, and frequency-ramped diffuse `count1` HF air coding with dynamic 4-tuple quad-packing, temporal dithering, and short-block transient air) that replaces LAME's CBR iteration loop when enabled. It also adds a few tuning options optimized for speech.
 
 This repository is the complete source of the `libmp3lame.dylib` that ships in Forecast, published as the LGPL requires.
 
@@ -41,16 +41,16 @@ Open [`FLAME-COMPARISON.html`](FLAME-COMPARISON.html) in a browser for the full 
 
 ### Encoding Speed
 
-Single-core encoding throughput on Apple Silicon (M5 Max, median of 5 runs on 23-second 44.1 kHz mixed speech + stereo music and speech podcast excerpts):
+Single-core encoding throughput on Apple Silicon (M5 Max, median of 5 runs on 44.1 kHz mixed speech + stereo music and speech podcast excerpts):
 
 | Bitrate | Mode | Stock LAME 4.1 (mix / speech) | FLAME (mix / speech) |
 |---:|---|---:|---:|
-| **64 kbps** | Stereo CBR | 218.2× / 212.4× RT | **79.7× / 82.8× RT** |
-| **80 kbps** | Stereo CBR | 219.3× / 194.5× RT | **76.1× / 77.8× RT** |
-| **128 kbps** | Stereo CBR | 117.1× / 110.0× RT | **77.9× RT** |
-| **48 / 64 kbps** | Mono CBR | 357× / 309× RT | **103.6× / 93.2× RT** |
+| **64 kbps** | Stereo CBR | 219.2× / 213.8× RT | **142.3× / 153.9× RT** |
+| **80 kbps** | Stereo CBR | 220.3× / 195.0× RT | **134.0× / 143.1× RT** |
+| **128 kbps** | Stereo CBR | 117.4× RT | **111.3× RT** |
+| **48 / 64 kbps** | Mono CBR | 360.4× / 311.1× RT | **196.8× / 185.1× RT** |
 
-On pure wide-stereo music, FLAME encodes at **73.5× / 66.1× RT** at 64 / 80 kbps single-core.
+On pure wide-stereo music, FLAME encodes at **136.3× / 121.7× RT** at 64 / 80 kbps single-core.
 
 ## Contents
 

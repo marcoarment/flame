@@ -864,6 +864,7 @@ typedef struct {
     int     kmax[SFBMAX];    /* table entries; entry k is step szero - k */
     unsigned char trunc[SFBMAX]; /* the table stops where finer steps were not worth it at the floor */
     unsigned char has_v[SFBMAX]; /* bitmask of populated extra variants (bit 1=v1, 2=v2, 3=v3) */
+    unsigned char vk_lo[FQ_NV][SFBMAX], vk_hi[FQ_NV][SFBMAX]; /* [lo, hi) populated k range per variant */
     float   mxp[SFBMAX];
     float   dist[FQ_NV][SFBMAX][FQ_NS];
     float   fb[FQ_NV][SFBMAX][FQ_NS]; /* bits as float; an unavailable variant has dist FQ_BIG and fb = fbp = 0 */
@@ -1356,10 +1357,120 @@ fq_dot24(const float *a, const float *b)
 }
 
 static inline float
+fq_tanhf(float x)
+{
+    float const xc = x > 7.5f ? 7.5f : (x < -7.5f ? -7.5f : x);
+    float const x2 = xc * xc;
+    float const num = xc * (1.0f + x2 * (1.3725490e-1f + x2 * (3.9215686e-3f + x2 * (2.8729439e-5f + x2 * 2.9019637e-8f))));
+    float const den = 1.0f + x2 * (4.7058824e-1f + x2 * (2.7450980e-2f + x2 * (4.0221217e-4f + x2 * 1.3058837e-6f)));
+    float const y = num / den;
+    return y > 1.0f ? 1.0f : (y < -1.0f ? -1.0f : y);
+}
+
+static inline float
 fq_sigmoidf(float x)
 {
-    return 1.0f / (1.0f + expf(-x));
+    return 0.5f + 0.5f * fq_tanhf(0.5f * x);
 }
+
+static inline float
+fq_db10(float db)
+{
+    /* Fast 10^(0.1 * db) = 2^(db * log2(10)/10); max rel err < 5e-7 */
+    float const t = db * 0.33219280948873623f;
+    float const tc = t > 120.0f ? 120.0f : (t < -120.0f ? -120.0f : t);
+    int const ki = (int) floorf(tc + 0.5f);
+    float const f = tc - (float) ki;
+    float const p = 1.0f + f * (0.69314718f + f * (0.24022651f + f * (0.05550411f + f * (0.00961813f + f * 0.00133336f))));
+    union { uint32_t u; float f; } sc;
+    sc.u = (uint32_t) (ki + 127) << 23;
+    return p * sc.f;
+}
+
+#ifdef FQ_NEON
+static inline float32x4_t
+fq_tanh4_neon(float32x4_t x)
+{
+    float32x4_t const xc = vminq_f32(vmaxq_f32(x, vdupq_n_f32(-7.5f)), vdupq_n_f32(7.5f));
+    float32x4_t const x2 = vmulq_f32(xc, xc);
+    float32x4_t num = vfmaq_f32(vdupq_n_f32(2.8729439e-5f), x2, vdupq_n_f32(2.9019637e-8f));
+    float32x4_t den = vfmaq_f32(vdupq_n_f32(4.0221217e-4f), x2, vdupq_n_f32(1.3058837e-6f));
+    num = vfmaq_f32(vdupq_n_f32(3.9215686e-3f), x2, num);
+    den = vfmaq_f32(vdupq_n_f32(2.7450980e-2f), x2, den);
+    num = vfmaq_f32(vdupq_n_f32(1.3725490e-1f), x2, num);
+    den = vfmaq_f32(vdupq_n_f32(4.7058824e-1f), x2, den);
+    num = vmulq_f32(xc, vfmaq_f32(vdupq_n_f32(1.0f), x2, num));
+    den = vfmaq_f32(vdupq_n_f32(1.0f), x2, den);
+#ifdef __aarch64__
+    return vminq_f32(vmaxq_f32(vdivq_f32(num, den), vdupq_n_f32(-1.0f)), vdupq_n_f32(1.0f));
+#else
+    {
+        float32x4_t inv = vrecpeq_f32(den);
+        inv = vmulq_f32(vrecpsq_f32(den, inv), inv);
+        inv = vmulq_f32(vrecpsq_f32(den, inv), inv);
+        return vminq_f32(vmaxq_f32(vmulq_f32(num, inv), vdupq_n_f32(-1.0f)), vdupq_n_f32(1.0f));
+    }
+#endif
+}
+
+static inline float32x4_t
+fq_hsum4_neon(float32x4_t s0, float32x4_t s1, float32x4_t s2, float32x4_t s3)
+{
+#ifdef __aarch64__
+    float32x4_t const p01 = vpaddq_f32(s0, s1);
+    float32x4_t const p23 = vpaddq_f32(s2, s3);
+    return vpaddq_f32(p01, p23);
+#else
+    float tmp[4];
+    tmp[0] = vaddvq_f32(s0); tmp[1] = vaddvq_f32(s1);
+    tmp[2] = vaddvq_f32(s2); tmp[3] = vaddvq_f32(s3);
+    return vld1q_f32(tmp);
+#endif
+}
+
+/* 4-row-at-a-time NEON GEMV + bias + optional residual + tanh (M%4==0, K%4==0) */
+static inline void
+fq_gemv_tanh_neon(const float * restrict W, const float * restrict bias,
+                  const float * restrict x, const float * restrict res,
+                  float * restrict y, int M, int K)
+{
+    int i, k;
+    for (i = 0; i < M; i += 4) {
+        const float *w0 = W + (i + 0) * K;
+        const float *w1 = W + (i + 1) * K;
+        const float *w2 = W + (i + 2) * K;
+        const float *w3 = W + (i + 3) * K;
+        float32x4_t s0 = vdupq_n_f32(0.0f), s1 = s0, s2 = s0, s3 = s0;
+        float32x4_t sum;
+        for (k = 0; k < K; k += 4) {
+            float32x4_t const vx = vld1q_f32(x + k);
+            s0 = vfmaq_f32(s0, vld1q_f32(w0 + k), vx);
+            s1 = vfmaq_f32(s1, vld1q_f32(w1 + k), vx);
+            s2 = vfmaq_f32(s2, vld1q_f32(w2 + k), vx);
+            s3 = vfmaq_f32(s3, vld1q_f32(w3 + k), vx);
+        }
+        sum = vaddq_f32(fq_hsum4_neon(s0, s1, s2, s3), vld1q_f32(bias + i));
+        if (res)
+            sum = vaddq_f32(sum, vld1q_f32(res + i));
+        vst1q_f32(y + i, fq_tanh4_neon(sum));
+    }
+}
+
+/* 4-head x 16-dim dot product in one vector */
+static inline float32x4_t
+fq_dot4x16_neon(const float *w0, const float *w1, const float *w2, const float *w3, const float *x)
+{
+    float32x4_t const x0 = vld1q_f32(x);
+    float32x4_t const x1 = vld1q_f32(x + 4);
+    float32x4_t const x2 = vld1q_f32(x + 8);
+    float32x4_t const x3 = vld1q_f32(x + 12);
+    float32x4_t s0 = vfmaq_f32(vfmaq_f32(vfmaq_f32(vmulq_f32(vld1q_f32(w0), x0), vld1q_f32(w0 + 4), x1), vld1q_f32(w0 + 8), x2), vld1q_f32(w0 + 12), x3);
+    float32x4_t s1 = vfmaq_f32(vfmaq_f32(vfmaq_f32(vmulq_f32(vld1q_f32(w1), x0), vld1q_f32(w1 + 4), x1), vld1q_f32(w1 + 8), x2), vld1q_f32(w1 + 12), x3);
+    float32x4_t s2 = vfmaq_f32(vfmaq_f32(vfmaq_f32(vmulq_f32(vld1q_f32(w2), x0), vld1q_f32(w2 + 4), x1), vld1q_f32(w2 + 8), x2), vld1q_f32(w2 + 12), x3);
+    float32x4_t s3 = vfmaq_f32(vfmaq_f32(vfmaq_f32(vmulq_f32(vld1q_f32(w3), x0), vld1q_f32(w3 + 4), x1), vld1q_f32(w3 + 8), x2), vld1q_f32(w3 + 12), x3);
+    return fq_hsum4_neon(s0, s1, s2, s3);
+}
+#endif
 
 static void
 fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stereo_t_env, float sc, float mus_sc,
@@ -1407,88 +1518,169 @@ fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stere
         float   s = bg1[i];
         const float *row = Wg1 + i * 14;
         for (j = 0; j < 14; j++) s += row[j] * g_in[j];
-        hg[i] = tanhf(s);
+        hg[i] = fq_tanhf(s);
     }
+#ifdef FQ_NEON
+    fq_gemv_tanh_neon(Wg2, bg2, hg, NULL, ctx, 8, 16);
+#else
     for (i = 0; i < 8; i++) {
         float   s = bg2[i];
         const float *row = Wg2 + i * 16;
         for (j = 0; j < 16; j++) s += row[j] * hg[j];
-        ctx[i] = tanhf(s);
+        ctx[i] = fq_tanhf(s);
     }
+#endif
     {
         float   s = bfr;
         for (j = 0; j < 8; j++) s += Wfr[j] * ctx[j];
-        *dfr_db_out = 4.0f * sc * tanhf(s);
+        *dfr_db_out = 4.0f * sc * fq_tanhf(s);
     }
     if (dp_lo_out && dp_hi_out) {
         float   s0 = bpp[0], s1 = bpp[1];
         for (j = 0; j < 8; j++) { s0 += Wpp[j] * ctx[j]; s1 += Wpp[8 + j] * ctx[j]; }
-        *dp_lo_out = 0.15f * sc * tanhf(s0);
-        *dp_hi_out = 0.20f * sc * tanhf(s1);
+        *dp_lo_out = 0.15f * sc * fq_tanhf(s0);
+        *dp_hi_out = 0.20f * sc * fq_tanhf(s1);
     }
 
     /* Per-band input projection: 24 -> 24 */
     for (b = 0; b < nbc; b++) {
         float   xin[24];
-        for (j = 0; j < 16; j++) xin[j] = x_band[b][j];
-        for (j = 0; j < 8; j++)  xin[16 + j] = ctx[j];
+        memcpy(xin, x_band[b], 16 * sizeof(float));
+        memcpy(xin + 16, ctx, 8 * sizeof(float));
+#ifdef FQ_NEON
+        fq_gemv_tanh_neon(Wbin, bbin, xin, NULL, h0[b], 24, 24);
+#else
         for (i = 0; i < 24; i++)
-            h0[b][i] = tanhf(bbin[i] + fq_dot24(Wbin + i * 24, xin));
+            h0[b][i] = fq_tanhf(bbin[i] + fq_dot24(Wbin + i * 24, xin));
+#endif
     }
 
     /* Block 1: depthwise k=3 (d=1) + pointwise 24->24 + residual */
-    for (b = 0; b < nbc; b++) {
-        int const bm = (b > 0) ? (b - 1) : 0;
-        int const bp = (b + 1 < nbc) ? (b + 1) : (nbc - 1);
-        float   dw[24];
+    {
+        float   k1_0[24], k1_1[24], k1_2[24];
         for (i = 0; i < 24; i++) {
-            const float *kc = Wdw1 + i * 3;
-            dw[i] = tanhf(h0[b][i] + kc[0] * h0[bm][i] + kc[1] * h0[b][i] + kc[2] * h0[bp][i]);
+            k1_0[i] = Wdw1[i * 3 + 0];
+            k1_1[i] = Wdw1[i * 3 + 1] + 1.0f;
+            k1_2[i] = Wdw1[i * 3 + 2];
         }
-        for (i = 0; i < 24; i++)
-            h1[b][i] = tanhf(h0[b][i] + bpw1[i] + fq_dot24(Wpw1 + i * 24, dw));
+        for (b = 0; b < nbc; b++) {
+            int const bm = (b > 0) ? (b - 1) : 0;
+            int const bp = (b + 1 < nbc) ? (b + 1) : (nbc - 1);
+            float   dw[24];
+#ifdef FQ_NEON
+            for (i = 0; i < 24; i += 4) {
+                float32x4_t v = vmulq_f32(vld1q_f32(k1_1 + i), vld1q_f32(h0[b] + i));
+                v = vfmaq_f32(v, vld1q_f32(k1_0 + i), vld1q_f32(h0[bm] + i));
+                v = vfmaq_f32(v, vld1q_f32(k1_2 + i), vld1q_f32(h0[bp] + i));
+                vst1q_f32(dw + i, fq_tanh4_neon(v));
+            }
+            fq_gemv_tanh_neon(Wpw1, bpw1, dw, h0[b], h1[b], 24, 24);
+#else
+            for (i = 0; i < 24; i++)
+                dw[i] = fq_tanhf(k1_0[i] * h0[bm][i] + k1_1[i] * h0[b][i] + k1_2[i] * h0[bp][i]);
+            for (i = 0; i < 24; i++)
+                h1[b][i] = fq_tanhf(h0[b][i] + bpw1[i] + fq_dot24(Wpw1 + i * 24, dw));
+#endif
+        }
     }
 
     /* Block 2: dilated depthwise k=3 (d=2) + SE global Bark attention + pointwise 24->24 + residual */
-    for (i = 0; i < 24; i++) se_mean[i] = 0.0f;
-    for (b = 0; b < nbc; b++) {
-        int const bm = (b >= 2) ? (b - 2) : 0;
-        int const bp = (b + 2 < nbc) ? (b + 2) : (nbc - 1);
+    memset(se_mean, 0, sizeof(se_mean));
+    {
+        float   k2_0[24], k2_1[24], k2_2[24];
         for (i = 0; i < 24; i++) {
-            const float *kc = Wdw2 + i * 3;
-            float const v = tanhf(h1[b][i] + kc[0] * h1[bm][i] + kc[1] * h1[b][i] + kc[2] * h1[bp][i]);
-            h2[b][i] = v;
-            se_mean[i] += v;
+            k2_0[i] = Wdw2[i * 3 + 0];
+            k2_1[i] = Wdw2[i * 3 + 1] + 1.0f;
+            k2_2[i] = Wdw2[i * 3 + 2];
+        }
+        for (b = 0; b < nbc; b++) {
+            int const bm = (b >= 2) ? (b - 2) : 0;
+            int const bp = (b + 2 < nbc) ? (b + 2) : (nbc - 1);
+#ifdef FQ_NEON
+            for (i = 0; i < 24; i += 4) {
+                float32x4_t v = vmulq_f32(vld1q_f32(k2_1 + i), vld1q_f32(h1[b] + i));
+                v = vfmaq_f32(v, vld1q_f32(k2_0 + i), vld1q_f32(h1[bm] + i));
+                v = vfmaq_f32(v, vld1q_f32(k2_2 + i), vld1q_f32(h1[bp] + i));
+                v = fq_tanh4_neon(v);
+                vst1q_f32(h2[b] + i, v);
+                vst1q_f32(se_mean + i, vaddq_f32(vld1q_f32(se_mean + i), v));
+            }
+#else
+            for (i = 0; i < 24; i++) {
+                float const v = fq_tanhf(k2_0[i] * h1[bm][i] + k2_1[i] * h1[b][i] + k2_2[i] * h1[bp][i]);
+                h2[b][i] = v;
+                se_mean[i] += v;
+            }
+#endif
         }
     }
     for (i = 0; i < 24; i++) se_mean[i] *= inv_nb;
+#ifdef FQ_NEON
+    fq_gemv_tanh_neon(Wse1, bse1, se_mean, NULL, se_h, 8, 24);
+    {
+        float32x4_t const vhalf = vdupq_n_f32(0.5f);
+        float32x4_t const h0v = vld1q_f32(se_h), h1v = vld1q_f32(se_h + 4);
+        for (i = 0; i < 24; i += 4) {
+            float32x4_t s0 = vfmaq_f32(vmulq_f32(vld1q_f32(Wse2 + (i + 0) * 8), h0v), vld1q_f32(Wse2 + (i + 0) * 8 + 4), h1v);
+            float32x4_t s1 = vfmaq_f32(vmulq_f32(vld1q_f32(Wse2 + (i + 1) * 8), h0v), vld1q_f32(Wse2 + (i + 1) * 8 + 4), h1v);
+            float32x4_t s2 = vfmaq_f32(vmulq_f32(vld1q_f32(Wse2 + (i + 2) * 8), h0v), vld1q_f32(Wse2 + (i + 2) * 8 + 4), h1v);
+            float32x4_t s3 = vfmaq_f32(vmulq_f32(vld1q_f32(Wse2 + (i + 3) * 8), h0v), vld1q_f32(Wse2 + (i + 3) * 8 + 4), h1v);
+            float32x4_t sum = vaddq_f32(fq_hsum4_neon(s0, s1, s2, s3), vld1q_f32(bse2 + i));
+            vst1q_f32(se_g + i, vfmaq_f32(vhalf, vhalf, fq_tanh4_neon(vmulq_f32(vhalf, sum))));
+        }
+    }
+#else
     for (i = 0; i < 8; i++)
-        se_h[i] = tanhf(bse1[i] + fq_dot24(Wse1 + i * 24, se_mean));
+        se_h[i] = fq_tanhf(bse1[i] + fq_dot24(Wse1 + i * 24, se_mean));
     for (i = 0; i < 24; i++) {
         float   s = bse2[i];
         const float *row = Wse2 + i * 8;
         for (j = 0; j < 8; j++) s += row[j] * se_h[j];
         se_g[i] = fq_sigmoidf(s);
     }
+#endif
     {
         float   out_all[22][40];
+        float   sd_ctx_dot = bsd + Wsd[9] * stereo_t_env;
+        for (j = 0; j < 8; j++) sd_ctx_dot += Wsd[j] * ctx[j];
         for (b = 0; b < nbc; b++) {
             float   gated[24];
+#ifdef FQ_NEON
+            for (i = 0; i < 24; i += 4)
+                vst1q_f32(gated + i, vmulq_f32(vld1q_f32(h2[b] + i), vld1q_f32(se_g + i)));
+            fq_gemv_tanh_neon(Wpw2, bpw2, gated, h1[b], out_all[b], 24, 24);
+#else
             for (i = 0; i < 24; i++) gated[i] = h2[b][i] * se_g[i];
             for (i = 0; i < 24; i++)
-                out_all[b][i] = tanhf(h1[b][i] + bpw2[i] + fq_dot24(Wpw2 + i * 24, gated));
-            for (i = 0; i < 16; i++)
-                out_all[b][24 + i] = x_band[b][i];
-            dw_db_out[b] = 6.0f * sc * tanhf(bout[0] + fq_dot24(Wout,      out_all[b]));
-            dm_db_out[b] = 4.0f * sc * tanhf(bout[1] + fq_dot24(Wout + 24, out_all[b]));
-            dk_db_out[b] = 5.0f * sc * tanhf(bout[2] + fq_dot24(Wout + 48, out_all[b]));
-            if (dsd_db_out) {
-                float   ss = bsd + Wsd[8] * x_band[b][0] + Wsd[9] * stereo_t_env
-                                 + Wsd[10] * x_band[b][9] + Wsd[11] * x_band[b][8]
-                                 + Wsd[12] * x_band[b][15];
-                for (j = 0; j < 8; j++) ss += Wsd[j] * ctx[j];
-                dsd_db_out[b] = 10.0f * sc * tanhf(ss);
+                out_all[b][i] = fq_tanhf(h1[b][i] + bpw2[i] + fq_dot24(Wpw2 + i * 24, gated));
+#endif
+            memcpy(out_all[b] + 24, x_band[b], 16 * sizeof(float));
+#ifdef FQ_NEON
+            {
+                float   ot[4];
+                float32x4_t vo;
+                ot[0] = bout[0] + fq_dot24(Wout,      out_all[b]);
+                ot[1] = bout[1] + fq_dot24(Wout + 24, out_all[b]);
+                ot[2] = bout[2] + fq_dot24(Wout + 48, out_all[b]);
+                ot[3] = dsd_db_out ? (sd_ctx_dot + Wsd[8] * x_band[b][0] + Wsd[10] * x_band[b][9]
+                                    + Wsd[11] * x_band[b][8] + Wsd[12] * x_band[b][15]) : 0.0f;
+                vo = fq_tanh4_neon(vld1q_f32(ot));
+                vst1q_f32(ot, vo);
+                dw_db_out[b] = 6.0f * sc * ot[0];
+                dm_db_out[b] = 4.0f * sc * ot[1];
+                dk_db_out[b] = 5.0f * sc * ot[2];
+                if (dsd_db_out) dsd_db_out[b] = 10.0f * sc * ot[3];
             }
+#else
+            dw_db_out[b] = 6.0f * sc * fq_tanhf(bout[0] + fq_dot24(Wout,      out_all[b]));
+            dm_db_out[b] = 4.0f * sc * fq_tanhf(bout[1] + fq_dot24(Wout + 24, out_all[b]));
+            dk_db_out[b] = 5.0f * sc * fq_tanhf(bout[2] + fq_dot24(Wout + 48, out_all[b]));
+            if (dsd_db_out) {
+                float   ss = sd_ctx_dot + Wsd[8] * x_band[b][0]
+                           + Wsd[10] * x_band[b][9] + Wsd[11] * x_band[b][8] + Wsd[12] * x_band[b][15];
+                dsd_db_out[b] = 10.0f * sc * fq_tanhf(ss);
+            }
+#endif
         }
         /* Zero-interference stereo-music residual specialist (gated by stereo_t_env * mus_sc) */
         if (mo_out) {
@@ -1511,28 +1703,67 @@ fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stere
                 const float *Whc   = q; q += 8;  float const bhc_m = *q++;
                 float const ste = stereo_t_env * sc * mus_sc;
                 float   mh[22][16];
-                for (b = 0; b < nbc; b++)
+                float   km0[16], km1[16], km2[16];
+                for (i = 0; i < 16; i++) {
+                    km0[i] = Wdwm[i * 3 + 0];
+                    km1[i] = Wdwm[i * 3 + 1] + 1.0f;
+                    km2[i] = Wdwm[i * 3 + 2];
+                }
+                for (b = 0; b < nbc; b++) {
+#ifdef FQ_NEON
+                    fq_gemv_tanh_neon(Wmh, bmh, out_all[b], NULL, mh[b], 16, 40);
+#else
                     for (i = 0; i < 16; i++)
-                        mh[b][i] = tanhf(bmh[i] + fq_dot40(Wmh + i * 40, out_all[b]));
+                        mh[b][i] = fq_tanhf(bmh[i] + fq_dot40(Wmh + i * 40, out_all[b]));
+#endif
+                }
                 for (b = 0; b < nbc; b++) {
                     int const bm = (b > 0) ? (b - 1) : 0;
                     int const bp = (b + 1 < nbc) ? (b + 1) : (nbc - 1);
                     float   mc[16];
-                    for (i = 0; i < 16; i++) {
-                        const float *kc = Wdwm + i * 3;
-                        mc[i] = tanhf(mh[b][i] + kc[0] * mh[bm][i] + kc[1] * mh[b][i] + kc[2] * mh[bp][i]);
+#ifdef FQ_NEON
+                    for (i = 0; i < 16; i += 4) {
+                        float32x4_t v = vmulq_f32(vld1q_f32(km1 + i), vld1q_f32(mh[b] + i));
+                        v = vfmaq_f32(v, vld1q_f32(km0 + i), vld1q_f32(mh[bm] + i));
+                        v = vfmaq_f32(v, vld1q_f32(km2 + i), vld1q_f32(mh[bp] + i));
+                        vst1q_f32(mc + i, fq_tanh4_neon(v));
                     }
-                    mo_out->dw[b]    = 9.0f  * ste * tanhf(bdw[b]   + fq_dot16(Wdw,   mc));
-                    mo_out->dm[b]    = 5.5f  * ste * tanhf(bdm[b]   + fq_dot16(Wdm,   mc));
-                    mo_out->dk[b]    = 5.5f  * ste * tanhf(bdk[b]   + fq_dot16(Wdk,   mc));
-                    mo_out->dplo[b]  = 0.75f * ste * tanhf(bplo[b]  + fq_dot16(Wplo,  mc));
-                    mo_out->dphi[b]  = 0.85f * ste * tanhf(bphi[b]  + fq_dot16(Wphi,  mc));
-                    mo_out->dsd[b]   = 6.5f  * ste * tanhf(bsdm[b]  + fq_dot16(Wsdm,  mc));
-                    mo_out->dsphi[b] = 0.65f * ste * tanhf(bsphi[b] + fq_dot16(Wsphi, mc));
+                    {
+                        float   t4[4], t4b[4];
+                        float32x4_t b0 = { bdw[b], bdm[b], bdk[b], bplo[b] };
+                        float32x4_t b1 = { bphi[b], bsdm[b], bsphi[b], (b >= 14 && b < 22) ? benv[b - 14] : 0.0f };
+                        float32x4_t v0 = fq_tanh4_neon(vaddq_f32(b0, fq_dot4x16_neon(Wdw, Wdm, Wdk, Wplo, mc)));
+                        float32x4_t raw1 = vaddq_f32(b1, fq_dot4x16_neon(Wphi, Wsdm, Wsphi, Wenv, mc));
+                        float32x4_t v1 = fq_tanh4_neon(raw1);
+                        vst1q_f32(t4, v0);
+                        vst1q_f32(t4b, v1);
+                        mo_out->dw[b]    = 9.0f  * ste * t4[0];
+                        mo_out->dm[b]    = 5.5f  * ste * t4[1];
+                        mo_out->dk[b]    = 5.5f  * ste * t4[2];
+                        mo_out->dplo[b]  = 0.75f * ste * t4[3];
+                        mo_out->dphi[b]  = 0.85f * ste * t4b[0];
+                        mo_out->dsd[b]   = 6.5f  * ste * t4b[1];
+                        mo_out->dsphi[b] = 0.65f * ste * t4b[2];
+                        if (b >= 14 && b < 22) {
+                            float const diff_w = Min(Max(1.0f - x_band[b][5], 0.0f), 1.0f);
+                            mo_out->env[b] = 0.82f * ste * diff_w * fq_sigmoidf(vgetq_lane_f32(raw1, 3));
+                        }
+                    }
+#else
+                    for (i = 0; i < 16; i++)
+                        mc[i] = fq_tanhf(km0[i] * mh[bm][i] + km1[i] * mh[b][i] + km2[i] * mh[bp][i]);
+                    mo_out->dw[b]    = 9.0f  * ste * fq_tanhf(bdw[b]   + fq_dot16(Wdw,   mc));
+                    mo_out->dm[b]    = 5.5f  * ste * fq_tanhf(bdm[b]   + fq_dot16(Wdm,   mc));
+                    mo_out->dk[b]    = 5.5f  * ste * fq_tanhf(bdk[b]   + fq_dot16(Wdk,   mc));
+                    mo_out->dplo[b]  = 0.75f * ste * fq_tanhf(bplo[b]  + fq_dot16(Wplo,  mc));
+                    mo_out->dphi[b]  = 0.85f * ste * fq_tanhf(bphi[b]  + fq_dot16(Wphi,  mc));
+                    mo_out->dsd[b]   = 6.5f  * ste * fq_tanhf(bsdm[b]  + fq_dot16(Wsdm,  mc));
+                    mo_out->dsphi[b] = 0.65f * ste * fq_tanhf(bsphi[b] + fq_dot16(Wsphi, mc));
                     if (b >= 14 && b < 22) {
                         float const diff_w = Min(Max(1.0f - x_band[b][5], 0.0f), 1.0f);
                         mo_out->env[b] = 0.82f * ste * diff_w * fq_sigmoidf(benv[b - 14] + fq_dot16(Wenv, mc));
                     }
+#endif
                 }
                 {
                     float sfr = bfr_m, smb = bmb_m, shc = bhc_m;
@@ -1541,9 +1772,9 @@ fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stere
                         smb += Wmb[j] * ctx[j];
                         shc += Whc[j] * ctx[j];
                     }
-                    mo_out->dfr      = 4.0f  * ste * tanhf(sfr);
-                    mo_out->dmb      = 0.40f * ste * tanhf(smb);
-                    mo_out->dhcap_db = 6.0f  * ste * tanhf(shc);
+                    mo_out->dfr      = 4.0f  * ste * fq_tanhf(sfr);
+                    mo_out->dmb      = 0.40f * ste * fq_tanhf(smb);
+                    mo_out->dhcap_db = 6.0f  * ste * fq_tanhf(shc);
                 }
             }
         }
@@ -1566,19 +1797,31 @@ fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stere
                 const float *Wfr   = q; q += 16; float const bfr_u = *q++;
                 const float *Wmb   = q; q += 16; float const bmb_u = *q++;
                 const float *Whc   = q; q += 16; float const bhc_u = *q++;
-                float const hp_air_gate   = Max(0.0f, tanhf(q[0]));
-                float const hp_air_target = Min(Max(0.75f + 0.25f * tanhf(q[1]), 0.45f), 0.95f);
-                float const hp_air_thr    = Min(Max(0.26f + 0.14f * tanhf(q[2]), 0.12f), 0.42f);
-                float const hp_hf_cont    = 2.0f * tanhf(q[3]);
-                float const hp_hfr_sub    = 2.5f * tanhf(q[4]);
+                float const hp_air_gate   = Max(0.0f, fq_tanhf(q[0]));
+                float const hp_air_target = Min(Max(0.75f + 0.25f * fq_tanhf(q[1]), 0.45f), 0.95f);
+                float const hp_air_thr    = Min(Max(0.26f + 0.14f * fq_tanhf(q[2]), 0.12f), 0.42f);
+                float const hp_hf_cont    = 2.0f * fq_tanhf(q[3]);
+                float const hp_hfr_sub    = 2.5f * fq_tanhf(q[4]);
                 float   uh[22][16];
                 float   in_u[48];
                 float   g_u[16];
+                float   ku0[16], ku1[16], ku2[16], ku3[16], ku4[16];
+                for (i = 0; i < 16; i++) {
+                    ku0[i] = Wdwu[i * 5 + 0];
+                    ku1[i] = Wdwu[i * 5 + 1];
+                    ku2[i] = Wdwu[i * 5 + 2] + 1.0f;
+                    ku3[i] = Wdwu[i * 5 + 3];
+                    ku4[i] = Wdwu[i * 5 + 4];
+                }
+                memcpy(in_u + 40, u_ctx, 8 * sizeof(float));
                 for (b = 0; b < nbc; b++) {
-                    for (i = 0; i < 40; i++) in_u[i] = out_all[b][i];
-                    for (i = 0; i < 8; i++)  in_u[40 + i] = u_ctx[i];
+                    memcpy(in_u, out_all[b], 40 * sizeof(float));
+#ifdef FQ_NEON
+                    fq_gemv_tanh_neon(Wuh, buh, in_u, NULL, uh[b], 16, 48);
+#else
                     for (i = 0; i < 16; i++)
-                        uh[b][i] = tanhf(buh[i] + fq_dot48(Wuh + i * 48, in_u));
+                        uh[b][i] = fq_tanhf(buh[i] + fq_dot48(Wuh + i * 48, in_u));
+#endif
                 }
                 for (b = 0; b < nbc; b++) {
                     int const bm2 = (b >= 2) ? (b - 2) : 0;
@@ -1586,33 +1829,70 @@ fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stere
                     int const bp  = (b + 1 < nbc) ? (b + 1) : (nbc - 1);
                     int const bp2 = (b + 2 < nbc) ? (b + 2) : (nbc - 1);
                     float   uc[16];
-                    for (i = 0; i < 16; i++) {
-                        const float *kc = Wdwu + i * 5;
-                        uc[i] = tanhf(uh[b][i] + kc[0] * uh[bm2][i] + kc[1] * uh[bm][i]
-                                    + kc[2] * uh[b][i] + kc[3] * uh[bp][i] + kc[4] * uh[bp2][i]);
+#ifdef FQ_NEON
+                    for (i = 0; i < 16; i += 4) {
+                        float32x4_t v = vmulq_f32(vld1q_f32(ku2 + i), vld1q_f32(uh[b] + i));
+                        v = vfmaq_f32(v, vld1q_f32(ku0 + i), vld1q_f32(uh[bm2] + i));
+                        v = vfmaq_f32(v, vld1q_f32(ku1 + i), vld1q_f32(uh[bm] + i));
+                        v = vfmaq_f32(v, vld1q_f32(ku3 + i), vld1q_f32(uh[bp] + i));
+                        v = vfmaq_f32(v, vld1q_f32(ku4 + i), vld1q_f32(uh[bp2] + i));
+                        vst1q_f32(uc + i, fq_tanh4_neon(v));
                     }
-                    uo_out->dw[b]    = 6.0f  * sc * tanhf(bdw[b]   + fq_dot16(Wdw,   uc));
-                    uo_out->dm[b]    = 4.5f  * sc * tanhf(bdm[b]   + fq_dot16(Wdm,   uc));
-                    uo_out->dk[b]    = 4.5f  * sc * tanhf(bdk[b]   + fq_dot16(Wdk,   uc));
-                    uo_out->dplo[b]  = 0.65f * sc * tanhf(bplo[b]  + fq_dot16(Wplo,  uc));
-                    uo_out->dphi[b]  = 0.65f * sc * tanhf(bphi[b]  + fq_dot16(Wphi,  uc));
+                    {
+                        float   t4[4], t4b[4];
+                        float32x4_t b0 = { bdw[b], bdm[b], bdk[b], bplo[b] };
+                        float32x4_t v0 = fq_tanh4_neon(vaddq_f32(b0, fq_dot4x16_neon(Wdw, Wdm, Wdk, Wplo, uc)));
+                        vst1q_f32(t4, v0);
+                        uo_out->dw[b]   = 6.0f  * sc * t4[0];
+                        uo_out->dm[b]   = 4.5f  * sc * t4[1];
+                        uo_out->dk[b]   = 4.5f  * sc * t4[2];
+                        uo_out->dplo[b] = 0.65f * sc * t4[3];
+                        if (stereo_t_env > 0.001f) {
+                            float const ste_u = stereo_t_env * sc;
+                            float32x4_t b1 = { bphi[b], bsd_u[b], bsphi[b], (b >= 14 && b < 22) ? benv[b - 14] : 0.0f };
+                            float32x4_t raw1 = vaddq_f32(b1, fq_dot4x16_neon(Wphi, Wsd, Wsphi, Wenv, uc));
+                            vst1q_f32(t4b, fq_tanh4_neon(raw1));
+                            uo_out->dphi[b]  = 0.65f * sc * t4b[0];
+                            uo_out->dsd[b]   = 5.0f  * ste_u * t4b[1];
+                            uo_out->dsphi[b] = 0.50f * ste_u * t4b[2];
+                            if (hp_air_gate > 0.001f && b >= 14 && b < 22 && zb[b] >= 20.3f) {
+                                float const diff_w = Min(Max(1.0f - x_band[b][5], 0.0f), 1.0f);
+                                uo_out->env[b] = 0.65f * sc * hp_air_gate * diff_w * fq_sigmoidf(vgetq_lane_f32(raw1, 3));
+                            }
+                        }
+                        else {
+                            uo_out->dphi[b] = 0.65f * sc * fq_tanhf(bphi[b] + fq_dot16(Wphi, uc));
+                            if (hp_air_gate > 0.001f && b >= 14 && b < 22 && zb[b] >= 20.3f) {
+                                float const diff_w = Min(Max(1.0f - x_band[b][5], 0.0f), 1.0f);
+                                uo_out->env[b] = 0.65f * sc * hp_air_gate * diff_w * fq_sigmoidf(benv[b - 14] + fq_dot16(Wenv, uc));
+                            }
+                        }
+                    }
+#else
+                    for (i = 0; i < 16; i++)
+                        uc[i] = fq_tanhf(ku0[i] * uh[bm2][i] + ku1[i] * uh[bm][i]
+                                       + ku2[i] * uh[b][i] + ku3[i] * uh[bp][i] + ku4[i] * uh[bp2][i]);
+                    uo_out->dw[b]    = 6.0f  * sc * fq_tanhf(bdw[b]   + fq_dot16(Wdw,   uc));
+                    uo_out->dm[b]    = 4.5f  * sc * fq_tanhf(bdm[b]   + fq_dot16(Wdm,   uc));
+                    uo_out->dk[b]    = 4.5f  * sc * fq_tanhf(bdk[b]   + fq_dot16(Wdk,   uc));
+                    uo_out->dplo[b]  = 0.65f * sc * fq_tanhf(bplo[b]  + fq_dot16(Wplo,  uc));
+                    uo_out->dphi[b]  = 0.65f * sc * fq_tanhf(bphi[b]  + fq_dot16(Wphi,  uc));
                     if (stereo_t_env > 0.001f) {
                         float const ste_u = stereo_t_env * sc;
-                        uo_out->dsd[b]   = 5.0f  * ste_u * tanhf(bsd_u[b] + fq_dot16(Wsd,   uc));
-                        uo_out->dsphi[b] = 0.50f * ste_u * tanhf(bsphi[b] + fq_dot16(Wsphi, uc));
+                        uo_out->dsd[b]   = 5.0f  * ste_u * fq_tanhf(bsd_u[b] + fq_dot16(Wsd,   uc));
+                        uo_out->dsphi[b] = 0.50f * ste_u * fq_tanhf(bsphi[b] + fq_dot16(Wsphi, uc));
                     }
                     if (hp_air_gate > 0.001f && b >= 14 && b < 22 && zb[b] >= 20.3f) {
                         float const diff_w = Min(Max(1.0f - x_band[b][5], 0.0f), 1.0f);
                         uo_out->env[b] = 0.65f * sc * hp_air_gate * diff_w * fq_sigmoidf(benv[b - 14] + fq_dot16(Wenv, uc));
                     }
+#endif
                 }
-                for (j = 0; j < 8; j++) {
-                    g_u[j] = ctx[j];
-                    g_u[8 + j] = u_ctx[j];
-                }
-                uo_out->dfr      = 4.0f  * sc * tanhf(bfr_u + fq_dot16(Wfr, g_u));
-                uo_out->dmb      = 0.50f * sc * Max(0.0f, tanhf(bmb_u + fq_dot16(Wmb, g_u)));
-                uo_out->dhcap_db = 5.0f  * sc * tanhf(bhc_u + fq_dot16(Whc, g_u));
+                memcpy(g_u, ctx, 8 * sizeof(float));
+                memcpy(g_u + 8, u_ctx, 8 * sizeof(float));
+                uo_out->dfr      = 4.0f  * sc * fq_tanhf(bfr_u + fq_dot16(Wfr, g_u));
+                uo_out->dmb      = 0.50f * sc * Max(0.0f, fq_tanhf(bmb_u + fq_dot16(Wmb, g_u)));
+                uo_out->dhcap_db = 5.0f  * sc * fq_tanhf(bhc_u + fq_dot16(Whc, g_u));
                 uo_out->air_target = hp_air_target;
                 uo_out->air_thr    = hp_air_thr;
                 uo_out->hf_cont    = hp_hf_cont * sc;
@@ -1648,26 +1928,37 @@ fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stere
                 const float *Whc    = q; q += 8; float const bhc    = *q++;
                 const float *Wairt  = q; q += 8; float const bairt  = *q++;
                 const float *Wairh  = q; q += 8; float const bairh  = *q++;
-                float const hp_hfr_sub = 2.5f * tanhf(q[0]);
-                float const hp_hf_cont = 2.0f * tanhf(q[1]);
-                float const hp_lr_air  = 0.35f * tanhf(q[2]);
-                /* q[3], q[4] are hp_short_sal / hp_short_flux used on SHORT_TYPE granules */
-                float const hp_lr_hfr  = 3.0f * tanhf(q[5]);
+                float const hp_hfr_sub = 2.5f * fq_tanhf(q[0]);
+                float const hp_hf_cont = 2.0f * fq_tanhf(q[1]);
+                float const hp_lr_air  = 0.35f * fq_tanhf(q[2]);
+                float const hp_lr_hfr  = 3.0f * fq_tanhf(q[5]);
                 float   uh[22][16];
                 float   in_w[64];
                 float   uc_mean[16];
                 float   g_resv[36];
                 float   gr_h[8];
+                float   kw0[16], kw1[16], kw2[16], kw3[16], kw4[16];
                 int const is_lr_f = (w3_ctx[8] > 0.5f) ? 1 : 0;
                 float const inv_nbc = (nbc > 0) ? (1.0f / (float) nbc) : 0.0f;
-                for (i = 0; i < 16; i++) uc_mean[i] = 0.0f;
+                memset(uc_mean, 0, sizeof(uc_mean));
+                for (i = 0; i < 16; i++) {
+                    kw0[i] = Wdw[i * 5 + 0];
+                    kw1[i] = Wdw[i * 5 + 1];
+                    kw2[i] = Wdw[i * 5 + 2] + 1.0f;
+                    kw3[i] = Wdw[i * 5 + 3];
+                    kw4[i] = Wdw[i * 5 + 4];
+                }
+                memcpy(in_w + 40, w3_ctx, 12 * sizeof(float));
+                memcpy(in_w + 56, ctx, 8 * sizeof(float));
                 for (b = 0; b < nbc; b++) {
-                    for (i = 0; i < 40; i++) in_w[i] = out_all[b][i];
-                    for (i = 0; i < 12; i++) in_w[40 + i] = w3_ctx[i];
-                    for (i = 0; i < 4;  i++) in_w[52 + i] = x_w3[b][i];
-                    for (i = 0; i < 8;  i++) in_w[56 + i] = ctx[i];
+                    memcpy(in_w, out_all[b], 40 * sizeof(float));
+                    memcpy(in_w + 52, x_w3[b], 4 * sizeof(float));
+#ifdef FQ_NEON
+                    fq_gemv_tanh_neon(Wh, bh, in_w, NULL, uh[b], 16, 64);
+#else
                     for (i = 0; i < 16; i++)
-                        uh[b][i] = tanhf(bh[i] + fq_dot64(Wh + i * 64, in_w));
+                        uh[b][i] = fq_tanhf(bh[i] + fq_dot64(Wh + i * 64, in_w));
+#endif
                 }
                 for (b = 0; b < nbc; b++) {
                     int const bm2 = (b >= 2) ? (b - 2) : 0;
@@ -1675,42 +1966,82 @@ fq_nn_eval(const float g_in[14], const float x_band[22][16], int nb, float stere
                     int const bp  = (b + 1 < nbc) ? (b + 1) : (nbc - 1);
                     int const bp2 = (b + 2 < nbc) ? (b + 2) : (nbc - 1);
                     float   uc[16];
+#ifdef FQ_NEON
+                    for (i = 0; i < 16; i += 4) {
+                        float32x4_t v = vmulq_f32(vld1q_f32(kw2 + i), vld1q_f32(uh[b] + i));
+                        v = vfmaq_f32(v, vld1q_f32(kw0 + i), vld1q_f32(uh[bm2] + i));
+                        v = vfmaq_f32(v, vld1q_f32(kw1 + i), vld1q_f32(uh[bm] + i));
+                        v = vfmaq_f32(v, vld1q_f32(kw3 + i), vld1q_f32(uh[bp] + i));
+                        v = vfmaq_f32(v, vld1q_f32(kw4 + i), vld1q_f32(uh[bp2] + i));
+                        v = fq_tanh4_neon(v);
+                        vst1q_f32(uc + i, v);
+                        vst1q_f32(uc_mean + i, vaddq_f32(vld1q_f32(uc_mean + i), v));
+                    }
+                    {
+                        float   t4[4];
+                        float32x4_t b0 = { bdw_m[b], bdm_m[b], bdk_m[b], bplo[b] };
+                        vst1q_f32(t4, fq_tanh4_neon(vaddq_f32(b0, fq_dot4x16_neon(Wdw_m, Wdm_m, Wdk_m, Wplo, uc))));
+                        w3_out->dw[b]   = 6.0f  * w3_sc * t4[0];
+                        w3_out->dm[b]   = 4.5f  * w3_sc * t4[1];
+                        w3_out->dk[b]   = 4.5f  * w3_sc * t4[2];
+                        w3_out->dplo[b] = 0.65f * w3_sc * t4[3];
+                        w3_out->dphi[b] = 0.65f * w3_sc * fq_tanhf(bphi[b] + fq_dot16(Wphi, uc));
+                        if (stereo_t_env > 0.001f && !is_lr_f) {
+                            float const ste_w = stereo_t_env * w3_sc;
+                            float   ts[4];
+                            float32x4_t bs = { bsd_w[b], bsd_m[b], bsd_k[b], bsd_f[b] };
+                            vst1q_f32(ts, fq_tanh4_neon(vaddq_f32(bs, fq_dot4x16_neon(Wsd_w, Wsd_m, Wsd_k, Wsd_f, uc))));
+                            w3_out->dw_side[b] = 6.0f * ste_w * ts[0];
+                            w3_out->dm_side[b] = 5.0f * ste_w * ts[1];
+                            w3_out->dk_side[b] = 4.5f * ste_w * ts[2];
+                            w3_out->dsd[b]     = 5.0f * ste_w * ts[3];
+                        }
+                        if (b >= 14 && b < 22 && zb[b] >= 20.0f) {
+                            float const diff_w = Min(Max(1.0f - x_band[b][5], 0.0f), 1.0f);
+                            w3_out->denv[b] = 0.50f * w3_sc * diff_w * fq_tanhf(benv[b - 14] + fq_dot16(Wenv, uc));
+                        }
+                    }
+#else
                     for (i = 0; i < 16; i++) {
-                        const float *kc = Wdw + i * 5;
-                        uc[i] = tanhf(uh[b][i] + kc[0] * uh[bm2][i] + kc[1] * uh[bm][i]
-                                    + kc[2] * uh[b][i] + kc[3] * uh[bp][i] + kc[4] * uh[bp2][i]);
+                        uc[i] = fq_tanhf(kw0[i] * uh[bm2][i] + kw1[i] * uh[bm][i]
+                                       + kw2[i] * uh[b][i] + kw3[i] * uh[bp][i] + kw4[i] * uh[bp2][i]);
                         uc_mean[i] += uc[i];
                     }
-                    w3_out->dw[b]   = 6.0f  * w3_sc * tanhf(bdw_m[b] + fq_dot16(Wdw_m, uc));
-                    w3_out->dm[b]   = 4.5f  * w3_sc * tanhf(bdm_m[b] + fq_dot16(Wdm_m, uc));
-                    w3_out->dk[b]   = 4.5f  * w3_sc * tanhf(bdk_m[b] + fq_dot16(Wdk_m, uc));
-                    w3_out->dplo[b] = 0.65f * w3_sc * tanhf(bplo[b]  + fq_dot16(Wplo,  uc));
-                    w3_out->dphi[b] = 0.65f * w3_sc * tanhf(bphi[b]  + fq_dot16(Wphi,  uc));
+                    w3_out->dw[b]   = 6.0f  * w3_sc * fq_tanhf(bdw_m[b] + fq_dot16(Wdw_m, uc));
+                    w3_out->dm[b]   = 4.5f  * w3_sc * fq_tanhf(bdm_m[b] + fq_dot16(Wdm_m, uc));
+                    w3_out->dk[b]   = 4.5f  * w3_sc * fq_tanhf(bdk_m[b] + fq_dot16(Wdk_m, uc));
+                    w3_out->dplo[b] = 0.65f * w3_sc * fq_tanhf(bplo[b]  + fq_dot16(Wplo,  uc));
+                    w3_out->dphi[b] = 0.65f * w3_sc * fq_tanhf(bphi[b]  + fq_dot16(Wphi,  uc));
                     if (stereo_t_env > 0.001f && !is_lr_f) {
                         float const ste_w = stereo_t_env * w3_sc;
-                        w3_out->dw_side[b] = 6.0f * ste_w * tanhf(bsd_w[b] + fq_dot16(Wsd_w, uc));
-                        w3_out->dm_side[b] = 5.0f * ste_w * tanhf(bsd_m[b] + fq_dot16(Wsd_m, uc));
-                        w3_out->dk_side[b] = 4.5f * ste_w * tanhf(bsd_k[b] + fq_dot16(Wsd_k, uc));
-                        w3_out->dsd[b]     = 5.0f * ste_w * tanhf(bsd_f[b] + fq_dot16(Wsd_f, uc));
+                        w3_out->dw_side[b] = 6.0f * ste_w * fq_tanhf(bsd_w[b] + fq_dot16(Wsd_w, uc));
+                        w3_out->dm_side[b] = 5.0f * ste_w * fq_tanhf(bsd_m[b] + fq_dot16(Wsd_m, uc));
+                        w3_out->dk_side[b] = 4.5f * ste_w * fq_tanhf(bsd_k[b] + fq_dot16(Wsd_k, uc));
+                        w3_out->dsd[b]     = 5.0f * ste_w * fq_tanhf(bsd_f[b] + fq_dot16(Wsd_f, uc));
                     }
                     if (b >= 14 && b < 22 && zb[b] >= 20.0f) {
                         float const diff_w = Min(Max(1.0f - x_band[b][5], 0.0f), 1.0f);
-                        w3_out->denv[b] = 0.50f * w3_sc * diff_w * tanhf(benv[b - 14] + fq_dot16(Wenv, uc));
+                        w3_out->denv[b] = 0.50f * w3_sc * diff_w * fq_tanhf(benv[b - 14] + fq_dot16(Wenv, uc));
                     }
+#endif
                 }
-                for (j = 0; j < 8;  j++) g_resv[j]      = ctx[j];
-                for (j = 0; j < 12; j++) g_resv[8 + j]  = w3_ctx[j];
+                memcpy(g_resv, ctx, 8 * sizeof(float));
+                memcpy(g_resv + 8, w3_ctx, 12 * sizeof(float));
                 for (j = 0; j < 16; j++) g_resv[20 + j] = uc_mean[j] * inv_nbc;
+#ifdef FQ_NEON
+                fq_gemv_tanh_neon(Wgr, bgr, g_resv, NULL, gr_h, 8, 36);
+#else
                 for (i = 0; i < 8; i++)
-                    gr_h[i] = tanhf(bgr[i] + fq_dot36(Wgr + i * 36, g_resv));
-                w3_out->dfr_resv    = 5.0f  * w3_sc * tanhf(bfr_r  + fq_dot8(Wfr_r,  gr_h));
+                    gr_h[i] = fq_tanhf(bgr[i] + fq_dot36(Wgr + i * 36, g_resv));
+#endif
+                w3_out->dfr_resv    = 5.0f  * w3_sc * fq_tanhf(bfr_r  + fq_dot8(Wfr_r,  gr_h));
                 w3_out->dfr_side    = (stereo_t_env > 0.001f && !is_lr_f)
-                                    ? (4.0f * stereo_t_env * w3_sc * tanhf(bfr_s + fq_dot8(Wfr_s, gr_h))) : 0.0f;
-                w3_out->dmus_mul    = 1.0f + w3_sc * tanhf(bmus_m + fq_dot8(Wmus_m, gr_h));
-                w3_out->dmb         = 0.35f * w3_sc * tanhf(bmb    + fq_dot8(Wmb,    gr_h));
-                w3_out->dhcap_db    = 5.0f  * w3_sc * tanhf(bhc    + fq_dot8(Whc,    gr_h));
-                w3_out->dair_target = 0.25f * w3_sc * tanhf(bairt  + fq_dot8(Wairt,  gr_h));
-                w3_out->dair_thr    = 0.12f * w3_sc * tanhf(bairh  + fq_dot8(Wairh,  gr_h));
+                                    ? (4.0f * stereo_t_env * w3_sc * fq_tanhf(bfr_s + fq_dot8(Wfr_s, gr_h))) : 0.0f;
+                w3_out->dmus_mul    = 1.0f + w3_sc * fq_tanhf(bmus_m + fq_dot8(Wmus_m, gr_h));
+                w3_out->dmb         = 0.35f * w3_sc * fq_tanhf(bmb    + fq_dot8(Wmb,    gr_h));
+                w3_out->dhcap_db    = 5.0f  * w3_sc * fq_tanhf(bhc    + fq_dot8(Whc,    gr_h));
+                w3_out->dair_target = 0.25f * w3_sc * fq_tanhf(bairt  + fq_dot8(Wairt,  gr_h));
+                w3_out->dair_thr    = 0.12f * w3_sc * fq_tanhf(bairh  + fq_dot8(Wairh,  gr_h));
                 w3_out->hfr_sub     = hp_hfr_sub * w3_sc;
                 w3_out->hf_cont     = hp_hf_cont * w3_sc;
                 w3_out->lr_air      = is_lr_f ? (hp_lr_air * w3_sc) : 0.0f;
@@ -2141,9 +2472,7 @@ fq_quant_noise_fits(const FLOAT * restrict xp, const float * restrict ax, int n,
 #ifdef FQ_NEON
     float const mx_x = mxp * istep;
     if (mx_x < 4.0f) {
-        float32x4_t const vistep = vdupq_n_f32(istep);
         float32x4_t const vzero = vdupq_n_f32(0.0f);
-        float32x4_t const vt0 = vdupq_n_f32(fq_qthr[0]);
         float32x4_t const vs1 = vdupq_n_f32(step);
         float32x4_t vnoise = vzero, vnoise1 = vzero, veq = vzero, veq1 = vzero;
         int32x4_t vmx = vdupq_n_s32(0), vmx1 = vdupq_n_s32(0);
@@ -2179,13 +2508,15 @@ fq_quant_noise_fits(const FLOAT * restrict xp, const float * restrict ax, int n,
             }
         }
         else if (mx_x < 2.0f) {
-            float32x4_t const vt1 = vdupq_n_f32(fq_qthr[1]);
+            float const s34 = fq_step34[s + FQ_SOFF];
+            float32x4_t const vth0 = vdupq_n_f32(fq_qthr[0] * s34);
+            float32x4_t const vth1 = vdupq_n_f32(fq_qthr[1] * s34);
             float32x4_t const vs2 = vdupq_n_f32(step * pow43[2]);
             for (; i + 8 <= n; i += 8) {
-                float32x4_t const x4a = vmulq_f32(vld1q_f32(xp + i), vistep);
-                float32x4_t const x4b = vmulq_f32(vld1q_f32(xp + i + 4), vistep);
-                uint32x4_t const m1a = vcgeq_f32(x4a, vt0), m2a = vcgeq_f32(x4a, vt1);
-                uint32x4_t const m1b = vcgeq_f32(x4b, vt0), m2b = vcgeq_f32(x4b, vt1);
+                float32x4_t const x4a = vld1q_f32(xp + i);
+                float32x4_t const x4b = vld1q_f32(xp + i + 4);
+                uint32x4_t const m1a = vcgeq_f32(x4a, vth0), m2a = vcgeq_f32(x4a, vth1);
+                uint32x4_t const m1b = vcgeq_f32(x4b, vth0), m2b = vcgeq_f32(x4b, vth1);
                 int32x4_t const q4a = vnegq_s32(vaddq_s32(vreinterpretq_s32_u32(m1a), vreinterpretq_s32_u32(m2a)));
                 int32x4_t const q4b = vnegq_s32(vaddq_s32(vreinterpretq_s32_u32(m1b), vreinterpretq_s32_u32(m2b)));
                 float32x4_t const qv4a = vbslq_f32(m2a, vs2, vbslq_f32(m1a, vs1, vzero));
@@ -2202,9 +2533,9 @@ fq_quant_noise_fits(const FLOAT * restrict xp, const float * restrict ax, int n,
                 veq1 = vfmaq_f32(veq1, qv4b, qv4b);
             }
             for (; i + 4 <= n; i += 4) {
-                float32x4_t const x4 = vmulq_f32(vld1q_f32(xp + i), vistep);
-                uint32x4_t const m1 = vcgeq_f32(x4, vt0);
-                uint32x4_t const m2 = vcgeq_f32(x4, vt1);
+                float32x4_t const x4 = vld1q_f32(xp + i);
+                uint32x4_t const m1 = vcgeq_f32(x4, vth0);
+                uint32x4_t const m2 = vcgeq_f32(x4, vth1);
                 int32x4_t const q4 = vnegq_s32(vaddq_s32(vreinterpretq_s32_u32(m1), vreinterpretq_s32_u32(m2)));
                 float32x4_t const qv4 = vbslq_f32(m2, vs2, vbslq_f32(m1, vs1, vzero));
                 float32x4_t const err4 = vsubq_f32(vld1q_f32(ax + i), qv4);
@@ -2215,19 +2546,21 @@ fq_quant_noise_fits(const FLOAT * restrict xp, const float * restrict ax, int n,
             }
         }
         else {
-            float32x4_t const vt1 = vdupq_n_f32(fq_qthr[1]);
-            float32x4_t const vt2 = vdupq_n_f32(fq_qthr[2]);
-            float32x4_t const vt3 = vdupq_n_f32(fq_qthr[3]);
+            float const s34 = fq_step34[s + FQ_SOFF];
+            float32x4_t const vth0 = vdupq_n_f32(fq_qthr[0] * s34);
+            float32x4_t const vth1 = vdupq_n_f32(fq_qthr[1] * s34);
+            float32x4_t const vth2 = vdupq_n_f32(fq_qthr[2] * s34);
+            float32x4_t const vth3 = vdupq_n_f32(fq_qthr[3] * s34);
             float32x4_t const vs2 = vdupq_n_f32(step * pow43[2]);
             float32x4_t const vs3 = vdupq_n_f32(step * pow43[3]);
             float32x4_t const vs4 = vdupq_n_f32(step * pow43[4]);
             for (; i + 8 <= n; i += 8) {
-                float32x4_t const x4a = vmulq_f32(vld1q_f32(xp + i), vistep);
-                float32x4_t const x4b = vmulq_f32(vld1q_f32(xp + i + 4), vistep);
-                uint32x4_t const m1a = vcgeq_f32(x4a, vt0), m2a = vcgeq_f32(x4a, vt1);
-                uint32x4_t const m3a = vcgeq_f32(x4a, vt2), m4a = vcgeq_f32(x4a, vt3);
-                uint32x4_t const m1b = vcgeq_f32(x4b, vt0), m2b = vcgeq_f32(x4b, vt1);
-                uint32x4_t const m3b = vcgeq_f32(x4b, vt2), m4b = vcgeq_f32(x4b, vt3);
+                float32x4_t const x4a = vld1q_f32(xp + i);
+                float32x4_t const x4b = vld1q_f32(xp + i + 4);
+                uint32x4_t const m1a = vcgeq_f32(x4a, vth0), m2a = vcgeq_f32(x4a, vth1);
+                uint32x4_t const m3a = vcgeq_f32(x4a, vth2), m4a = vcgeq_f32(x4a, vth3);
+                uint32x4_t const m1b = vcgeq_f32(x4b, vth0), m2b = vcgeq_f32(x4b, vth1);
+                uint32x4_t const m3b = vcgeq_f32(x4b, vth2), m4b = vcgeq_f32(x4b, vth3);
                 int32x4_t const q4a = vnegq_s32(vaddq_s32(
                     vaddq_s32(vreinterpretq_s32_u32(m1a), vreinterpretq_s32_u32(m2a)),
                     vaddq_s32(vreinterpretq_s32_u32(m3a), vreinterpretq_s32_u32(m4a))));
@@ -2248,11 +2581,11 @@ fq_quant_noise_fits(const FLOAT * restrict xp, const float * restrict ax, int n,
                 veq1 = vfmaq_f32(veq1, qv4b, qv4b);
             }
             for (; i + 4 <= n; i += 4) {
-                float32x4_t const x4 = vmulq_f32(vld1q_f32(xp + i), vistep);
-                uint32x4_t const m1 = vcgeq_f32(x4, vt0);
-                uint32x4_t const m2 = vcgeq_f32(x4, vt1);
-                uint32x4_t const m3 = vcgeq_f32(x4, vt2);
-                uint32x4_t const m4 = vcgeq_f32(x4, vt3);
+                float32x4_t const x4 = vld1q_f32(xp + i);
+                uint32x4_t const m1 = vcgeq_f32(x4, vth0);
+                uint32x4_t const m2 = vcgeq_f32(x4, vth1);
+                uint32x4_t const m3 = vcgeq_f32(x4, vth2);
+                uint32x4_t const m4 = vcgeq_f32(x4, vth3);
                 int32x4_t const q4 = vnegq_s32(vaddq_s32(
                     vaddq_s32(vreinterpretq_s32_u32(m1), vreinterpretq_s32_u32(m2)),
                     vaddq_s32(vreinterpretq_s32_u32(m3), vreinterpretq_s32_u32(m4))));
@@ -2382,7 +2715,7 @@ fq_quant_noise_fits(const FLOAT * restrict xp, const float * restrict ax, int n,
 }
 
 /* Fused single dead-zone quantization + noise + eq (NEON fast path when mxp*istep < 4) */
-static inline void
+static inline int
 fq_quant_noise_one(const FLOAT * restrict xp, const float * restrict ax, int n, int s, float mxp, float rhoa,
                    const int * restrict ix0, int * restrict ixa, int *mxa, int *same_out,
                    float *noise_out, float *eq_out)
@@ -2401,6 +2734,40 @@ fq_quant_noise_one(const FLOAT * restrict xp, const float * restrict ax, int n, 
         float32x4_t vnoise = vzero, veq = vzero;
         int32x4_t vma = vdupq_n_s32(0);
         uint32x4_t vd0 = vdupq_n_u32(0);
+        if (mx_x < 1.0f && (n & 3) == 0) {
+            static const uint32_t bw[4] = { 8u, 4u, 2u, 1u };
+            float32x4_t const vth = vdupq_n_f32((1.0f - rhoa * adj43[0]) * fq_step34[s + FQ_SOFF]);
+            uint32x4_t const vbw = vld1q_u32(bw);
+            int32x4_t vnz = vdupq_n_s32(0);
+            uint64_t acc = 0;
+            for (; i + 4 <= n; i += 4) {
+                uint32x4_t const m1 = vcgeq_f32(vld1q_f32(xp + i), vth);
+                uint32_t const ma = vaddvq_u32(vandq_u32(m1, vbw));
+                int32x4_t const a4 = vnegq_s32(vreinterpretq_s32_u32(m1));
+                float32x4_t const qv4 = vbslq_f32(m1, vs1, vzero);
+                float32x4_t const err4 = vsubq_f32(vld1q_f32(ax + i), qv4);
+                vnz = vaddq_s32(vnz, a4);
+                vd0 = vorrq_u32(vd0, vreinterpretq_u32_s32(veorq_s32(a4, vld1q_s32(ix0 + i))));
+                vnoise = vfmaq_f32(vnoise, err4, err4);
+                acc += fq_mx1_pack[ma];
+            }
+            {
+                int const cnt_ones = vaddvq_s32(vnz);
+                *mxa = (cnt_ones > 0) ? 1 : 0;
+                *same_out = (vmaxvq_u32(vd0) == 0);
+                *noise_out = vaddvq_f32(vnoise);
+                *eq_out = (float) cnt_ones * (step * step);
+                if (cnt_ones == 0)
+                    return 0;
+                {
+                    int const b0 = (int) (acc & FQ_HMASK);
+                    int const a1 = (int) ((acc >> 21) & FQ_HMASK);
+                    int const a2 = (int) (acc >> 42);
+                    int const mn = a2 < a1 ? a2 : a1;
+                    return mn < b0 ? mn : b0;
+                }
+            }
+        }
         if (mx_x < 1.0f) {
             float32x4_t const vth = vdupq_n_f32((1.0f - rhoa * adj43[0]) * fq_step34[s + FQ_SOFF]);
             for (; i + 4 <= n; i += 4) {
@@ -2496,6 +2863,7 @@ fq_quant_noise_one(const FLOAT * restrict xp, const float * restrict ax, int n, 
     *same_out = !d0a;
     *noise_out = noise0 + noise1;
     *eq_out = eq0 + eq1;
+    return -1;
 }
 
 /* Branchless dead-zone quantization for both rhoa and rhob (NEON fast path when mxp*istep < 4) */
@@ -2922,114 +3290,464 @@ fq_air_hash01(unsigned int seed, int idx)
     return (float) (x & 0xFFFFu) * (1.0f / 65536.0f);
 }
 
-static int
-fq_quant_air_c1(const FLOAT * xp, const float * ax, int n, int s, int band_start, float en,
-                float target_frac, float thr_f, float quad_bias, unsigned int dither_seed,
-                float dither_amt, int quad_dyn, int *ix, float *noise_out, float *eq_out)
+typedef struct {
+    int     nq;
+    int     has_dith;
+    unsigned char ord[SAMPLES_PER_GRANULE / 4 + 4];
+    unsigned char len[SAMPLES_PER_GRANULE / 4 + 4];
+    uint16_t idx[SAMPLES_PER_GRANULE / 4 + 4][4];
+    float   xp[SAMPLES_PER_GRANULE / 4 + 4][4];
+    float   dith[SAMPLES_PER_GRANULE / 4 + 4][4];
+} fq_air_quads;
+
+static inline void
+fq_air_quads_init(fq_air_quads * aq, const FLOAT * restrict xp, int n, int band_start,
+                  unsigned int air_seed, float air_dith_amt)
 {
-    float const istep = fq_istep[s + FQ_SOFF];
-    float const step = fq_step[s + FQ_SOFF];
-    float const step2 = step * step;
-    float const thr_min = thr_f * fq_step34[s + FQ_SOFF];
-    float   eq = 0.0f, noise = 0.0f;
-    int     i, nz = 0;
-    int     cand_i[SAMPLES_PER_GRANULE];
-    float   cand_sc[SAMPLES_PER_GRANULE];
-    unsigned char q_nz[SAMPLES_PER_GRANULE / 4 + 4];
-    float   q_sum[SAMPLES_PER_GRANULE / 4 + 4];
-    int     n_zero = 0;
-    int const q0 = band_start >> 2;
-    int const nq = ((band_start + n + 3) >> 2) - q0;
-    int     qi;
-
-    for (qi = 0; qi < nq; qi++) {
-        q_nz[qi] = 0;
-        q_sum[qi] = 0.0f;
-    }
-
-    for (i = 0; i < n; i++) {
-        float const x = xp[i] * istep;
-        int     q = (int) x;
-        if (x > 8190.0f)
-            return -1;
-        q = (int) (x + adj43[q]);
-        if (q > 1)
-            q = 1;
-        ix[i] = q;
-        if (q) {
-            float const d = ax[i] - step;
-            noise += d * d;
-            eq += step2;
-            nz++;
-            q_nz[((band_start + i) >> 2) - q0]++;
+    int const off = band_start & 3;
+    int const use_d = (air_dith_amt > 0.001f);
+    int     ii = 0, nq = 0;
+    float   max_xp[SAMPLES_PER_GRANULE / 4 + 4];
+    aq->has_dith = use_d;
+    while (ii < n) {
+        int const cnt = (ii == 0 && off != 0) ? Min(4 - off, n) : Min(4, n - ii);
+        int     m;
+        float   vx[4];
+        uint16_t vi[4];
+        aq->len[nq] = (unsigned char) cnt;
+        if (cnt == 4) {
+            float   t;
+            uint16_t ti;
+            vx[0] = xp[ii];     vi[0] = (uint16_t) ii;
+            vx[1] = xp[ii + 1]; vi[1] = (uint16_t) (ii + 1);
+            vx[2] = xp[ii + 2]; vi[2] = (uint16_t) (ii + 2);
+            vx[3] = xp[ii + 3]; vi[3] = (uint16_t) (ii + 3);
+            /* 5-comparator branchless-friendly sorting network (descending) */
+            if (vx[0] < vx[1]) { t = vx[0]; vx[0] = vx[1]; vx[1] = t; ti = vi[0]; vi[0] = vi[1]; vi[1] = ti; }
+            if (vx[2] < vx[3]) { t = vx[2]; vx[2] = vx[3]; vx[3] = t; ti = vi[2]; vi[2] = vi[3]; vi[3] = ti; }
+            if (vx[0] < vx[2]) { t = vx[0]; vx[0] = vx[2]; vx[2] = t; ti = vi[0]; vi[0] = vi[2]; vi[2] = ti; }
+            if (vx[1] < vx[3]) { t = vx[1]; vx[1] = vx[3]; vx[3] = t; ti = vi[1]; vi[1] = vi[3]; vi[3] = ti; }
+            if (vx[1] < vx[2]) { t = vx[1]; vx[1] = vx[2]; vx[2] = t; ti = vi[1]; vi[1] = vi[2]; vi[2] = ti; }
+            aq->xp[nq][0] = vx[0]; aq->xp[nq][1] = vx[1]; aq->xp[nq][2] = vx[2]; aq->xp[nq][3] = vx[3];
+            aq->idx[nq][0] = vi[0]; aq->idx[nq][1] = vi[1]; aq->idx[nq][2] = vi[2]; aq->idx[nq][3] = vi[3];
+            if (use_d) {
+                aq->dith[nq][0] = 1.0f + air_dith_amt * (fq_air_hash01(air_seed, band_start + vi[0]) - 0.5f);
+                aq->dith[nq][1] = 1.0f + air_dith_amt * (fq_air_hash01(air_seed, band_start + vi[1]) - 0.5f);
+                aq->dith[nq][2] = 1.0f + air_dith_amt * (fq_air_hash01(air_seed, band_start + vi[2]) - 0.5f);
+                aq->dith[nq][3] = 1.0f + air_dith_amt * (fq_air_hash01(air_seed, band_start + vi[3]) - 0.5f);
+            }
         }
         else {
-            noise += ax[i] * ax[i];
-            if (xp[i] >= thr_min) {
-                int const qid = ((band_start + i) >> 2) - q0;
-                cand_i[n_zero] = i;
-                cand_sc[n_zero] = xp[i];
-                q_sum[qid] += xp[i];
-                n_zero++;
+            for (m = 0; m < cnt; m++) {
+                float const v = xp[ii + m];
+                uint16_t const id = (uint16_t) (ii + m);
+                int     j = m;
+                while (j > 0 && aq->xp[nq][j - 1] < v) {
+                    aq->xp[nq][j] = aq->xp[nq][j - 1];
+                    aq->idx[nq][j] = aq->idx[nq][j - 1];
+                    j--;
+                }
+                aq->xp[nq][j] = v;
+                aq->idx[nq][j] = id;
+            }
+            for (m = cnt; m < 4; m++) {
+                aq->xp[nq][m] = -1.0f;
+                aq->idx[nq][m] = 0;
+            }
+            if (use_d) {
+                for (m = 0; m < cnt; m++)
+                    aq->dith[nq][m] = 1.0f + air_dith_amt * (fq_air_hash01(air_seed, band_start + aq->idx[nq][m]) - 0.5f);
+                for (; m < 4; m++)
+                    aq->dith[nq][m] = 1.0f;
+            }
+        }
+        max_xp[nq] = aq->xp[nq][0];
+        aq->ord[nq] = (unsigned char) nq;
+        ii += cnt;
+        nq++;
+    }
+    aq->nq = nq;
+    /* Insertion-sort only (max_xp, ord) pairs (5 bytes vs 36-byte row copies!) */
+    {
+        int     qi;
+        for (qi = 1; qi < nq; qi++) {
+            float const k0 = max_xp[qi];
+            if (max_xp[qi - 1] < k0) {
+                unsigned char const ko = aq->ord[qi];
+                int     j = qi;
+                while (j > 0 && max_xp[j - 1] < k0) {
+                    max_xp[j] = max_xp[j - 1];
+                    aq->ord[j] = aq->ord[j - 1];
+                    j--;
+                }
+                max_xp[j] = k0;
+                aq->ord[j] = ko;
             }
         }
     }
-    if (n_zero > 0) {
+}
+
+static int
+fq_quant_air_c1_fast(const FLOAT * restrict xp, const float * restrict ax,
+                     const int * restrict ix0_in, int mx0_in, float noise0_in, float eq0_in,
+                     const fq_air_quads * restrict aq_in,
+                     const float * restrict dith_mult, const float * restrict inv_xp,
+                     int n, int s, int band_start, float en,
+                     float target_frac, float thr_f, float quad_bias, unsigned int dither_seed,
+                     float dither_amt, int quad_dyn, int * restrict ix, float *noise_out, float *eq_out)
+{
+    float const istep = fq_istep[s + FQ_SOFF];
+    float const step = fq_step[s + FQ_SOFF];
+    (void) inv_xp;
+    float const step2 = step * step;
+    float const thr_min = thr_f * fq_step34[s + FQ_SOFF];
+    float   eq = 0.0f, noise = 0.0f;
+    int     i = 0, nz = 0;
+    unsigned char q_nz[SAMPLES_PER_GRANULE / 4 + 4];
+    unsigned char q_len[SAMPLES_PER_GRANULE / 4 + 4];
+    unsigned char q_pos[SAMPLES_PER_GRANULE / 4 + 4];
+    float   q_sum[SAMPLES_PER_GRANULE / 4 + 4];
+    uint16_t q_idx[SAMPLES_PER_GRANULE / 4 + 4][4];
+    float   q_sc[SAMPLES_PER_GRANULE / 4 + 4][4];
+    float   q_dt[SAMPLES_PER_GRANULE / 4 + 4][4];
+    int     n_zero = 0;
+
+    /* Fast Pass 1: branchless NEON quantization, noise, eq, and candidate mask extraction */
+    if (ix0_in && mx0_in <= 1) {
+        memcpy(ix, ix0_in, (size_t) n * sizeof(int));
+        noise = noise0_in;
+        eq = eq0_in;
+        nz = (step2 > 0.0f) ? (int) (eq0_in / step2 + 0.5f) : 0;
+    }
+    else if (ix0_in) {
+#ifdef FQ_NEON
+        float32x4_t const vzero = vdupq_n_f32(0.0f);
+        float32x4_t const vstep = vdupq_n_f32(step);
+        int32x4_t const izero = vdupq_n_s32(0);
+        float32x4_t vnoise = vzero;
+        int32x4_t vnz = izero;
+        for (; i + 4 <= n; i += 4) {
+            uint32x4_t const m1 = vcgtq_s32(vld1q_s32(ix0_in + i), izero);
+            int32x4_t const q4 = vnegq_s32(vreinterpretq_s32_u32(m1));
+            float32x4_t const qv4 = vbslq_f32(m1, vstep, vzero);
+            float32x4_t const err4 = vsubq_f32(vld1q_f32(ax + i), qv4);
+            vst1q_s32(ix + i, q4);
+            vnz = vaddq_s32(vnz, q4);
+            vnoise = vfmaq_f32(vnoise, err4, err4);
+        }
+        nz = vaddvq_s32(vnz);
+        noise = vaddvq_f32(vnoise);
+#endif
+        for (; i < n; i++) {
+            int const q = ix0_in[i] != 0;
+            float const qv = q ? step : 0.0f;
+            float const d = ax[i] - qv;
+            ix[i] = q;
+            nz += q;
+            noise += d * d;
+        }
+        eq = (float) nz * step2;
+    }
+    else {
+        float const a0 = adj43[0];
+        for (i = 0; i < n; i++) {
+            float const x = xp[i] * istep;
+            int     q;
+            if (x > 8190.0f)
+                return -1;
+            q = (x + a0 >= 1.0f) ? 1 : 0;
+            ix[i] = q;
+            if (q) {
+                float const d = ax[i] - step;
+                noise += d * d;
+                nz++;
+            }
+            else {
+                noise += ax[i] * ax[i];
+            }
+        }
+        eq = (float) nz * step2;
+    }
+
+    {
         float const target_e = target_frac * en;
         int const max_nz = (n * 3) / 4;
         int const need = (int) ((target_e - eq) / step2 + 0.5f);
         if (need > 0 && nz < max_nz) {
-            int p, k;
-            if (quad_bias > 0.001f || dither_amt > 0.001f) {
-                for (p = 0; p < n_zero; p++) {
-                    int const bi = cand_i[p];
-                    int const qid = ((band_start + bi) >> 2) - q0;
-                    int const cnz = q_nz[qid];
-                    float mult_q = 1.0f;
-                    if (quad_bias > 0.001f)
-                        mult_q *= (cnz > 0) ? (1.0f + quad_bias * (cnz >= 2 ? 1.25f : 1.0f))
-                                            : (1.0f + 0.35f * quad_bias * (q_sum[qid] / (cand_sc[p] + 1e-12f) - 1.0f));
-                    if (dither_amt > 0.001f)
-                        mult_q *= (1.0f + dither_amt * (fq_air_hash01(dither_seed, band_start + bi) - 0.5f));
-                    cand_sc[p] *= mult_q;
-                }
-            }
-            {
-                int const lim = Min(need, Min(n_zero, max_nz - nz));
-                for (p = 0; p < lim; p++) {
-                    int best_k = p;
-                    float best_v = cand_sc[p];
-                    for (k = p + 1; k < n_zero; k++) {
-                        if (cand_sc[k] > best_v) {
-                            best_v = cand_sc[k];
-                            best_k = k;
-                        }
+            /* Pre-sorted band quads fast path: 1-compare skip when max(quad) < thr_min, branchless slice! */
+            int     na = 0, a, p;
+            if (aq_in) {
+                float const th_q1_xp = fq_qthr[0] * fq_step34[s + FQ_SOFF];
+                int const nq = aq_in->nq;
+                int const has_d = aq_in->has_dith;
+                int     oi;
+                for (oi = 0; oi < nq; oi++) {
+                    int const qi = (int) aq_in->ord[oi];
+                    const float *const qx = aq_in->xp[qi];
+                    const uint16_t *const qid = aq_in->idx[qi];
+                    const float *const qdt = aq_in->dith[qi];
+                    int     cnz, cend, len;
+                    float   qsum;
+                    if (qx[0] < thr_min)
+                        break;
+                    if (qx[0] < th_q1_xp)
+                        cnz = 0;
+                    else {
+                        cnz = (ix[qid[0]] != 0)
+                            + (qx[1] >= th_q1_xp && ix[qid[1]] != 0)
+                            + (qx[2] >= th_q1_xp && ix[qid[2]] != 0)
+                            + (qx[3] >= th_q1_xp && ix[qid[3]] != 0);
+                        while (cnz < (int) aq_in->len[qi] && ix[qid[cnz]] != 0)
+                            cnz++;
                     }
-                    if (best_k != p) {
-                        int const ti = cand_i[p];
-                        cand_i[p] = cand_i[best_k];
-                        cand_i[best_k] = ti;
-                        cand_sc[best_k] = cand_sc[p];
-                        cand_sc[p] = best_v;
-                    }
+                    cend = 1 + (qx[1] >= thr_min) + (qx[2] >= thr_min) + (qx[3] >= thr_min);
+                    len = cend - cnz;
+                    if (len <= 0)
+                        continue;
+                    /* Explicit unrolled 1..4 element copy: prevents Clang from emitting _platform_memmove calls! */
                     {
-                        int const bi = cand_i[p];
-                        float const axi = ax[bi];
-                        ix[bi] = 1;
-                        noise += (axi - step) * (axi - step) - axi * axi;
-                        eq += step2;
-                        nz++;
-                        if (quad_dyn && quad_bias > 0.001f) {
-                            int const qid_b = ((band_start + bi) >> 2) - q0;
-                            int const prev_nz = q_nz[qid_b]++;
-                            if (prev_nz == 0) {
-                                int kk;
-                                float const boost = 1.0f + quad_bias;
-                                for (kk = p + 1; kk < n_zero; kk++)
-                                    if ((((band_start + cand_i[kk]) >> 2) - q0) == qid_b)
-                                        cand_sc[kk] *= boost;
+                        uint16_t *const di = q_idx[na];
+                        float  *const ds = q_sc[na];
+                        float  *const dd = q_dt[na];
+                        float const s0 = qx[cnz];
+                        di[0] = qid[cnz];
+                        ds[0] = s0;
+                        qsum = s0;
+                        if (has_d) dd[0] = qdt[cnz];
+                        if (len >= 2) {
+                            float const s1 = qx[cnz + 1];
+                            di[1] = qid[cnz + 1];
+                            ds[1] = s1;
+                            qsum += s1;
+                            if (has_d) dd[1] = qdt[cnz + 1];
+                            if (len >= 3) {
+                                float const s2 = qx[cnz + 2];
+                                di[2] = qid[cnz + 2];
+                                ds[2] = s2;
+                                qsum += s2;
+                                if (has_d) dd[2] = qdt[cnz + 2];
+                                if (len == 4) {
+                                    float const s3 = qx[cnz + 3];
+                                    di[3] = qid[cnz + 3];
+                                    ds[3] = s3;
+                                    qsum += s3;
+                                    if (has_d) dd[3] = qdt[cnz + 3];
+                                }
                             }
                         }
+                    }
+                    q_nz[na] = (unsigned char) cnz;
+                    q_len[na] = (unsigned char) len;
+                    q_pos[na] = 0;
+                    q_sum[na] = qsum;
+                    na++;
+                    n_zero += len;
+                }
+            }
+            else {
+            int const off = band_start & 3;
+            int     ii = 0;
+            if (off != 0) {
+                int const e0 = Min(4 - off, n);
+                int     cnz = 0, len = 0;
+                float   qsum = 0.0f;
+                for (; ii < e0; ii++) {
+                    if (ix[ii]) cnz++;
+                    else if (xp[ii] >= thr_min) {
+                        q_idx[na][len] = ii;
+                        q_sc[na][len] = xp[ii];
+                        qsum += xp[ii];
+                        len++;
+                    }
+                }
+                if (len > 0) {
+                    q_nz[na] = (unsigned char) cnz;
+                    q_len[na] = (unsigned char) len;
+                    q_pos[na] = 0;
+                    q_sum[na] = qsum;
+                    na++;
+                    n_zero += len;
+                }
+            }
+            for (; ii + 4 <= n; ii += 4) {
+                int const q0v = ix[ii], q1v = ix[ii + 1], q2v = ix[ii + 2], q3v = ix[ii + 3];
+                int const cnz = q0v + q1v + q2v + q3v;
+                int     len = 0;
+                float   qsum = 0.0f;
+                if (cnz == 4) continue;
+                if (!q0v && xp[ii]     >= thr_min) { q_idx[na][len] = ii;     q_sc[na][len] = xp[ii];     qsum += xp[ii];     len++; }
+                if (!q1v && xp[ii + 1] >= thr_min) { q_idx[na][len] = ii + 1; q_sc[na][len] = xp[ii + 1]; qsum += xp[ii + 1]; len++; }
+                if (!q2v && xp[ii + 2] >= thr_min) { q_idx[na][len] = ii + 2; q_sc[na][len] = xp[ii + 2]; qsum += xp[ii + 2]; len++; }
+                if (!q3v && xp[ii + 3] >= thr_min) { q_idx[na][len] = ii + 3; q_sc[na][len] = xp[ii + 3]; qsum += xp[ii + 3]; len++; }
+                if (len > 0) {
+                    q_nz[na] = (unsigned char) cnz;
+                    q_len[na] = (unsigned char) len;
+                    q_pos[na] = 0;
+                    q_sum[na] = qsum;
+                    na++;
+                    n_zero += len;
+                }
+            }
+            if (ii < n) {
+                int     cnz = 0, len = 0;
+                float   qsum = 0.0f;
+                for (; ii < n; ii++) {
+                    if (ix[ii]) cnz++;
+                    else if (xp[ii] >= thr_min) {
+                        q_idx[na][len] = ii;
+                        q_sc[na][len] = xp[ii];
+                        qsum += xp[ii];
+                        len++;
+                    }
+                }
+                if (len > 0) {
+                    q_nz[na] = (unsigned char) cnz;
+                    q_len[na] = (unsigned char) len;
+                    q_pos[na] = 0;
+                    q_sum[na] = qsum;
+                    na++;
+                    n_zero += len;
+                }
+            }
+            }
+
+            if (n_zero > 0) {
+                int const lim = Min(need, Min(n_zero, max_nz - nz));
+                if (lim == n_zero) {
+                    /* Raise ALL candidates directly: zero scoring, zero sorting, zero heap! */
+                    float   sum_ax = 0.0f;
+                    for (a = 0; a < na; a++) {
+                        int     m;
+                        int const len = q_len[a];
+                        for (m = 0; m < len; m++) {
+                            int const bi = q_idx[a][m];
+                            ix[bi] = 1;
+                            sum_ax += ax[bi];
+                        }
+                    }
+                    noise += (float) n_zero * step2 - (2.0f * step) * sum_ax;
+                    eq += (float) n_zero * step2;
+                    nz += n_zero;
+                }
+                else {
+                    int     hq[SAMPLES_PER_GRANULE / 4 + 4];
+                    float   hv[SAMPLES_PER_GRANULE / 4 + 4];
+                    int const use_qb = (quad_bias > 0.001f);
+                    int const use_dith = (dither_amt > 0.001f);
+                    float const boost = 1.0f + quad_bias;
+                    float const qb_35 = 0.35f * quad_bias;
+                    float const qb_1 = 1.0f + quad_bias;
+                    float const qb_2 = 1.0f + quad_bias * 1.25f;
+                    for (a = 0; a < na; a++) {
+                        int const len = q_len[a];
+                        int     m;
+                        if (use_qb || use_dith) {
+                            int const cnz = q_nz[a];
+                            float const qsum_w = qb_35 * q_sum[a];
+                            float const qb_nz = (cnz >= 2) ? qb_2 : qb_1;
+                            float const one_m_qb = 1.0f - qb_35;
+                            for (m = 0; m < len; m++) {
+                                float   scv = q_sc[a][m];
+                                if (use_qb) {
+                                    if (cnz > 0)
+                                        scv *= qb_nz;
+                                    else
+                                        scv = one_m_qb * scv + qsum_w;
+                                }
+                                if (use_dith) {
+                                    scv *= (aq_in && aq_in->has_dith) ? q_dt[a][m]
+                                           : (dith_mult ? dith_mult[q_idx[a][m]]
+                                                        : (1.0f + dither_amt * (fq_air_hash01(dither_seed, band_start + q_idx[a][m]) - 0.5f)));
+                                }
+                                q_sc[a][m] = scv;
+                            }
+                        }
+                        if (use_dith || !aq_in) {
+                            for (m = 1; m < len; m++) {
+                                float const vs = q_sc[a][m];
+                                int const vi = q_idx[a][m];
+                                int     j = m;
+                                while (j > 0 && q_sc[a][j - 1] < vs) {
+                                    q_sc[a][j] = q_sc[a][j - 1];
+                                    q_idx[a][j] = q_idx[a][j - 1];
+                                    j--;
+                                }
+                                q_sc[a][j] = vs;
+                                q_idx[a][j] = vi;
+                            }
+                        }
+                        hq[a] = a;
+                        hv[a] = q_sc[a][0];
+                    }
+                    /* Build binary max-heap in O(na) */
+                    for (p = (na >> 1) - 1; p >= 0; p--) {
+                        int     cur = p;
+                        int const tq = hq[cur];
+                        float const tv = hv[cur];
+                        for (;;) {
+                            int     ch = (cur << 1) + 1;
+                            if (ch >= na) break;
+                            if (ch + 1 < na && hv[ch + 1] > hv[ch]) ch++;
+                            if (tv >= hv[ch]) break;
+                            hq[cur] = hq[ch]; hv[cur] = hv[ch];
+                            cur = ch;
+                        }
+                        hq[cur] = tq; hv[cur] = tv;
+                    }
+                    {
+                    float   sum_ax_h = 0.0f;
+                    for (p = 0; p < lim; p++) {
+                        int const qid_b = hq[0];
+                        int const pos = q_pos[qid_b]++;
+                        int const bi = q_idx[qid_b][pos];
+                        int const rem = q_len[qid_b] - (pos + 1);
+                        ix[bi] = 1;
+                        sum_ax_h += ax[bi];
+                        if (rem == 0) {
+                            na--;
+                            if (na > 0) {
+                                int const tq = hq[na];
+                                float const tv = hv[na];
+                                int     cur = 0;
+                                for (;;) {
+                                    int     ch = (cur << 1) + 1;
+                                    if (ch >= na) break;
+                                    if (ch + 1 < na && hv[ch + 1] > hv[ch]) ch++;
+                                    if (tv >= hv[ch]) break;
+                                    hq[cur] = hq[ch]; hv[cur] = hv[ch];
+                                    cur = ch;
+                                }
+                                hq[cur] = tq; hv[cur] = tv;
+                            }
+                        }
+                        else {
+                            float   nv;
+                            if (quad_dyn && use_qb) {
+                                int const prev_nz = q_nz[qid_b]++;
+                                if (prev_nz == 0) {
+                                    int     m;
+                                    for (m = pos + 1; m < q_len[qid_b]; m++)
+                                        q_sc[qid_b][m] *= boost;
+                                }
+                            }
+                            nv = q_sc[qid_b][pos + 1];
+                            {
+                                int     cur = 0;
+                                for (;;) {
+                                    int     ch = (cur << 1) + 1;
+                                    if (ch >= na) break;
+                                    if (ch + 1 < na && hv[ch + 1] > hv[ch]) ch++;
+                                    if (nv >= hv[ch]) break;
+                                    hq[cur] = hq[ch]; hv[cur] = hv[ch];
+                                    cur = ch;
+                                }
+                                hq[cur] = qid_b; hv[cur] = nv;
+                            }
+                        }
+                    }
+                    noise += (float) lim * step2 - (2.0f * step) * sum_ax_h;
+                    eq += (float) lim * step2;
+                    nz += lim;
                     }
                 }
             }
@@ -3042,6 +3760,16 @@ fq_quant_air_c1(const FLOAT * xp, const float * ax, int n, int s, int band_start
     if (eq_out)
         *eq_out = eq;
     return nz > 0 ? 1 : 0;
+}
+
+static int
+fq_quant_air_c1(const FLOAT * xp, const float * ax, int n, int s, int band_start, float en,
+                float target_frac, float thr_f, float quad_bias, unsigned int dither_seed,
+                float dither_amt, int quad_dyn, int *ix, float *noise_out, float *eq_out)
+{
+    return fq_quant_air_c1_fast(xp, ax, NULL, 99, 0.0f, 0.0f, NULL, NULL, NULL, n, s, band_start, en,
+                                target_frac, thr_f, quad_bias, dither_seed,
+                                dither_amt, quad_dyn, ix, noise_out, eq_out);
 }
 
 static int
@@ -3156,6 +3884,89 @@ static inline int
 fq_band_bits(const lame_internal_flags * gfc, const int *ix, int n, int mx)
 {
     return fq_band_bits_acc(gfc, ix, n, mx, NULL);
+}
+
+/* Fused mx_x < 1.0f quantize + noise + eq + fq_mx1_pack bit accumulator (bit-exact with fq_quant_noise_fits + fq_band_bits_acc). */
+static inline int
+fq_quant_noise_fits_fast(const lame_internal_flags * gfc, const FLOAT * restrict xp, const float * restrict ax,
+                         int n, int s, float mxp, int * restrict ix, float *noise_out, float *eq_out,
+                         uint64_t *acc_out, int *last_nz_out, int *b0_out)
+{
+#ifdef FQ_NEON
+    float const istep = fq_istep[s + FQ_SOFF];
+    if (mxp * istep < 1.0f && (n & 3) == 0) {
+        static const uint32_t bw[4] = { 8u, 4u, 2u, 1u };
+        float const step = fq_step[s + FQ_SOFF];
+        float32x4_t const vth_xp = vdupq_n_f32(fq_qthr[0] * fq_step34[s + FQ_SOFF]);
+        float32x4_t const vzero = vdupq_n_f32(0.0f);
+        float32x4_t const vs1 = vdupq_n_f32(step);
+        uint32x4_t const vbw = vld1q_u32(bw);
+        float32x4_t vnoise0 = vzero, vnoise1 = vzero;
+        int32x4_t vnz0 = vdupq_n_s32(0), vnz1 = vdupq_n_s32(0);
+        uint64_t acc0 = 0, acc1 = 0, acc;
+        int     i = 0, last_nz = 0, cnt_ones;
+        for (; i + 8 <= n; i += 8) {
+            uint32x4_t const m1a = vcgeq_f32(vld1q_f32(xp + i), vth_xp);
+            uint32x4_t const m1b = vcgeq_f32(vld1q_f32(xp + i + 4), vth_xp);
+            uint32_t const ma = vaddvq_u32(vandq_u32(m1a, vbw));
+            uint32_t const mb = vaddvq_u32(vandq_u32(m1b, vbw));
+            int32x4_t const q4a = vnegq_s32(vreinterpretq_s32_u32(m1a));
+            int32x4_t const q4b = vnegq_s32(vreinterpretq_s32_u32(m1b));
+            float32x4_t const qv4a = vbslq_f32(m1a, vs1, vzero);
+            float32x4_t const qv4b = vbslq_f32(m1b, vs1, vzero);
+            float32x4_t const err4a = vsubq_f32(vld1q_f32(ax + i), qv4a);
+            float32x4_t const err4b = vsubq_f32(vld1q_f32(ax + i + 4), qv4b);
+            vst1q_s32(ix + i, q4a);
+            vst1q_s32(ix + i + 4, q4b);
+            vnz0 = vaddq_s32(vnz0, q4a);
+            vnz1 = vaddq_s32(vnz1, q4b);
+            vnoise0 = vfmaq_f32(vnoise0, err4a, err4a);
+            vnoise1 = vfmaq_f32(vnoise1, err4b, err4b);
+            acc0 += fq_mx1_pack[ma];
+            acc1 += fq_mx1_pack[mb];
+            if (ma | mb)
+                last_nz = mb ? (i + 8) : (i + 4);
+        }
+        for (; i + 4 <= n; i += 4) {
+            uint32x4_t const m1 = vcgeq_f32(vld1q_f32(xp + i), vth_xp);
+            uint32_t const ma = vaddvq_u32(vandq_u32(m1, vbw));
+            int32x4_t const q4 = vnegq_s32(vreinterpretq_s32_u32(m1));
+            float32x4_t const qv4 = vbslq_f32(m1, vs1, vzero);
+            float32x4_t const err4 = vsubq_f32(vld1q_f32(ax + i), qv4);
+            vst1q_s32(ix + i, q4);
+            vnz0 = vaddq_s32(vnz0, q4);
+            vnoise0 = vfmaq_f32(vnoise0, err4, err4);
+            acc0 += fq_mx1_pack[ma];
+            if (ma)
+                last_nz = i + 4;
+        }
+        cnt_ones = vaddvq_s32(vaddq_s32(vnz0, vnz1));
+        *noise_out = vaddvq_f32(vaddq_f32(vnoise0, vnoise1));
+        *eq_out = (float) cnt_ones * (step * step);
+        *last_nz_out = last_nz;
+        if (cnt_ones == 0) {
+            *acc_out = 0;
+            *b0_out = 0;
+            return 0;
+        }
+        acc = acc0 + acc1;
+        *acc_out = acc;
+        {
+            int const b0 = (int) (acc & FQ_HMASK);
+            int const a1 = (int) ((acc >> 21) & FQ_HMASK);
+            int const a2 = (int) (acc >> 42);
+            int const mn = a2 < a1 ? a2 : a1;
+            *b0_out = mn < b0 ? mn : b0;
+        }
+        return 1;
+    }
+#endif
+    {
+        int const mx0 = fq_quant_noise_fits(xp, ax, n, s, mxp, ix, noise_out, eq_out);
+        *b0_out = fq_band_bits_acc(gfc, ix, n, mx0, acc_out);
+        *last_nz_out = -1;
+        return mx0;
+    }
 }
 
 /* Exact O(raised) bit count after raising ix0[raised_idx[0..raised-1]] from 0 to 1 (zero memcpy!) */
@@ -3466,10 +4277,14 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
         }
         }
 
+        {
+        float   mx_ax = 0.0f;
         for (i = 0; i < n; i++) {
             float const axi = fabsf(xr[i]);
             ax[i] = axi;
             en += axi * axi;
+            if (axi > mx_ax)
+                mx_ax = axi;
             if (xp[i] > mxp)
                 mxp = xp[i];
         }
@@ -3482,12 +4297,13 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
         }
         if (!is_side && en > 0.0f) {
             if (fp->air_mono > 0.0f && !u->is_short && b >= 17) {
-                float pk_a = 0.0f, ton_a = 0.0f;
+                float const pk_a = mx_ax * mx_ax;
+                float   ton_a = 0.0f;
                 float const ramp_a = Min(1.0f, (float) (b - 17 + 1) * 0.5f);
-                for (i = 0; i < n; i++) { float const a2 = ax[i] * ax[i]; if (a2 > pk_a) pk_a = a2; }
                 if (n >= 4) {
-                    float const rn = 0.58f + logf((float) n), rt = Max(0.7f * n, rn * 1.3f);
-                    ton_a = Min(Max(logf(pk_a * n / en / rn) / logf(rt / rn), 0.0f), 1.0f);
+                    float const rn = 0.58f + 0.69314718f * fq_fast_log2f((float) n);
+                    float const rt = Max(0.7f * n, rn * 1.3f);
+                    ton_a = Min(Max(fq_fast_log2f(pk_a * n / (en * rn)) / fq_fast_log2f(rt / rn), 0.0f), 1.0f);
                 }
                 {
                     float const eb_m = fp->air_mono * ramp_a * (1.0f - ton_a);
@@ -3495,11 +4311,12 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
                 }
             }
             else if (fp->short_air > 0.0f && u->is_short && b >= u->nl && (u->sfb_smin + (b - u->nl) / 3) >= 9) {
-                float pk_a = 0.0f, ton_a = 0.0f;
-                for (i = 0; i < n; i++) { float const a2 = ax[i] * ax[i]; if (a2 > pk_a) pk_a = a2; }
+                float const pk_a = mx_ax * mx_ax;
+                float   ton_a = 0.0f;
                 if (n >= 4) {
-                    float const rn = 0.58f + logf((float) n), rt = Max(0.7f * n, rn * 1.3f);
-                    ton_a = Min(Max(logf(pk_a * n / en / rn) / logf(rt / rn), 0.0f), 1.0f);
+                    float const rn = 0.58f + 0.69314718f * fq_fast_log2f((float) n);
+                    float const rt = Max(0.7f * n, rn * 1.3f);
+                    ton_a = Min(Max(fq_fast_log2f(pk_a * n / (en * rn)) / fq_fast_log2f(rt / rn), 0.0f), 1.0f);
                 }
                 {
                     float const eb_s = fp->short_air * (1.0f - ton_a);
@@ -3510,15 +4327,14 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
         if (fp->mid_env > 0.0f && !u->is_short && en > 0.0f && b >= 5 && b <= 16) {
             float eb_mid = fp->mid_env;
             if (fp->mid_env_mode != 0 && n >= 4) {
-                float pk_m = 0.0f, ton_m = 0.0f;
-                for (i = 0; i < n; i++) { float const a2 = ax[i] * ax[i]; if (a2 > pk_m) pk_m = a2; }
-                {
-                    float const rn = 0.58f + logf((float) n), rt = Max(0.7f * n, rn * 1.3f);
-                    ton_m = Min(Max(logf(pk_m * n / en / rn) / logf(rt / rn), 0.0f), 1.0f);
-                }
+                float const pk_m = mx_ax * mx_ax;
+                float const rn = 0.58f + 0.69314718f * fq_fast_log2f((float) n);
+                float const rt = Max(0.7f * n, rn * 1.3f);
+                float const ton_m = Min(Max(fq_fast_log2f(pk_m * n / (en * rn)) / fq_fast_log2f(rt / rn), 0.0f), 1.0f);
                 eb_mid = (fp->mid_env_mode == 1) ? (fp->mid_env * (1.0f - 0.5f * ton_m)) : (fp->mid_env * ton_m);
             }
             if (eb_mid > env_beta_b) env_beta_b = eb_mid;
+        }
         }
         u->env_beta[b] = env_beta_b;
         u->sqrt_en[b] = sqrt_en_b;
@@ -3545,6 +4361,9 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
         u->szero[b] = 0;
         u->trunc[b] = 0;
         u->has_v[b] = 0;
+        u->vk_lo[1][b] = FQ_NS; u->vk_hi[1][b] = 0;
+        u->vk_lo[2][b] = FQ_NS; u->vk_hi[2][b] = 0;
+        u->vk_lo[3][b] = FQ_NS; u->vk_hi[3][b] = 0;
         u->mxp[b] = mxp;
         if (mxp < 1e-12f)
             continue;
@@ -3574,8 +4393,16 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
             float   d_tmp[FQ_NS + 4], p_tmp[FQ_NS + 4];
             int     v_idx[3][FQ_NS], v_cnt[3] = { 0, 0, 0 };
             int     cnt0 = 0, k_end, vi, j;
-            int     pe_ord[SAMPLES_PER_GRANULE], pe_n = 0, pe_ready = 0, pe_ptr = 0;
-            float   pe_val[SAMPLES_PER_GRANULE];
+
+            int const air_elig = (u->u_air_on && fp->rho2 == 0.0f
+                && ((!u->is_short && b >= 14) || (u->is_short && fp->short_air > 0.0f && b >= u->nl && (u->sfb_smin + (b - u->nl) / 3) >= 9))
+                && env_beta_b > 0.01f);
+            float const air_qb = (fp->quad_bias > 0.0f) ? fp->quad_bias : fq_nn_mus_w[1025];
+            float const air_dith_amt = (fp->air_mono > 0.0f || fp->short_air > 0.0f) ? 0.25f : 0.0f;
+            int const air_qdyn = (fp->quad_bias > 0.0f) ? 1 : 0;
+            unsigned int const air_seed = u->frame_seed_u + (unsigned int) b * 131u;
+            fq_air_quads air_aq_buf;
+            int     air_prepped = 0;
             if (dstop <= 0.0f)
                 noise_stop = -1.0f;
             else if (wxa <= 0.0f)
@@ -3594,75 +4421,36 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
                     break;
                 if (mxp * fq_istep[s + FQ_SOFF] > 8190.0f)
                     break;
-                mx0 = fq_quant_noise_fits(xp, ax, n, s, mxp, ix0, &noise0, &eq0);
-                b0 = fq_band_bits_acc(gfc, ix0, n, mx0, &acc0);
-                if (u->u_air_on && b >= u->last_active_b && !u->is_short && mx0 == 1)
-                    b0 = fq_band_bits_rzero(gfc, ix0, n, mx0, 1);
+                {
+                int     last_nz_q = -1;
+                mx0 = fq_quant_noise_fits_fast(gfc, xp, ax, n, s, mxp, ix0, &noise0, &eq0, &acc0, &last_nz_q, &b0);
+                if (u->u_air_on && b >= u->last_active_b && !u->is_short && mx0 == 1) {
+                    int n_eff = (last_nz_q >= 0) ? last_nz_q : n;
+                    if (last_nz_q < 0) {
+                        while (n_eff >= 4 && (ix0[n_eff - 1] | ix0[n_eff - 2] | ix0[n_eff - 3] | ix0[n_eff - 4]) == 0)
+                            n_eff -= 4;
+                    }
+                    if (n_eff <= 0)
+                        b0 = 0;
+                    else if (n_eff < n && (n & 3) == 0) {
+                        uint64_t const acc_t = acc0 - (uint64_t) ((n - n_eff) >> 2) * fq_mx1_pack[0];
+                        int const t_b0 = (int) (acc_t & FQ_HMASK);
+                        int const t_a1 = (int) ((acc_t >> 21) & FQ_HMASK);
+                        int const t_a2 = (int) (acc_t >> 42);
+                        int     t_mn = t_a2 < t_a1 ? t_a2 : t_a1;
+                        b0 = t_b0 < t_mn ? t_b0 : t_mn;
+                    }
+                    else if (n_eff < n)
+                        b0 = fq_band_bits(gfc, ix0, n_eff, 1);
+                }
+                }
                 if (b0 >= FQ_NONE)
                     break;
                 n0_buf[cnt0] = fq_eff_noise_m(noise0, eq0, en, sqrt_en_b, env_beta_b);
                 eq0_buf[cnt0] = eq0;
                 fb0_buf[cnt0] = (float) b0;
                 cnt0++;
-                /* energy-preserving rounding only where the band loses more than 10% and needs >= 1 line.
-                   Since xp[i] is fixed across all k and ix0[i] is monotonic in xp[i], sorting xp descending
-                   lazily once per band makes every k an O(raised) monotonic pointer advance (zero O(n*need) scan!). */
-                if (fp->tau > 0 && has_pen_b && en > xmin && eq0 < en * 0.9f && mxp * fq_istep[s + FQ_SOFF] >= fp->tau) {
-                    float const step_s = fq_step[s + FQ_SOFF];
-                    float const step2_s = step_s * step_s;
-                    if (en - eq0 >= 0.5f * step2_s) {
-                        int const need_p = (int) ((en - eq0) / step2_s + 0.5f);
-                        float const thr_p = fp->tau * fq_step34[s + FQ_SOFF];
-                        int     raised_n = 0;
-                        if (!pe_ready) {
-                            int     ii_p;
-                            pe_n = 0;
-                            for (ii_p = 0; ii_p < n; ii_p++) {
-                                float const vx_p = xp[ii_p];
-                                if (vx_p > 0.0f) {
-                                    int     pos = pe_n++;
-                                    while (pos > 0 && pe_val[pos - 1] < vx_p) {
-                                        pe_val[pos] = pe_val[pos - 1];
-                                        pe_ord[pos] = pe_ord[pos - 1];
-                                        pos--;
-                                    }
-                                    pe_val[pos] = vx_p;
-                                    pe_ord[pos] = ii_p;
-                                }
-                            }
-                            pe_ptr = 0;
-                            pe_ready = 1;
-                        }
-                        while (pe_ptr < pe_n && ix0[pe_ord[pe_ptr]] != 0)
-                            pe_ptr++;
-                        if (pe_ptr < pe_n && pe_val[pe_ptr] >= thr_p) {
-                            float   dn_p = 0.0f;
-                            int     lim_p = pe_ptr + need_p;
-                            int     pp;
-                            if (lim_p > pe_n)
-                                lim_p = pe_n;
-                            for (pp = pe_ptr; pp < lim_p; pp++) {
-                                int     bi;
-                                float   axi;
-                                if (pe_val[pp] < thr_p)
-                                    break;
-                                bi = pe_ord[pp];
-                                ix[raised_n++] = bi;
-                                axi = ax[bi];
-                                dn_p += (axi - step_s) * (axi - step_s) - axi * axi;
-                            }
-                            if (raised_n > 0) {
-                                int const vc = v_cnt[0]++;
-                                float const noise1 = Max(0.0f, noise0 + dn_p);
-                                float const eq1 = eq0 + (float) raised_n * step2_s;
-                                v_idx[0][vc] = k;
-                                v_n[0][vc] = fq_eff_noise_m(noise1, eq1, en, sqrt_en_b, env_beta_b);
-                                v_eq[0][vc] = eq1;
-                                v_fb[0][vc] = (float) fq_v1_bits_delta(gfc, ix0, n, mx0, acc0, ix, raised_n);
-                            }
-                        }
-                    }
-                }
+                /* Legacy v=1 energy-preserving rounding omitted: superseded by quad-aware count1 air_c1 (v=3). */
                 /* wider dead zones provide better rate-distortion candidates for small-amplitude bands */
                 if (mx0 <= dzmax && (fp->rho1 > 0 || fp->rho2 > 0)) {
                     if (fp->rho2 > 0) {
@@ -3690,32 +4478,39 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
                     }
                     else if (mxp * fq_istep[s + FQ_SOFF] >= 1.0f - fp->rho1 * adj43[0]) {
                         float   na, ea;
-                        fq_quant_noise_one(xp, ax, n, s, mxp, fp->rho1, ix0, ix2, &mxv[0], &same[0], &na, &ea);
+                        int const b_dz = fq_quant_noise_one(xp, ax, n, s, mxp, fp->rho1, ix0, ix2, &mxv[0], &same[0], &na, &ea);
                         if (mxv[0] > 0 && !same[0]) {
                             int const vc = v_cnt[1]++;
                             v_idx[1][vc] = k;
                             v_n[1][vc] = fq_eff_noise_m(na, ea, en, sqrt_en_b, env_beta_b);
                             v_eq[1][vc] = ea;
-                            v_fb[1][vc] = (float) fq_band_bits(gfc, ix2, n, mxv[0]);
+                            v_fb[1][vc] = (float) ((b_dz >= 0) ? b_dz : fq_band_bits(gfc, ix2, n, mxv[0]));
                         }
                     }
                 }
-                if (u->u_air_on && fp->rho2 == 0.0f
-                    && ((!u->is_short && b >= 14) || (u->is_short && fp->short_air > 0.0f && b >= u->nl && (u->sfb_smin + (b - u->nl) / 3) >= 9))
-                    && env_beta_b > 0.01f && mx0 <= 4 && (mx0 >= 2 || eq0 < en * 0.90f)) {
-                    float na_c1, ea_c1;
-                    float const qb = (fp->quad_bias > 0.0f) ? fp->quad_bias : fq_nn_mus_w[1025];
-                    float const dith = (fp->air_mono > 0.0f || fp->short_air > 0.0f) ? 0.25f : 0.0f;
-                    int const qdyn = (fp->quad_bias > 0.0f) ? 1 : 0;
-                    int const mx_c1 = fq_quant_air_c1(xp, ax, n, s, u->start[b], en,
-                                                      u->air_target_u, u->air_thr_u, qb,
-                                                      u->frame_seed_u + (unsigned int) b * 131u, dith, qdyn, ix, &na_c1, &ea_c1);
-                    if (mx_c1 == 1) {
-                        int const vc = v_cnt[2]++;
-                        v_idx[2][vc] = k;
-                        v_n[2][vc] = fq_eff_noise_m(na_c1, ea_c1, en, sqrt_en_b, env_beta_b);
-                        v_eq[2][vc] = ea_c1;
-                        v_fb[2][vc] = (float) fq_band_bits_rzero(gfc, ix, n, 1, (b >= u->last_active_b));
+                if (air_elig && mx0 <= 1 && eq0 < en * 0.90f) {
+                    float const step_s = fq_step[s + FQ_SOFF];
+                    float const step2_s = step_s * step_s;
+                    int const skip_air = (mx0 == 1 && (!u->is_short || b < u->last_active_b)
+                                          && (u->air_target_u * en - eq0) < 0.49f * step2_s);
+                    if (!skip_air) {
+                        float na_c1, ea_c1;
+                        int     mx_c1;
+                        if (!air_prepped) {
+                            fq_air_quads_init(&air_aq_buf, xp, n, u->start[b], air_seed, air_dith_amt);
+                            air_prepped = 1;
+                        }
+                        mx_c1 = fq_quant_air_c1_fast(xp, ax, ix0, mx0, noise0, eq0,
+                                                     &air_aq_buf, NULL, NULL, n, s, u->start[b], en,
+                                                     u->air_target_u, u->air_thr_u, air_qb,
+                                                     air_seed, air_dith_amt, air_qdyn, ix, &na_c1, &ea_c1);
+                        if (mx_c1 == 1) {
+                            int const vc = v_cnt[2]++;
+                            v_idx[2][vc] = k;
+                            v_n[2][vc] = fq_eff_noise_m(na_c1, ea_c1, en, sqrt_en_b, env_beta_b);
+                            v_eq[2][vc] = ea_c1;
+                            v_fb[2][vc] = (float) fq_band_bits_rzero(gfc, ix, n, 1, (b >= u->last_active_b));
+                        }
                     }
                 }
                 u->kmax[b] = k + 1;
@@ -3804,6 +4599,10 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
                             }
                         }
                         u->has_v[b] |= (unsigned char) (1 << v);
+                        if (v_idx[vi][0] < (int) u->vk_lo[v][b])
+                            u->vk_lo[v][b] = (unsigned char) v_idx[vi][0];
+                        if (v_idx[vi][vc - 1] + 1 > (int) u->vk_hi[v][b])
+                            u->vk_hi[v][b] = (unsigned char) (v_idx[vi][vc - 1] + 1);
                     }
                 }
             }
@@ -5019,14 +5818,42 @@ fq_hpairs(const int *ix, int a, int b, int c)
     return acc;
 }
 
+static inline uint64_t
+fq_hpairs_zero(int n, int c)
+{
+    return (uint64_t) (n >> 1) * (c < 6 ? fq_hpack[c][0] : fq_hesc[0]);
+}
+
+static inline int
+fq_max_i32(const int * restrict a, int n)
+{
+    int     i = 0, mx = 0;
+#ifdef FQ_NEON
+    if (n >= 4) {
+        int32x4_t vm = vdupq_n_s32(0);
+        for (; i + 4 <= n; i += 4)
+            vm = vmaxq_s32(vm, vld1q_s32(a + i));
+        mx = vmaxvq_s32(vm);
+    }
+#endif
+    for (; i < n; i++)
+        if (a[i] > mx) mx = a[i];
+    return mx;
+}
+
 static void
 fq_hfill(fq_hctx * h, int c)
 {
     int     s;
     h->ps[c][0] = 0;
-    for (s = 0; s < h->nfull; s++)
-        h->ps[c][s + 1] = h->ps[c][s]
-            + ((c == 6 || h->m[s] <= fq_hcmax[c]) ? fq_hpairs(h->ix, h->sfb[s], h->sfb[s + 1], c) : 0);
+    for (s = 0; s < h->nfull; s++) {
+        uint64_t v = 0;
+        if (h->m[s] == 0)
+            v = fq_hpairs_zero(h->sfb[s + 1] - h->sfb[s], c);
+        else if (c == 6 || h->m[s] <= fq_hcmax[c])
+            v = fq_hpairs(h->ix, h->sfb[s], h->sfb[s + 1], c);
+        h->ps[c][s + 1] = h->ps[c][s] + v;
+    }
     h->have |= 1 << c;
 }
 
@@ -5121,7 +5948,7 @@ fq_hrange_whole_ex(fq_hctx * h, int s0, int s1, int mx)
 }
 
 /* recalc_divide_sub(): the best split with the last region ending at bigv */
-static int
+static inline int
 fq_hdivide_ex(fq_hctx * h, const int *r01, const int *r01_r0, const int *r01_t0, const int *r01_t1,
               int bigv, int count1, int c1bits, int c1tbl, int best, fq_hlayout * lo)
 {
@@ -5168,10 +5995,6 @@ fq_huff_bits_ex(const lame_internal_flags * gfc, const gr_info * gi, fq_hlayout 
     const int *const ix = gi->quant.l3_enc;
     const int *const sfb = gfc->scalefac_band.l;
     fq_hctx h;
-    int     r01[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
-    int     r01_r0[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
-    int     r01_t0[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
-    int     r01_t1[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
     int     i, a1, a2, count1, bigv, c1bits, c1tbl, bits, best, s, r0, r1, r0c, r1c, mx;
     int     tmax[SBMAX_l + 1]; /* largest value from each band up to bigv */
 
@@ -5330,9 +6153,13 @@ fq_huff_bits_ex(const lame_internal_flags * gfc, const gr_info * gi, fq_hlayout 
         return best;
     }
 
-    /* best_huffman_divide(): recalc_divide_init() (count1+2 is possible here, so prune with min(c1bits, c1bits2)) */
+    /* best_huffman_divide(): r2min-pruned search across both bigv and i2=count1+2 */
     {
-        int     i2 = count1 + 2, a1_2 = 0, a2_2 = 0, c1t2, c1bits2, c1_min;
+        int     i2 = count1 + 2, a1_2 = 0, a2_2 = 0, c1t2, c1bits2;
+        int     r2_hi = 1, r2, nfull2 = 0, mx2 = 0;
+        int     tmax2[SBMAX_l + 1], r2c_min[SBMAX_l + 1], r2min[SBMAX_l + 1];
+        unsigned char r2_use2[SBMAX_l + 1];
+        int     best_r0 = -1, best_r1 = -1, best_use2 = 0;
         for (; i2 > bigv; i2 -= 4) {
             int const p = ((ix[i2 - 4] * 2 + ix[i2 - 3]) * 2 + ix[i2 - 2]) * 2 + ix[i2 - 1];
             a1_2 += t32l[p];
@@ -5340,59 +6167,97 @@ fq_huff_bits_ex(const lame_internal_flags * gfc, const gr_info * gi, fq_hlayout 
         }
         c1t2 = a1_2 > a2_2 ? 1 : 0;
         c1bits2 = c1t2 ? a2_2 : a1_2;
-        c1_min = c1bits2 < c1bits ? c1bits2 : c1bits;
-        for (r0 = 0; r0 < (REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1); r0++)
-            r01[r0] = LARGE_BITS;
-        mx = 0;
-        if (lo == NULL) {
+        while (r2_hi + 1 < SBMAX_l + 1 && sfb[r2_hi + 1] < bigv)
+            r2_hi++;
+        if (r2_hi >= 2) {
+            while (nfull2 < h.nfull && sfb[nfull2 + 1] <= i2)
+                nfull2++;
+            for (i = sfb[nfull2]; i < i2; i++)
+                mx2 = ix[i] > mx2 ? ix[i] : mx2;
+            tmax2[nfull2] = mx2;
+            for (r2 = nfull2 - 1; r2 >= 0; r2--)
+                tmax2[r2] = mx2 = h.m[r2] > mx2 ? h.m[r2] : mx2;
+            for (r2 = 2; r2 <= r2_hi; r2++) {
+                int const b_v1 = c1bits + fq_hrange_t(&h, r2, h.nfull, bigv, tmax[r2], NULL);
+                int     b_v2 = LARGE_BITS;
+                if (sfb[r2] < i2)
+                    b_v2 = c1bits2 + fq_hrange_t(&h, r2, nfull2, i2, tmax2[r2], NULL);
+                if (b_v2 < b_v1) {
+                    r2c_min[r2] = b_v2;
+                    r2_use2[r2] = 1;
+                }
+                else {
+                    r2c_min[r2] = b_v1;
+                    r2_use2[r2] = 0;
+                }
+            }
+            r2min[r2_hi] = r2c_min[r2_hi];
+            for (r2 = r2_hi - 1; r2 >= 2; r2--)
+                r2min[r2] = r2c_min[r2] < r2min[r2 + 1] ? r2c_min[r2] : r2min[r2 + 1];
+            mx = 0;
             for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0;
-                if (sfb[r0 + 1] >= bigv)
+                int     r0bits, mx1 = 0, r2_lim;
+                if (r0 + 2 > r2_hi)
                     break;
                 mx = h.m[r0] > mx ? h.m[r0] : mx;
                 r0bits = fq_hrange_whole_ex(&h, 0, r0 + 1, mx);
-                if (r0bits + c1_min >= best)
+                if (r0bits + r2min[r2_hi] >= best)
                     break;
+                r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
+                if (r2_lim > r2_hi) r2_lim = r2_hi;
+                if (r0bits + r2min[r2_lim] >= best)
+                    continue;
                 for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
-                    if (sfb[r0 + r1 + 2] >= bigv)
+                    int const r2c = r0 + r1 + 2;
+                    int     r1bits, tot;
+                    if (r2c > r2_hi)
                         break;
                     mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
-                    bits = r0bits + fq_hrange_whole_ex(&h, r0 + 1, r0 + r1 + 2, mx1);
-                    if (bits + c1_min >= best)
+                    r1bits = fq_hrange_whole_ex(&h, r0 + 1, r2c, mx1);
+                    if (r0bits + r1bits + r2min[r2_lim] >= best)
                         break;
-                    if (r01[r0 + r1] > bits)
-                        r01[r0 + r1] = bits;
-                }
-            }
-        }
-        else {
-            for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0, t0 = 0;
-                if (sfb[r0 + 1] >= bigv)
-                    break;
-                mx = h.m[r0] > mx ? h.m[r0] : mx;
-                r0bits = fq_hrange_t(&h, 0, r0 + 1, sfb[r0 + 1], mx, &t0);
-                if (r0bits + c1_min >= best)
-                    break;
-                for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
-                    int     t1 = 0;
-                    if (sfb[r0 + r1 + 2] >= bigv)
-                        break;
-                    mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
-                    bits = r0bits + fq_hrange_t(&h, r0 + 1, r0 + r1 + 2, sfb[r0 + r1 + 2], mx1, &t1);
-                    if (bits + c1_min >= best)
-                        break;
-                    if (r01[r0 + r1] > bits) {
-                        r01[r0 + r1] = bits;
-                        r01_r0[r0 + r1] = r0;
-                        r01_t0[r0 + r1] = t0;
-                        r01_t1[r0 + r1] = t1;
+                    tot = r0bits + r1bits + r2c_min[r2c];
+                    if (tot < best) {
+                        best = tot;
+                        best_r0 = r0;
+                        best_r1 = r1;
+                        best_use2 = r2_use2[r2c];
                     }
                 }
             }
+            if (lo && best_r0 >= 0) {
+                int     t0 = 0, t1 = 0, t2 = 0, mx0_w = 0, mx1_w = 0;
+                int const r2_w = best_r0 + best_r1 + 2;
+                for (s = 0; s < best_r0 + 1; s++)
+                    mx0_w = h.m[s] > mx0_w ? h.m[s] : mx0_w;
+                for (s = best_r0 + 1; s < r2_w; s++)
+                    mx1_w = h.m[s] > mx1_w ? h.m[s] : mx1_w;
+                (void) fq_hrange_t(&h, 0, best_r0 + 1, sfb[best_r0 + 1], mx0_w, &t0);
+                (void) fq_hrange_t(&h, best_r0 + 1, r2_w, sfb[r2_w], mx1_w, &t1);
+                if (best_use2) {
+                    (void) fq_hrange_t(&h, r2_w, nfull2, i2, tmax2[r2_w], &t2);
+                    lo->bigv = i2;
+                    lo->c1_end = count1 + 2;
+                    lo->c1tbl = c1t2;
+                    lo->c1bits = c1bits2;
+                }
+                else {
+                    (void) fq_hrange_t(&h, r2_w, h.nfull, bigv, tmax[r2_w], &t2);
+                    lo->bigv = bigv;
+                    lo->c1_end = count1;
+                    lo->c1tbl = c1tbl;
+                    lo->c1bits = c1bits;
+                }
+                lo->r0c = best_r0;
+                lo->r1c = best_r1;
+                lo->r0_end = sfb[best_r0 + 1];
+                lo->r1_end = sfb[r2_w];
+                lo->tbl[0] = t0;
+                lo->tbl[1] = t1;
+                lo->tbl[2] = t2;
+            }
         }
-        best = fq_hdivide_ex(&h, r01, r01_r0, r01_t0, r01_t1, bigv, count1, c1bits, c1tbl, best, lo);
-        return fq_hdivide_ex(&h, r01, r01_r0, r01_t0, r01_t1, i2, count1 + 2, c1bits2, c1t2, best, lo);
+        return best;
     }
 }
 
@@ -5411,26 +6276,29 @@ fq_huff_bits(const lame_internal_flags * gfc, const gr_info * gi)
 static void
 fq_hcache_init(fq_hcache * hc, const int *ix, const int *sfb)
 {
-    int     s, i;
+    int     s;
     hc->have_cls = 0;
-    for (s = 0; s < SBMAX_l; s++) {
-        int     mx = 0;
-        for (i = sfb[s]; i < sfb[s + 1]; i++)
-            mx = ix[i] > mx ? ix[i] : mx;
-        hc->bm[s] = mx;
-    }
+    for (s = 0; s < SBMAX_l; s++)
+        hc->bm[s] = fq_max_i32(ix + sfb[s], sfb[s + 1] - sfb[s]);
 }
 
 static inline void
 fq_hcache_update_band(fq_hcache * hc, const int *ix, const int *sfb, int b)
 {
-    int     i, c, mx = 0;
-    for (i = sfb[b]; i < sfb[b + 1]; i++)
-        mx = ix[i] > mx ? ix[i] : mx;
+    int     c;
+    int const n = sfb[b + 1] - sfb[b];
+    int const mx = fq_max_i32(ix + sfb[b], n);
     hc->bm[b] = mx;
-    for (c = 0; c < 7; c++) {
-        if ((hc->have_cls >> c) & 1)
-            hc->bacc[c][b] = (c == 6 || mx <= fq_hcmax[c]) ? fq_hpairs(ix, sfb[b], sfb[b + 1], c) : 0;
+    if (mx == 0) {
+        for (c = 0; c < 7; c++)
+            if ((hc->have_cls >> c) & 1)
+                hc->bacc[c][b] = fq_hpairs_zero(n, c);
+    }
+    else {
+        for (c = 0; c < 7; c++) {
+            if ((hc->have_cls >> c) & 1)
+                hc->bacc[c][b] = (c == 6 || mx <= fq_hcmax[c]) ? fq_hpairs(ix, sfb[b], sfb[b + 1], c) : 0;
+        }
     }
 }
 
@@ -5439,8 +6307,13 @@ fq_hfill_cached(fq_hctx * h, fq_hcache * hc, int c)
 {
     int     s;
     if (!((hc->have_cls >> c) & 1)) {
-        for (s = 0; s < SBMAX_l; s++)
-            hc->bacc[c][s] = (c == 6 || hc->bm[s] <= fq_hcmax[c]) ? fq_hpairs(h->ix, h->sfb[s], h->sfb[s + 1], c) : 0;
+        for (s = 0; s < SBMAX_l; s++) {
+            int const bm = hc->bm[s];
+            if (bm == 0)
+                hc->bacc[c][s] = fq_hpairs_zero(h->sfb[s + 1] - h->sfb[s], c);
+            else
+                hc->bacc[c][s] = (c == 6 || bm <= fq_hcmax[c]) ? fq_hpairs(h->ix, h->sfb[s], h->sfb[s + 1], c) : 0;
+        }
         hc->have_cls |= 1 << c;
     }
     h->ps[c][0] = 0;
@@ -5530,7 +6403,7 @@ fq_hrange_whole_fast(fq_hctx * h, fq_hcache * hc, int s0, int s1, int mx)
     }
 }
 
-static int
+static inline int
 fq_hdivide_ct(fq_hctx * h, fq_hcache * hc, const int *r01, const int *r01_r0, const int *r01_t0, const int *r01_t1,
               int bigv, int count1, int c1bits, int c1tbl, int best, fq_hlayout * lo)
 {
@@ -5577,27 +6450,44 @@ fq_huff_bits_cached_lim(const lame_internal_flags * gfc, const gr_info * gi, fq_
     const int *const ix = gi->quant.l3_enc;
     const int *const sfb = gfc->scalefac_band.l;
     fq_hctx h;
-    int     r01[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
-    int     r01_r0[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
-    int     r01_t0[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
-    int     r01_t1[(REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1)];
     int     i, a1, a2, count1, bigv, c1bits, c1tbl, bits, best, s, r0, r1, r0c, r1c, mx;
     int     tmax[SBMAX_l + 1];
 
     i = Min(SAMPLES_PER_GRANULE, ((gi->granule.max_nonzero_coeff + 2) >> 1) << 1);
-    for (; i > 1; i -= 2)
-        if (ix[i - 1] | ix[i - 2])
-            break;
-    count1 = i;
-    a1 = a2 = 0;
-    for (; i > 3; i -= 4) {
-        int const x4 = ix[i - 4], x3 = ix[i - 3], x2 = ix[i - 2], x1 = ix[i - 1];
-        int     p;
-        if ((unsigned int) (x4 | x3 | x2 | x1) > 1)
-            break;
-        p = ((x4 * 2 + x3) * 2 + x2) * 2 + x1;
-        a1 += t32l[p];
-        a2 += t33l[p];
+    {
+        int     s_hi = SBMAX_l - 1;
+        while (s_hi >= 0 && sfb[s_hi] >= i)
+            s_hi--;
+        while (s_hi >= 0 && hc->bm[s_hi] == 0) {
+            i = sfb[s_hi];
+            s_hi--;
+        }
+        for (; i > 1; i -= 2)
+            if (ix[i - 1] | ix[i - 2])
+                break;
+        count1 = i;
+        a1 = a2 = 0;
+        for (; i > 3; ) {
+            while (s_hi >= 0 && sfb[s_hi] >= i)
+                s_hi--;
+            if (s_hi >= 0 && hc->bm[s_hi] == 0 && i - sfb[s_hi] >= 4) {
+                int const nq_z = (i - sfb[s_hi]) >> 2;
+                a1 += nq_z * (int) t32l[0];
+                a2 += nq_z * (int) t33l[0];
+                i -= nq_z << 2;
+                continue;
+            }
+            {
+                int const x4 = ix[i - 4], x3 = ix[i - 3], x2 = ix[i - 2], x1 = ix[i - 1];
+                int     p;
+                if ((unsigned int) (x4 | x3 | x2 | x1) > 1)
+                    break;
+                p = ((x4 * 2 + x3) * 2 + x2) * 2 + x1;
+                a1 += t32l[p];
+                a2 += t33l[p];
+                i -= 4;
+            }
+        }
     }
     c1tbl = a1 > a2 ? 1 : 0;
     c1bits = c1tbl ? a2 : a1;
@@ -5681,6 +6571,74 @@ fq_huff_bits_cached_lim(const lame_internal_flags * gfc, const gr_info * gi, fq_
             r2min[r2_hi] = r2bits[r2_hi];
             for (r2 = r2_hi - 1; r2 >= 2; r2--)
                 r2min[r2] = r2bits[r2] < r2min[r2 + 1] ? r2bits[r2] : r2min[r2 + 1];
+            if (tmax[0] <= 15) {
+                signed char h_cls[SBMAX_l];
+                int     cmask = 0, cc_f;
+                int     best_nc = best - c1bits;
+                for (s = 0; s < r2_hi; s++) {
+                    int const mv = h.m[s];
+                    int const cl = mv ? (int) fq_hclass[mv] : -1;
+                    h_cls[s] = (signed char) cl;
+                    if (cl >= 0) cmask |= (1 << cl);
+                }
+                for (cc_f = 0; cc_f < 6; cc_f++)
+                    if (((cmask >> cc_f) & 1) && !((h.have >> cc_f) & 1))
+                        fq_hfill_cached(&h, hc, cc_f);
+                {
+                    int     c0 = -1;
+                    int const r0_end_v = Min(REGION0_COUNT_LIMIT, r2_hi - 1);
+                    for (r0 = 0; r0 < r0_end_v; r0++) {
+                        int     r0bits, c1 = -1, r2_lim, r1_end_v, r1_cap;
+                        if (h_cls[r0] > c0) c0 = h_cls[r0];
+                        if (c0 < 0)
+                            r0bits = 0;
+                        else {
+                            uint64_t const acc0 = h.ps[c0][r0 + 1];
+                            int     b0 = (int) (acc0 & FQ_HMASK);
+                            int const b1 = (int) ((acc0 >> 21) & FQ_HMASK);
+                            int const b2 = (int) (acc0 >> 42);
+                            if (b1 < b0) b0 = b1;
+                            if (b2 < b0) b0 = b2;
+                            r0bits = b0;
+                        }
+                        if (r0bits + r2min[r2_hi] >= best_nc)
+                            break;
+                        r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
+                        if (r2_lim > r2_hi) r2_lim = r2_hi;
+                        r1_cap = best_nc - r0bits - r2min[r2_lim];
+                        if (r1_cap <= 0)
+                            continue;
+                        r1_end_v = r2_lim - r0 - 1;
+                        for (r1 = 0; r1 < r1_end_v; r1++) {
+                            int const r2c = r0 + r1 + 2;
+                            int     r1bits, tot_nc;
+                            if (h_cls[r0 + r1 + 1] > c1) c1 = h_cls[r0 + r1 + 1];
+                            if (c1 < 0)
+                                r1bits = 0;
+                            else {
+                                uint64_t const acc1 = h.ps[c1][r2c] - h.ps[c1][r0 + 1];
+                                int     b0 = (int) (acc1 & FQ_HMASK);
+                                int const b1 = (int) ((acc1 >> 21) & FQ_HMASK);
+                                int const b2 = (int) (acc1 >> 42);
+                                if (b1 < b0) b0 = b1;
+                                if (b2 < b0) b0 = b2;
+                                r1bits = b0;
+                            }
+                            if (r1bits >= r1_cap)
+                                break;
+                            tot_nc = r0bits + r1bits + r2bits[r2c];
+                            if (tot_nc < best_nc) {
+                                best_nc = tot_nc;
+                                best = tot_nc + c1bits;
+                                best_r0 = r0;
+                                best_r1 = r1;
+                                r1_cap = best_nc - r0bits - r2min[r2_lim];
+                            }
+                        }
+                    }
+                }
+            }
+            else {
             mx = 0;
             for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
                 int     r0bits, mx1 = 0, r2_lim;
@@ -5711,6 +6669,7 @@ fq_huff_bits_cached_lim(const lame_internal_flags * gfc, const gr_info * gi, fq_
                     }
                 }
             }
+            }
             if (lo && best_r0 >= 0) {
                 int     t0 = 0, t1 = 0, t2 = 0, mx0_w = 0, mx1_w = 0;
                 int const r2_w = best_r0 + best_r1 + 2;
@@ -5738,7 +6697,11 @@ fq_huff_bits_cached_lim(const lame_internal_flags * gfc, const gr_info * gi, fq_
     }
 
     {
-        int     i2 = count1 + 2, a1_2 = 0, a2_2 = 0, c1t2, c1bits2, c1_min;
+        int     i2 = count1 + 2, a1_2 = 0, a2_2 = 0, c1t2, c1bits2;
+        int     r2_hi = 1, r2, nfull2 = 0, mx2 = 0;
+        int     tmax2[SBMAX_l + 1], r2c_min[SBMAX_l + 1], r2min[SBMAX_l + 1];
+        unsigned char r2_use2[SBMAX_l + 1];
+        int     best_r0 = -1, best_r1 = -1, best_use2 = 0;
         for (; i2 > bigv; i2 -= 4) {
             int const p = ((ix[i2 - 4] * 2 + ix[i2 - 3]) * 2 + ix[i2 - 2]) * 2 + ix[i2 - 1];
             a1_2 += t32l[p];
@@ -5746,59 +6709,165 @@ fq_huff_bits_cached_lim(const lame_internal_flags * gfc, const gr_info * gi, fq_
         }
         c1t2 = a1_2 > a2_2 ? 1 : 0;
         c1bits2 = c1t2 ? a2_2 : a1_2;
-        c1_min = c1bits2 < c1bits ? c1bits2 : c1bits;
-        for (r0 = 0; r0 < (REGION0_COUNT_LIMIT + REGION1_COUNT_LIMIT - 1); r0++)
-            r01[r0] = LARGE_BITS;
-        mx = 0;
-        if (lo == NULL) {
-            for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0;
-                if (sfb[r0 + 1] >= bigv)
-                    break;
-                mx = h.m[r0] > mx ? h.m[r0] : mx;
-                r0bits = fq_hrange_whole_fast(&h, hc, 0, r0 + 1, mx);
-                if (r0bits + c1_min >= best)
-                    break;
-                for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
-                    if (sfb[r0 + r1 + 2] >= bigv)
-                        break;
-                    mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
-                    bits = r0bits + fq_hrange_whole_fast(&h, hc, r0 + 1, r0 + r1 + 2, mx1);
-                    if (bits + c1_min >= best)
-                        break;
-                    if (r01[r0 + r1] > bits)
-                        r01[r0 + r1] = bits;
+        while (r2_hi + 1 < SBMAX_l + 1 && sfb[r2_hi + 1] < bigv)
+            r2_hi++;
+        if (r2_hi >= 2) {
+            while (nfull2 < h.nfull && sfb[nfull2 + 1] <= i2)
+                nfull2++;
+            for (i = sfb[nfull2]; i < i2; i++)
+                mx2 = ix[i] > mx2 ? ix[i] : mx2;
+            tmax2[nfull2] = mx2;
+            for (r2 = nfull2 - 1; r2 >= 0; r2--)
+                tmax2[r2] = mx2 = h.m[r2] > mx2 ? h.m[r2] : mx2;
+            for (r2 = 2; r2 <= r2_hi; r2++) {
+                int const b_v1 = c1bits + fq_hrange_ct(&h, hc, r2, h.nfull, bigv, tmax[r2], NULL);
+                int     b_v2 = LARGE_BITS;
+                if (sfb[r2] < i2)
+                    b_v2 = c1bits2 + fq_hrange_ct(&h, hc, r2, nfull2, i2, tmax2[r2], NULL);
+                if (b_v2 < b_v1) {
+                    r2c_min[r2] = b_v2;
+                    r2_use2[r2] = 1;
+                }
+                else {
+                    r2c_min[r2] = b_v1;
+                    r2_use2[r2] = 0;
                 }
             }
-        }
-        else {
-            for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0, t0 = 0;
-                if (sfb[r0 + 1] >= bigv)
-                    break;
-                mx = h.m[r0] > mx ? h.m[r0] : mx;
-                r0bits = fq_hrange_ct(&h, hc, 0, r0 + 1, sfb[r0 + 1], mx, &t0);
-                if (r0bits + c1_min >= best)
-                    break;
-                for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
-                    int     t1 = 0;
-                    if (sfb[r0 + r1 + 2] >= bigv)
-                        break;
-                    mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
-                    bits = r0bits + fq_hrange_ct(&h, hc, r0 + 1, r0 + r1 + 2, sfb[r0 + r1 + 2], mx1, &t1);
-                    if (bits + c1_min >= best)
-                        break;
-                    if (r01[r0 + r1] > bits) {
-                        r01[r0 + r1] = bits;
-                        r01_r0[r0 + r1] = r0;
-                        r01_t0[r0 + r1] = t0;
-                        r01_t1[r0 + r1] = t1;
+            r2min[r2_hi] = r2c_min[r2_hi];
+            for (r2 = r2_hi - 1; r2 >= 2; r2--)
+                r2min[r2] = r2c_min[r2] < r2min[r2 + 1] ? r2c_min[r2] : r2min[r2 + 1];
+            if (tmax[0] <= 15) {
+                signed char h_cls[SBMAX_l];
+                int     cmask = 0, cc_f;
+                for (s = 0; s < r2_hi; s++) {
+                    int const mv = h.m[s];
+                    int const cl = mv ? (int) fq_hclass[mv] : -1;
+                    h_cls[s] = (signed char) cl;
+                    if (cl >= 0) cmask |= (1 << cl);
+                }
+                for (cc_f = 0; cc_f < 6; cc_f++)
+                    if (((cmask >> cc_f) & 1) && !((h.have >> cc_f) & 1))
+                        fq_hfill_cached(&h, hc, cc_f);
+                {
+                    int     c0 = -1;
+                    int const r0_end_v = Min(REGION0_COUNT_LIMIT, r2_hi - 1);
+                    for (r0 = 0; r0 < r0_end_v; r0++) {
+                        int     r0bits, c1 = -1, r2_lim, r1_end_v, r1_cap;
+                        if (h_cls[r0] > c0) c0 = h_cls[r0];
+                        if (c0 < 0)
+                            r0bits = 0;
+                        else {
+                            uint64_t const acc0 = h.ps[c0][r0 + 1];
+                            int     b0 = (int) (acc0 & FQ_HMASK);
+                            int const b1 = (int) ((acc0 >> 21) & FQ_HMASK);
+                            int const b2 = (int) (acc0 >> 42);
+                            if (b1 < b0) b0 = b1;
+                            if (b2 < b0) b0 = b2;
+                            r0bits = b0;
+                        }
+                        if (r0bits + r2min[r2_hi] >= best)
+                            break;
+                        r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
+                        if (r2_lim > r2_hi) r2_lim = r2_hi;
+                        r1_cap = best - r0bits - r2min[r2_lim];
+                        if (r1_cap <= 0)
+                            continue;
+                        r1_end_v = r2_lim - r0 - 1;
+                        for (r1 = 0; r1 < r1_end_v; r1++) {
+                            int const r2c = r0 + r1 + 2;
+                            int     r1bits, tot;
+                            if (h_cls[r0 + r1 + 1] > c1) c1 = h_cls[r0 + r1 + 1];
+                            if (c1 < 0)
+                                r1bits = 0;
+                            else {
+                                uint64_t const acc1 = h.ps[c1][r2c] - h.ps[c1][r0 + 1];
+                                int     b0 = (int) (acc1 & FQ_HMASK);
+                                int const b1 = (int) ((acc1 >> 21) & FQ_HMASK);
+                                int const b2 = (int) (acc1 >> 42);
+                                if (b1 < b0) b0 = b1;
+                                if (b2 < b0) b0 = b2;
+                                r1bits = b0;
+                            }
+                            if (r1bits >= r1_cap)
+                                break;
+                            tot = r0bits + r1bits + r2c_min[r2c];
+                            if (tot < best) {
+                                best = tot;
+                                best_r0 = r0;
+                                best_r1 = r1;
+                                best_use2 = r2_use2[r2c];
+                                r1_cap = best - r0bits - r2min[r2_lim];
+                            }
+                        }
                     }
                 }
             }
+            else {
+            mx = 0;
+            for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
+                int     r0bits, mx1 = 0, r2_lim;
+                if (r0 + 2 > r2_hi)
+                    break;
+                mx = h.m[r0] > mx ? h.m[r0] : mx;
+                r0bits = fq_hrange_whole_fast(&h, hc, 0, r0 + 1, mx);
+                if (r0bits + r2min[r2_hi] >= best)
+                    break;
+                r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
+                if (r2_lim > r2_hi) r2_lim = r2_hi;
+                if (r0bits + r2min[r2_lim] >= best)
+                    continue;
+                for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
+                    int const r2c = r0 + r1 + 2;
+                    int     r1bits, tot;
+                    if (r2c > r2_hi)
+                        break;
+                    mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
+                    r1bits = fq_hrange_whole_fast(&h, hc, r0 + 1, r2c, mx1);
+                    if (r0bits + r1bits + r2min[r2_lim] >= best)
+                        break;
+                    tot = r0bits + r1bits + r2c_min[r2c];
+                    if (tot < best) {
+                        best = tot;
+                        best_r0 = r0;
+                        best_r1 = r1;
+                        best_use2 = r2_use2[r2c];
+                    }
+                }
+            }
+            }
+            if (lo && best_r0 >= 0) {
+                int     t0 = 0, t1 = 0, t2 = 0, mx0_w = 0, mx1_w = 0;
+                int const r2_w = best_r0 + best_r1 + 2;
+                for (s = 0; s < best_r0 + 1; s++)
+                    mx0_w = h.m[s] > mx0_w ? h.m[s] : mx0_w;
+                for (s = best_r0 + 1; s < r2_w; s++)
+                    mx1_w = h.m[s] > mx1_w ? h.m[s] : mx1_w;
+                (void) fq_hrange_ct(&h, hc, 0, best_r0 + 1, sfb[best_r0 + 1], mx0_w, &t0);
+                (void) fq_hrange_ct(&h, hc, best_r0 + 1, r2_w, sfb[r2_w], mx1_w, &t1);
+                if (best_use2) {
+                    (void) fq_hrange_ct(&h, hc, r2_w, nfull2, i2, tmax2[r2_w], &t2);
+                    lo->bigv = i2;
+                    lo->c1_end = count1 + 2;
+                    lo->c1tbl = c1t2;
+                    lo->c1bits = c1bits2;
+                }
+                else {
+                    (void) fq_hrange_ct(&h, hc, r2_w, h.nfull, bigv, tmax[r2_w], &t2);
+                    lo->bigv = bigv;
+                    lo->c1_end = count1;
+                    lo->c1tbl = c1tbl;
+                    lo->c1bits = c1bits;
+                }
+                lo->r0c = best_r0;
+                lo->r1c = best_r1;
+                lo->r0_end = sfb[best_r0 + 1];
+                lo->r1_end = sfb[r2_w];
+                lo->tbl[0] = t0;
+                lo->tbl[1] = t1;
+                lo->tbl[2] = t2;
+            }
         }
-        best = fq_hdivide_ct(&h, hc, r01, r01_r0, r01_t0, r01_t1, bigv, count1, c1bits, c1tbl, best, lo);
-        return fq_hdivide_ct(&h, hc, r01, r01_r0, r01_t0, r01_t1, i2, count1 + 2, c1bits2, c1t2, best, lo);
+        return best;
     }
 }
 
@@ -5851,18 +6920,20 @@ fq_huff_fixed_region_b(fq_hcache * hc, const int *ix, const int *sfb, int s0, in
     c = mx > 15 ? 6 : fq_hclass[mx];
     if (!((hc->have_cls >> c) & 1)) {
         for (s = 0; s < SBMAX_l; s++) {
-            if (s == mod_b)
-                hc->bacc[c][s] = (c == 6 || hc->bm[s] <= fq_hcmax[c])
-                    ? fq_hpairs(saved_ix_b, 0, sfb[s + 1] - sfb[s], c) : 0;
+            int const bm = hc->bm[s];
+            int const nw = sfb[s + 1] - sfb[s];
+            if (bm == 0)
+                hc->bacc[c][s] = fq_hpairs_zero(nw, c);
+            else if (s == mod_b)
+                hc->bacc[c][s] = (c == 6 || bm <= fq_hcmax[c]) ? fq_hpairs(saved_ix_b, 0, nw, c) : 0;
             else
-                hc->bacc[c][s] = (c == 6 || hc->bm[s] <= fq_hcmax[c])
-                    ? fq_hpairs(ix, sfb[s], sfb[s + 1], c) : 0;
+                hc->bacc[c][s] = (c == 6 || bm <= fq_hcmax[c]) ? fq_hpairs(ix, sfb[s], sfb[s + 1], c) : 0;
         }
         hc->have_cls |= 1 << c;
     }
     for (s = s0; s < s1; s++) {
         if (s == mod_b)
-            acc += fq_hpairs(ix, sfb[s], sfb[s + 1], c);
+            acc += (mod_mx == 0) ? fq_hpairs_zero(sfb[s + 1] - sfb[s], c) : fq_hpairs(ix, sfb[s], sfb[s + 1], c);
         else
             acc += hc->bacc[c][s];
     }
@@ -6052,9 +7123,10 @@ fq_tbl_max(int tbl)
  * and big_values->count1 pulling). Always gated on exact J.
  */
 static int
-fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi, const fq_unit * u,
-        const fq_choice * c, const FLOAT * xrpow, float lambda, float ks, float *D_out, int do_p4,
-        fq_hcache * hc_out, fq_hlayout * lo_out, int *hc_ok_out)
+fq_rdoq_ex(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi, const fq_unit * u,
+           const fq_choice * c, const FLOAT * xrpow, float lambda, float ks, float *D_out, int do_p4,
+           fq_hcache * hc_out, fq_hlayout * lo_out, int *hc_ok_out,
+           int hc_in_valid, int orig_huff_in, float *orig_D_out, float *dpen_out)
 {
     SessionConfig_t const *const cfg = &gfc->cfg;
     int    *const ix = gi->quant.l3_enc;
@@ -6069,7 +7141,6 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
     float const p_base = u->p_lo_u, p_hi_u = u->p_hi_u, hole_p = fp->hole_p;
     float const h_scale = u->hole_scale, h_floor = u->hole_floor;
     int const convex_ok = (p_base >= 1.0f && (p_hi_u <= 0.0f || p_hi_u >= p_base));
-    int const concave_ok = (p_base > 0.0f && p_base <= 1.0f && (p_hi_u <= 0.0f || (p_hi_u >= p_base && p_hi_u <= 1.0f)));
     float   tot_D = 0, tot_pen = 0, orig_D, orig_J;
     int     b, i, orig_huff, bigv, c1_end, orig_c1_end, r0_end, r1_end;
     int     have_final_huff = 0, cached_final_huff = 0, any_chg = 0, have_hc = 0;
@@ -6082,6 +7153,10 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
 
     if (hc_ok_out)
         *hc_ok_out = 0;
+    if (orig_D_out)
+        *orig_D_out = c->D;
+    if (dpen_out)
+        *dpen_out = 0.0f;
 
     if (u->is_short && !fp->short_rdoq) {
         /* Keep fast and safe on long/start/stop blocks (~97% of frames) */
@@ -6098,8 +7173,14 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
        so band setup only touches bands < c1_end and end-of-RDOQ only updates dirty bands! */
     {
         if (cfg->use_best_huffman == 1 && gi->granule.block_type == NORM_TYPE) {
-            fq_hcache_init(hc_p, ix, sfb_l);
-            orig_huff = fq_huff_bits_cached(gfc, gi, hc_p, &orig_lo);
+            if (hc_in_valid && hc_out && lo_out) {
+                orig_lo = *lo_out;
+                orig_huff = orig_huff_in;
+            }
+            else {
+                fq_hcache_init(hc_p, ix, sfb_l);
+                orig_huff = fq_huff_bits_cached(gfc, gi, hc_p, &orig_lo);
+            }
             have_hc = 1;
             bigv = orig_lo.bigv;
             c1_end = orig_lo.c1_end;
@@ -6207,6 +7288,9 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
         tot_pen += pen[b];
     }
     orig_D = tot_D;
+    float const orig_pen = tot_pen;
+    if (orig_D_out)
+        *orig_D_out = orig_D;
     orig_J = tot_D + lambda * (float) orig_huff + lpks * tot_pen;
     orig_c1_end = c1_end;
     memcpy(orig_ix, ix, (size_t) (u->u_air_on ? SAMPLES_PER_GRANULE : orig_c1_end) * sizeof(int));
@@ -6291,7 +7375,7 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
                             qnew_v = pow43[qn] * step[bb];
                             dnoise = (ax - qnew_v) * (ax - qnew_v) - old_err2;
                             deq = qnew_v * qnew_v - old_q2;
-                            if (db >= 0 && dnoise >= 0.0f && u->env_beta[bb] == 0.0f && (pen[bb] == 0.0f || deq <= 0.0f))
+                            if (db >= 0 && dnoise >= 0.0f && (u->env_beta[bb] == 0.0f || (deq <= 0.0f && eq[bb] <= u->en[bb])) && (pen[bb] == 0.0f || deq <= 0.0f))
                                 continue;
                             /* Exact global convex/concave lower-bound prune (skips ~90% of fq_dist_fast calls!) */
                             {
@@ -6376,53 +7460,7 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
                     }
                 }
                 /* Joint 2D pair RDOQ (catches (1,1)->(0,0), (2,1)->(1,1), (2,2)->(1,1), etc.) */
-                if (ix[i] <= 4 && ix[i + 1] <= 4 && (ix[i] | ix[i + 1]) > 0) {
-                    int const b0 = b_of[i], b1 = b_of[i + 1];
-                    if (b0 >= 0 && b0 == b1) {
-                        int const q0i = ix[i], q1i = ix[i + 1];
-                        int const base_b = fq_pair_bits(tbl, q0i, q1i);
-                        float const ax0 = ax_arr[i], ax1 = ax_arr[i + 1], stp = step[b0];
-                        float const qo0 = pow43[q0i] * stp, qo1 = pow43[q1i] * stp;
-                        float const eo0 = (ax0 - qo0) * (ax0 - qo0) + (ax1 - qo1) * (ax1 - qo1);
-                        float const qq0 = qo0 * qo0 + qo1 * qo1;
-                        float   best_dJ = -1e-7f, best_nn = 0, best_ne = 0, best_nd = 0, best_np = 0;
-                        int     bq0 = q0i, bq1 = q1i, a0, a1;
-                        int const lo0 = q0i > 0 ? q0i - 1 : 0, hi0 = q0i < qmax ? q0i + 1 : qmax;
-                        int const lo1 = q1i > 0 ? q1i - 1 : 0, hi1 = q1i < qmax ? q1i + 1 : qmax;
-                        for (a0 = lo0; a0 <= hi0; a0++) {
-                            float const qn0 = pow43[a0] * stp;
-                            float const e0 = (ax0 - qn0) * (ax0 - qn0);
-                            float const q0s = qn0 * qn0;
-                            for (a1 = lo1; a1 <= hi1; a1++) {
-                                if (a0 == q0i || a1 == q1i)
-                                    continue; /* 1D moves already checked above */
-                                {
-                                    int const db = fq_pair_bits(tbl, a0, a1) - base_b;
-                                    float const qn1 = pow43[a1] * stp;
-                                    float const nn = Max(0.0f, noise[b0] + (e0 + (ax1 - qn1) * (ax1 - qn1)) - eo0);
-                                    float const ne = Max(0.0f, eq[b0] + (q0s + qn1 * qn1) - qq0);
-                                    float const nd = fq_dist_fast(u->p_lo_b[b0], u->p_hi_b[b0], u->wxa[b0], fq_eff_noise_m(nn, ne, u->en[b0], u->sqrt_en[b0], u->env_beta[b0]), u->inv_xmin[b0]);
-                                    float const np = has_pen[b0] ? fq_hole_pen_fast(u->kn[b0], hole_p, h_scale, h_floor, ne, u->en[b0], u->inv_en[b0]) : 0.0f;
-                                    float const dJ = (nd - dist[b0]) + lpks * (np - pen[b0]) + lambda * (float) db;
-                                    if (dJ < best_dJ) {
-                                        best_dJ = dJ; bq0 = a0; bq1 = a1;
-                                        best_nn = nn; best_ne = ne; best_nd = nd; best_np = np;
-                                    }
-                                }
-                            }
-                        }
-                        if (bq0 != q0i || bq1 != q1i) {
-                            ix[i] = bq0; ix[i + 1] = bq1;
-                            any_chg = 1;
-                            if (b0 < SBMAX_l) dirty_b |= (1u << b0);
-                            tot_D += best_nd - dist[b0];
-                            tot_pen += best_np - pen[b0];
-                            noise[b0] = best_nn; eq[b0] = best_ne; dist[b0] = best_nd; pen[b0] = best_np;
-                            if (convex_ok)
-                                dD_dn[b0] = (best_nn > 0.0f) ? (((p_hi_u > 0.0f && best_nn > u->xmin[b0]) ? p_hi_u : p_base) * best_nd / best_nn) : 0.0f;
-                        }
-                    }
-                }
+                    /* Joint 2D pair perturbation omitted (redundant with single-line RDOQ passes). */
             }
         }
     }
@@ -6454,25 +7492,40 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
                     float const deq = qnew_v * qnew_v - qold_v * qold_v;
                     if (db >= 0 && dnoise >= 0.0f && u->env_beta[bb] == 0.0f && (pen[bb] == 0.0f || deq <= 0.0f))
                         continue;
-                    if (u->env_beta[bb] == 0.0f && u->p_lo_b[bb] == p_base && u->p_hi_b[bb] == p_hi_u && (deq <= 0.0f || pen[bb] == 0.0f)) {
-                        if (concave_ok && noise[bb] > 0.0f) {
-                            if (dnoise > 0.0f) {
-                                float const need = -1e-7f - lambda * (float) db;
-                                if (need <= 0.0f)
-                                    continue;
-                                {
-                                    float const pe = (p_hi_u > 0.0f && noise[bb] > u->xmin[bb]) ? p_hi_u : p_base;
-                                    if (0.998f * dist[bb] * pe * dnoise >= need * (noise[bb] + (1.0f - pe) * dnoise))
+                    if (u->env_beta[bb] == 0.0f && noise[bb] > 0.0f) {
+                        int const no_pg = (deq <= 0.0f || pen[bb] == 0.0f || eq[bb] + deq <= u->en[bb] * h_floor);
+                        float const p_lb = no_pg ? 0.0f : (-lpks * pen[bb]);
+                        float const pl_b = u->p_lo_b[bb], ph_b = u->p_hi_b[bb];
+                        float const n_cur = noise[bb], n_new = n_cur + dnoise, xm = u->xmin[bb];
+                        if (pl_b > 0.0f && pl_b <= 1.0f && ph_b >= 1.0f) {
+                            if (n_cur <= xm && n_new <= xm) {
+                                if (dnoise > 0.0f) {
+                                    float const need = -1e-7f - lambda * (float) db - p_lb;
+                                    if (need <= 0.0f || 0.998f * dist[bb] * pl_b * dnoise >= need * (n_cur + (1.0f - pl_b) * dnoise))
                                         continue;
                                 }
+                                else if (dnoise < 0.0f && 1.002f * dist[bb] * dnoise + (lambda * (float) db + p_lb + 1e-7f) * n_cur >= 0.0f)
+                                    continue;
                             }
-                            else if (dnoise < 0.0f) {
-                                if (1.002f * dist[bb] * dnoise + (lambda * (float) db + 1e-7f) * noise[bb] >= 0.0f)
+                            else if (n_cur >= xm && n_new >= xm && no_pg) {
+                                float const lb_dD = (ph_b * dist[bb] / n_cur) * dnoise * (dnoise > 0.0f ? 0.995f : 1.005f);
+                                if (lb_dD + lambda * (float) db >= -1e-7f)
                                     continue;
                             }
                         }
-                        else if (convex_ok) {
-                            float const lb_dD = dD_dn[bb] * dnoise * (dnoise > 0.0f ? 0.995f : 1.005f);
+                        else if (pl_b > 0.0f && pl_b <= 1.0f && (ph_b <= 0.0f || (ph_b >= pl_b && ph_b <= 1.0f))) {
+                            if (dnoise > 0.0f) {
+                                float const need = -1e-7f - lambda * (float) db - p_lb;
+                                float const pe = (ph_b > 0.0f && n_cur > xm) ? ph_b : pl_b;
+                                if (need <= 0.0f || 0.998f * dist[bb] * pe * dnoise >= need * (n_cur + (1.0f - pe) * dnoise))
+                                    continue;
+                            }
+                            else if (dnoise < 0.0f && 1.002f * dist[bb] * dnoise + (lambda * (float) db + p_lb + 1e-7f) * n_cur >= 0.0f)
+                                continue;
+                        }
+                        else if (pl_b >= 1.0f && (ph_b <= 0.0f || ph_b >= pl_b) && no_pg) {
+                            float const pe_cv = (ph_b > 0.0f && n_cur > xm) ? ph_b : pl_b;
+                            float const lb_dD = (pe_cv * dist[bb] / n_cur) * dnoise * (dnoise > 0.0f ? 0.995f : 1.005f);
                             if (lb_dD + lambda * (float) db >= -1e-7f)
                                 continue;
                         }
@@ -6958,22 +8011,13 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
     if (u->u_air_on && !u->is_short && !u->is_side_u
         && (u->stereo_t_u > 0.001f || u->env_beta[17] > 0.20f || u->env_beta[18] > 0.20f || u->env_beta[19] > 0.20f || u->env_beta[20] > 0.20f)
         && have_hc && cfg->use_best_huffman == 1 && gi->granule.block_type == NORM_TYPE) {
-        int     b_r, cur_hb;
-        float   cur_Jr;
-        if (dirty_b) {
-            int     sb;
-            for (sb = 0; sb < SBMAX_l; sb++)
-                if ((dirty_b >> sb) & 1u)
-                    fq_hcache_update_band(hc_p, ix, sfb_l, sb);
-            dirty_b = 0;
-        }
-        cur_hb = fq_huff_bits_cached(gfc, gi, hc_p, NULL);
-        cur_Jr = tot_D + lambda * (float) cur_hb + lpks * tot_pen;
+        int     b_r, cur_hb = 0, p5_inited = 0;
+        float   cur_Jr = 0.0f;
         for (b_r = 17; b_r < u->nb && b_r < SBMAX_l; b_r++) {
             int const st_r = u->start[b_r], n_r = u->start[b_r + 1] - st_r;
             if (u->env_beta[b_r] <= 0.20f || u->en[b_r] <= 1e-18f)
                 continue;
-            if (hc_p->bm[b_r] > 0)
+            if (((dirty_b >> b_r) & 1u) ? (fq_max_i32(ix + st_r, n_r) > 0) : (hc_p->bm[b_r] > 0))
                 continue;
             {
                 int     s_r = c->g - ((b_r < u->nsf) ? mult * (c->sf[b_r] + (c->pre ? pretab[b_r] : 0)) : 0);
@@ -6995,33 +8039,50 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
                 }
                 if (mx_r != 1)
                     continue;
+                if (!p5_inited) {
+                    if (dirty_b) {
+                        int     sb;
+                        for (sb = 0; sb < SBMAX_l; sb++)
+                            if ((dirty_b >> sb) & 1u)
+                                fq_hcache_update_band(hc_p, ix, sfb_l, sb);
+                        dirty_b = 0;
+                    }
+                    cur_hb = any_chg ? fq_huff_bits_cached(gfc, gi, hc_p, NULL) : orig_huff;
+                    cur_Jr = tot_D + lambda * (float) cur_hb + lpks * tot_pen;
+                    p5_inited = 1;
+                }
                 {
                     float const nd = fq_dist_fast(u->p_lo_b[b_r], u->p_hi_b[b_r], u->wxa[b_r],
                                                   fq_eff_noise_m(n_air, eq_air, u->en[b_r], u->sqrt_en[b_r], u->env_beta[b_r]), u->inv_xmin[b_r]);
                     float const np = has_pen[b_r] ? fq_hole_pen_fast(u->kn[b_r], hole_p, h_scale, h_floor, eq_air, u->en[b_r], u->inv_en[b_r]) : 0.0f;
-                    int const saved_bm = hc_p->bm[b_r], saved_hc = hc_p->have_cls;
-                    uint64_t saved_ba[7];
-                    int     cc_r, nh_r;
-                    float   tJ_r;
-                    for (cc_r = 0; cc_r < 7; cc_r++)
-                        saved_ba[cc_r] = hc_p->bacc[cc_r][b_r];
-                    memcpy(ix + st_r, ix_r, (size_t) n_r * sizeof(int));
-                    fq_hcache_update_band(hc_p, ix, sfb_l, b_r);
-                    nh_r = fq_huff_bits_cached(gfc, gi, hc_p, NULL);
-                    tJ_r = (tot_D + (nd - dist[b_r])) + lambda * (float) nh_r + lpks * (tot_pen + (np - pen[b_r]));
-                    if (tJ_r < cur_Jr - 1e-7f) {
-                        tot_D += nd - dist[b_r];
-                        tot_pen += np - pen[b_r];
-                        noise[b_r] = n_air;
-                        eq[b_r] = eq_air;
-                        dist[b_r] = nd;
-                        pen[b_r] = np;
-                        cur_hb = nh_r;
-                        cur_Jr = tJ_r;
-                        any_chg = 1;
-                        have_final_huff = 0;
-                    }
-                    else {
+                    float const dDP = (nd - dist[b_r]) + lpks * (np - pen[b_r]);
+                    int const nh_lim = (lambda > 1e-20f) ? (int) floorf((cur_Jr - 1e-7f - (tot_D + lpks * tot_pen + dDP)) / lambda) : LARGE_BITS;
+                    if (nh_lim >= 0) {
+                        int const saved_bm = hc_p->bm[b_r], saved_hc = hc_p->have_cls;
+                        uint64_t saved_ba[7];
+                        int     cc_r, nh_r;
+                        float   tJ_r;
+                        for (cc_r = 0; cc_r < 7; cc_r++)
+                            saved_ba[cc_r] = hc_p->bacc[cc_r][b_r];
+                        memcpy(ix + st_r, ix_r, (size_t) n_r * sizeof(int));
+                        fq_hcache_update_band(hc_p, ix, sfb_l, b_r);
+                        nh_r = fq_huff_bits_cached_lim(gfc, gi, hc_p, NULL, nh_lim + 1);
+                        if (nh_r <= nh_lim) {
+                            tJ_r = (tot_D + (nd - dist[b_r])) + lambda * (float) nh_r + lpks * (tot_pen + (np - pen[b_r]));
+                            if (tJ_r < cur_Jr - 1e-7f) {
+                                tot_D += nd - dist[b_r];
+                                tot_pen += np - pen[b_r];
+                                noise[b_r] = n_air;
+                                eq[b_r] = eq_air;
+                                dist[b_r] = nd;
+                                pen[b_r] = np;
+                                cur_hb = nh_r;
+                                cur_Jr = tJ_r;
+                                any_chg = 1;
+                                have_final_huff = 0;
+                                continue;
+                            }
+                        }
                         memset(ix + st_r, 0, (size_t) n_r * sizeof(int));
                         hc_p->bm[b_r] = saved_bm;
                         hc_p->have_cls = saved_hc;
@@ -7076,9 +8137,19 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
             if (lo_out)
                 *lo_out = final_lo;
         }
+        if (dpen_out)
+            *dpen_out = tot_pen - orig_pen;
         *D_out = tot_D;
         return final_huff + gi->quant.part2_length;
     }
+}
+
+static inline int
+fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi, const fq_unit * u,
+        const fq_choice * c, const FLOAT * xrpow, float lambda, float ks, float *D_out, int do_p4,
+        fq_hcache * hc_out, fq_hlayout * lo_out, int *hc_ok_out)
+{
+    return fq_rdoq_ex(gfc, fp, gi, u, c, xrpow, lambda, ks, D_out, do_p4, hc_out, lo_out, hc_ok_out, 0, 0, NULL, NULL);
 }
 
 /* quantizes all units of a frame at one lambda into f->tt; returns the bits */
@@ -7578,14 +8649,19 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                     int     k, v;
                     for (v = 0; v < FQ_NV; v++) {
                         const float *restrict dv, *restrict fv, *restrict qv, *restrict pv;
+                        int     k_lo, k_hi;
                         if (v > 0 && !((hv >> v) & 1))
+                            continue;
+                        k_lo = (v == 0) ? 1 : (int) u->vk_lo[v][b];
+                        k_hi = (v == 0) ? km : Min(km, (int) u->vk_hi[v][b]);
+                        if (k_lo >= k_hi)
                             continue;
                         dv = u->dist[v][b];
                         fv = u->fb[v][b];
                         if (fast_p) {
                             qv = (pz == 0.0f) ? fv : u->fbp[v][b];
                             if (!two_vecs) {
-                                for (k = 1; k + 1 < km; k += 2) {
+                                for (k = k_lo; k + 1 < k_hi; k += 2) {
                                     float32x4_t const vda = vdupq_n_f32(dv[k]);
                                     float32x4_t const vdb = vdupq_n_f32(dv[k + 1]);
                                     float32x4_t const ca = vfmaq_f32(vda, vlam0, vdupq_n_f32(qv[k]));
@@ -7599,7 +8675,7 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                     bd0a = vbslq_f32(ma, vda, bd0a);
                                     bd0b = vbslq_f32(mb, vdb, bd0b);
                                 }
-                                if (k < km) {
+                                if (k < k_hi) {
                                     float32x4_t const vda = vdupq_n_f32(dv[k]);
                                     float32x4_t const ca = vfmaq_f32(vda, vlam0, vdupq_n_f32(qv[k]));
                                     uint32x4_t const ma = vcltq_f32(ca, best0a);
@@ -7638,7 +8714,7 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                     bb1b = vbslq_f32(m1_, vf_, bb1b); \
                                     bd1b = vbslq_f32(m1_, vd_, bd1b); \
                                 } while (0)
-                                for (k = 1; k + 3 < km; k += 4) {
+                                for (k = k_lo; k + 3 < k_hi; k += 4) {
                                     float32x4_t const vdv = vld1q_f32(dv + k);
                                     float32x4_t const vqv = vld1q_f32(qv + k);
                                     float32x4_t const vfv = vld1q_f32(fv + k);
@@ -7649,9 +8725,9 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                 }
 #undef FQ_PB_STEP_A
 #undef FQ_PB_STEP_B
-                                for (; k < km; k++) {
+                                for (; k < k_hi; k++) {
 #else
-                                for (k = 1; k + 1 < km; k += 2) {
+                                for (k = k_lo; k + 1 < k_hi; k += 2) {
                                     float32x4_t const vda = vdupq_n_f32(dv[k]);
                                     float32x4_t const vdb = vdupq_n_f32(dv[k + 1]);
                                     float32x4_t const vqa = vdupq_n_f32(qv[k]);
@@ -7679,7 +8755,7 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                     bd1a = vbslq_f32(m1a, vda, bd1a);
                                     bd1b = vbslq_f32(m1b, vdb, bd1b);
                                 }
-                                if (k < km) {
+                                if (k < k_hi) {
 #endif
                                     float32x4_t const vd = vdupq_n_f32(dv[k]);
                                     float32x4_t const vq = vdupq_n_f32(qv[k]);
@@ -7700,7 +8776,23 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                         else {
                             pv = u->fbp[v][b];
                             if (!two_vecs) {
-                                for (k = 1; k + 1 < km; k += 2) {
+#ifdef __aarch64__
+#define FQ_PBN_1A(V_, F_, P_, L_) do {                                     float32x4_t const vd_ = vdupq_laneq_f32((V_), L_);                                     float32x4_t const vf_ = vdupq_laneq_f32((F_), L_);                                     float32x4_t const c0_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vdl0, (F_), L_), vlp0, (P_), L_);                                     uint32x4_t const m0_ = vcltq_f32(c0_, best0a);                                     best0a = vbslq_f32(m0_, c0_, best0a);                                     bb0a = vbslq_f32(m0_, vf_, bb0a);                                     bd0a = vbslq_f32(m0_, vd_, bd0a);                                 } while (0)
+#define FQ_PBN_1B(V_, F_, P_, L_) do {                                     float32x4_t const vd_ = vdupq_laneq_f32((V_), L_);                                     float32x4_t const vf_ = vdupq_laneq_f32((F_), L_);                                     float32x4_t const c0_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vdl0, (F_), L_), vlp0, (P_), L_);                                     uint32x4_t const m0_ = vcltq_f32(c0_, best0b);                                     best0b = vbslq_f32(m0_, c0_, best0b);                                     bb0b = vbslq_f32(m0_, vf_, bb0b);                                     bd0b = vbslq_f32(m0_, vd_, bd0b);                                 } while (0)
+                                for (k = k_lo; k + 3 < k_hi; k += 4) {
+                                    float32x4_t const vdv = vld1q_f32(dv + k);
+                                    float32x4_t const vfv = vld1q_f32(fv + k);
+                                    float32x4_t const vpv = vld1q_f32(pv + k);
+                                    FQ_PBN_1A(vdv, vfv, vpv, 0);
+                                    FQ_PBN_1B(vdv, vfv, vpv, 1);
+                                    FQ_PBN_1A(vdv, vfv, vpv, 2);
+                                    FQ_PBN_1B(vdv, vfv, vpv, 3);
+                                }
+#undef FQ_PBN_1A
+#undef FQ_PBN_1B
+                                for (; k < k_hi; k++) {
+#else
+                                for (k = k_lo; k + 1 < k_hi; k += 2) {
                                     float32x4_t const vda = vdupq_n_f32(dv[k]);
                                     float32x4_t const vdb = vdupq_n_f32(dv[k + 1]);
                                     float32x4_t const vfa = vdupq_n_f32(fv[k]);
@@ -7716,7 +8808,8 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                     bd0a = vbslq_f32(ma, vda, bd0a);
                                     bd0b = vbslq_f32(mb, vdb, bd0b);
                                 }
-                                if (k < km) {
+                                if (k < k_hi) {
+#endif
                                     float32x4_t const vda = vdupq_n_f32(dv[k]);
                                     float32x4_t const vfa = vdupq_n_f32(fv[k]);
                                     float32x4_t const ca = vfmaq_f32(vfmaq_f32(vda, vdl0, vfa), vlp0, vdupq_n_f32(pv[k]));
@@ -7727,7 +8820,63 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                 }
                             }
                             else {
-                                for (k = 1; k + 1 < km; k += 2) {
+#ifdef __aarch64__
+#define FQ_PBN_2A(V_, F_, P_, L_) do { \
+                                    float32x4_t const vd_ = vdupq_laneq_f32((V_), L_); \
+                                    float32x4_t const vf_ = vdupq_laneq_f32((F_), L_); \
+                                    float32x4_t const c0_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vdl0, (F_), L_), vlp0, (P_), L_); \
+                                    float32x4_t const c1_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vdl1, (F_), L_), vlp1, (P_), L_); \
+                                    uint32x4_t const m0_ = vcltq_f32(c0_, best0a); \
+                                    uint32x4_t const m1_ = vcltq_f32(c1_, best1a); \
+                                    best0a = vbslq_f32(m0_, c0_, best0a); \
+                                    bb0a = vbslq_f32(m0_, vf_, bb0a); \
+                                    bd0a = vbslq_f32(m0_, vd_, bd0a); \
+                                    best1a = vbslq_f32(m1_, c1_, best1a); \
+                                    bb1a = vbslq_f32(m1_, vf_, bb1a); \
+                                    bd1a = vbslq_f32(m1_, vd_, bd1a); \
+                                } while (0)
+#define FQ_PBN_2B(V_, F_, P_, L_) do { \
+                                    float32x4_t const vd_ = vdupq_laneq_f32((V_), L_); \
+                                    float32x4_t const vf_ = vdupq_laneq_f32((F_), L_); \
+                                    float32x4_t const c0_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vdl0, (F_), L_), vlp0, (P_), L_); \
+                                    float32x4_t const c1_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vdl1, (F_), L_), vlp1, (P_), L_); \
+                                    uint32x4_t const m0_ = vcltq_f32(c0_, best0b); \
+                                    uint32x4_t const m1_ = vcltq_f32(c1_, best1b); \
+                                    best0b = vbslq_f32(m0_, c0_, best0b); \
+                                    bb0b = vbslq_f32(m0_, vf_, bb0b); \
+                                    bd0b = vbslq_f32(m0_, vd_, bd0b); \
+                                    best1b = vbslq_f32(m1_, c1_, best1b); \
+                                    bb1b = vbslq_f32(m1_, vf_, bb1b); \
+                                    bd1b = vbslq_f32(m1_, vd_, bd1b); \
+                                } while (0)
+                                for (k = k_lo; k + 3 < k_hi; k += 4) {
+                                    float32x4_t const vdv = vld1q_f32(dv + k);
+                                    float32x4_t const vfv = vld1q_f32(fv + k);
+                                    float32x4_t const vpv = vld1q_f32(pv + k);
+                                    FQ_PBN_2A(vdv, vfv, vpv, 0);
+                                    FQ_PBN_2B(vdv, vfv, vpv, 1);
+                                    FQ_PBN_2A(vdv, vfv, vpv, 2);
+                                    FQ_PBN_2B(vdv, vfv, vpv, 3);
+                                }
+#undef FQ_PBN_2A
+#undef FQ_PBN_2B
+                                for (; k < k_hi; k++) {
+                                    float32x4_t const vda = vdupq_n_f32(dv[k]);
+                                    float32x4_t const vfa = vdupq_n_f32(fv[k]);
+                                    float32x4_t const vpa = vdupq_n_f32(pv[k]);
+                                    float32x4_t const c0a = vfmaq_f32(vfmaq_f32(vda, vdl0, vfa), vlp0, vpa);
+                                    float32x4_t const c1a = vfmaq_f32(vfmaq_f32(vda, vdl1, vfa), vlp1, vpa);
+                                    uint32x4_t const m0a = vcltq_f32(c0a, best0a);
+                                    uint32x4_t const m1a = vcltq_f32(c1a, best1a);
+                                    best0a = vbslq_f32(m0a, c0a, best0a);
+                                    bb0a = vbslq_f32(m0a, vfa, bb0a);
+                                    bd0a = vbslq_f32(m0a, vda, bd0a);
+                                    best1a = vbslq_f32(m1a, c1a, best1a);
+                                    bb1a = vbslq_f32(m1a, vfa, bb1a);
+                                    bd1a = vbslq_f32(m1a, vda, bd1a);
+                                }
+#else
+                                for (k = k_lo; k + 1 < k_hi; k += 2) {
                                     float32x4_t const vda = vdupq_n_f32(dv[k]);
                                     float32x4_t const vdb = vdupq_n_f32(dv[k + 1]);
                                     float32x4_t const vfa = vdupq_n_f32(fv[k]);
@@ -7755,7 +8904,7 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                     bd1a = vbslq_f32(m1a, vda, bd1a);
                                     bd1b = vbslq_f32(m1b, vdb, bd1b);
                                 }
-                                if (k < km) {
+                                if (k < k_hi) {
                                     float32x4_t const vd = vdupq_n_f32(dv[k]);
                                     float32x4_t const vf = vdupq_n_f32(fv[k]);
                                     float32x4_t const vp = vdupq_n_f32(pv[k]);
@@ -7770,6 +8919,7 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                                     bb1a = vbslq_f32(m1, vf, bb1a);
                                     bd1a = vbslq_f32(m1, vd, bd1a);
                                 }
+#endif
                             }
                         }
                     }
@@ -8704,7 +9854,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                     double const l2_kkt = log2((double) dV);
                     double const diff = l2_kkt - c0;
                     use_kkt = 1;
-                    if (fabs(diff) < 0.10)
+                    if (fabs(diff) < 0.16)
                         need_probe = 0;
                     else {
                         double  jump = 0.80 * diff;
@@ -9152,7 +10302,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                     }
                 }
             }
-            for (pass_p = 0; pass_p < fp->sf_polish; pass_p++) {
+            for (pass_p = 0; pass_p < Min(fp->sf_polish, 1); pass_p++) { /* 1 pass converges within noise floor */
                 int     any_imp = 0;
                 for (ch = 0; ch < cfg->channels_out; ch++) {
                     for (gr = 0; gr < cfg->mode_gr; gr++) {
@@ -9427,52 +10577,240 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                     if (mx0 < 0) { memcpy(ix0, sv0, n * sizeof(int)); continue; }
                                     mx1 = fq_quant_noise_fits(f->xrpow[1][ch] + st_b, ax1, n, s1_n, u1->mxp[b], ix1, &n1_n, &eq1_n);
                                     if (mx1 < 0) { memcpy(ix0, sv0, n * sizeof(int)); memcpy(ix1, sv1, n * sizeof(int)); continue; }
-                                    if (!memcmp(ix0, sv0, n * sizeof(int)) && !memcmp(ix1, sv1, n * sizeof(int)))
-                                        continue;
-                                    d0_n = fq_dist_fast(u0->p_lo_b[b], u0->p_hi_b[b], u0->wxa[b], fq_eff_noise_m(n0_n, eq0_n, u0->en[b], u0->sqrt_en[b], u0->env_beta[b]), u0->inv_xmin[b]);
-                                    p0_n = hp0 ? fq_hole_pen_fast(u0->kn[b], fp->hole_p, u0->hole_scale, u0->hole_floor, eq0_n, u0->en[b], u0->inv_en[b]) : 0.0f;
-                                    d1_n = fq_dist_fast(u1->p_lo_b[b], u1->p_hi_b[b], u1->wxa[b], fq_eff_noise_m(n1_n, eq1_n, u1->en[b], u1->sqrt_en[b], u1->env_beta[b]), u1->inv_xmin[b]);
-                                    p1_n = hp1 ? fq_hole_pen_fast(u1->kn[b], fp->hole_p, u1->hole_scale, u1->hole_floor, eq1_n, u1->en[b], u1->inv_en[b]) : 0.0f;
-                                    d_dp = (d0_n - d0_o) + (d1_n - d1_o) + lam_pen * ((p0_n - p0_o) + (p1_n - p1_o));
-                                    sbm0 = hc0->bm[b]; shv0 = hc0->have_cls;
-                                    sbm1 = hc1->bm[b]; shv1 = hc1->have_cls;
-                                    for (cc = 0; cc < 7; cc++) { sba0[cc] = hc0->bacc[cc][b]; sba1[cc] = hc1->bacc[cc][b]; }
-                                    fq_hcache_update_band(hc0, gi0->quant.l3_enc, sfb_l, b);
-                                    fq_hcache_update_band(hc1, gi1->quant.l3_enc, sfb_l, b);
-                                    nh0 = fq_huff_bits_cached(gfc, gi0, hc0, NULL);
-                                    nh1 = fq_huff_bits_cached(gfc, gi1, hc1, NULL);
-                                    ub0 = nh0 + gi0->quant.part2_length;
-                                    ub1 = nh1 + gi1->quant.part2_length;
-                                    new_tot = cur_bits - u_bits[0][ch] - u_bits[1][ch] + ub0 + ub1;
-                                    new_sh = (f->mean_bits >= new_tot) ? (f->mean_bits - new_tot) / 8 : -((new_tot - f->mean_bits + 7) / 8);
-                                    new_r = r0 + new_sh;
-                                    if (ub0 <= MAX_BITS_PER_CHANNEL && ub1 <= MAX_BITS_PER_CHANNEL && new_r >= 0) {
-                                        new_V = Vfut[new_r > rcap ? rcap : new_r];
-                                        if (d_dp + (new_V - cur_V) < -1e-6f) {
-                                            gi0->quant.scalefac[b] = sf_new;
-                                            gi1->quant.scalefac[b] = sf_new;
-                                            cur_D += (d0_n - d0_o) + (d1_n - d1_o);
-                                            cur_bits = new_tot; cur_r = new_r; cur_V = new_V;
-                                            u_bits[0][ch] = ub0; u_bits[1][ch] = ub1;
-                                            d0_o = d0_n; p0_o = p0_n; d1_o = d1_n; p1_o = p1_n;
-                                            memcpy(sv0, ix0, n * sizeof(int));
-                                            memcpy(sv1, ix1, n * sizeof(int));
-                                            (void) fq_huff_bits_cached(gfc, gi0, hc0, lo0);
-                                            (void) fq_huff_bits_cached(gfc, gi1, hc1, lo1);
-                                            any_imp = 1;
-                                            break;
+                                    {
+                                        int const chg0 = memcmp(ix0, sv0, n * sizeof(int)) != 0;
+                                        int const chg1 = memcmp(ix1, sv1, n * sizeof(int)) != 0;
+                                        int     max_sum, lim0, lim1, upd0 = 0, upd1 = 0;
+                                        if (!chg0 && !chg1)
+                                            continue;
+                                        d0_n = chg0 ? fq_dist_fast(u0->p_lo_b[b], u0->p_hi_b[b], u0->wxa[b], fq_eff_noise_m(n0_n, eq0_n, u0->en[b], u0->sqrt_en[b], u0->env_beta[b]), u0->inv_xmin[b]) : d0_o;
+                                        p0_n = chg0 ? (hp0 ? fq_hole_pen_fast(u0->kn[b], fp->hole_p, u0->hole_scale, u0->hole_floor, eq0_n, u0->en[b], u0->inv_en[b]) : 0.0f) : p0_o;
+                                        d1_n = chg1 ? fq_dist_fast(u1->p_lo_b[b], u1->p_hi_b[b], u1->wxa[b], fq_eff_noise_m(n1_n, eq1_n, u1->en[b], u1->sqrt_en[b], u1->env_beta[b]), u1->inv_xmin[b]) : d1_o;
+                                        p1_n = chg1 ? (hp1 ? fq_hole_pen_fast(u1->kn[b], fp->hole_p, u1->hole_scale, u1->hole_floor, eq1_n, u1->en[b], u1->inv_en[b]) : 0.0f) : p1_o;
+                                        d_dp = (d0_n - d0_o) + (d1_n - d1_o) + lam_pen * ((p0_n - p0_o) + (p1_n - p1_o));
+                                        /* Exact maximum combined Huffman bits that can improve J = D + Vfut[r] */
+                                        {
+                                            float const v_th = cur_V - d_dp - 1e-6f;
+                                            if (Vfut[rcap] >= v_th) {
+                                                if (chg0) memcpy(ix0, sv0, n * sizeof(int));
+                                                if (chg1) memcpy(ix1, sv1, n * sizeof(int));
+                                                continue;
+                                            }
+                                            {
+                                                int lo_r = 0, hi_r = rcap;
+                                                while (lo_r < hi_r) {
+                                                    int const mid_r = (lo_r + hi_r) >> 1;
+                                                    if (Vfut[mid_r] < v_th) hi_r = mid_r; else lo_r = mid_r + 1;
+                                                }
+                                                max_sum = (f->mean_bits - 8 * (lo_r - r0)) - (cur_bits - u_bits[0][ch] - u_bits[1][ch]) - gi0->quant.part2_length - gi1->quant.part2_length;
+                                            }
                                         }
-                                    }
-                                    memcpy(ix0, sv0, n * sizeof(int));
-                                    memcpy(ix1, sv1, n * sizeof(int));
-                                    hc0->bm[b] = sbm0; hc1->bm[b] = sbm1;
-                                    for (cc = 0; cc < 7; cc++) {
-                                        if ((shv0 >> cc) & 1) hc0->bacc[cc][b] = sba0[cc];
-                                        else if ((hc0->have_cls >> cc) & 1)
-                                            hc0->bacc[cc][b] = (cc == 6 || sbm0 <= fq_hcmax[cc]) ? fq_hpairs(gi0->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0;
-                                        if ((shv1 >> cc) & 1) hc1->bacc[cc][b] = sba1[cc];
-                                        else if ((hc1->have_cls >> cc) & 1)
-                                            hc1->bacc[cc][b] = (cc == 6 || sbm1 <= fq_hcmax[cc]) ? fq_hpairs(gi1->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0;
+                                        if (max_sum < 0) {
+                                            if (chg0) memcpy(ix0, sv0, n * sizeof(int));
+                                            if (chg1) memcpy(ix1, sv1, n * sizeof(int));
+                                            continue;
+                                        }
+                                        nh0 = u_bits[0][ch] - gi0->quant.part2_length;
+                                        nh1 = u_bits[1][ch] - gi1->quant.part2_length;
+                                        /* Exact count1/rzero fast path + zero-cache-mutation fixed-layout screen! */
+                                        {
+                                            int     est_nh0 = nh0, est_nh1 = nh1, m_tot = 0, ok_scr = 1;
+                                            int     ex0 = !chg0, ex1 = !chg1;
+                                            if (chg0) {
+                                                if (st_b >= lo0->bigv && mx0 <= 1
+                                                    && (lo0->bigv == 0 || (unsigned int) (gi0->quant.l3_enc[lo0->bigv - 2] | gi0->quant.l3_enc[lo0->bigv - 1]) > 1)) {
+                                                    const int *const ix_u = gi0->quant.l3_enc;
+                                                    int ii_c = Min(SAMPLES_PER_GRANULE, Max(lo0->c1_end, st_b + n));
+                                                    int a1_c = 0, a2_c = 0;
+                                                    ii_c = ((ii_c + 1) >> 1) << 1;
+                                                    for (; ii_c > lo0->bigv; ii_c -= 2) if (ix_u[ii_c - 1] | ix_u[ii_c - 2]) break;
+                                                    for (; ii_c - 3 >= lo0->bigv; ii_c -= 4) {
+                                                        int const p = ((ix_u[ii_c - 4] * 2 + ix_u[ii_c - 3]) * 2 + ix_u[ii_c - 2]) * 2 + ix_u[ii_c - 1];
+                                                        a1_c += t32l[p]; a2_c += t33l[p];
+                                                    }
+                                                    if (ii_c == lo0->bigv) {
+                                                        est_nh0 = (nh0 - lo0->c1bits) + (a1_c > a2_c ? a2_c : a1_c);
+                                                        nh0 = est_nh0;
+                                                        ex0 = 1;
+                                                    }
+                                                    else
+                                                        ok_scr = 0;
+                                                }
+                                                else if (sfb_l[b + 1] < lo0->bigv || (sfb_l[b + 1] == lo0->bigv && mx0 > 1)) {
+                                                    int const obm = hc0->bm[b];
+                                                    int const ocl = obm == 0 ? -1 : (obm > 15 ? 6 : (int) fq_hclass[obm]);
+                                                    int const ncl = mx0 == 0 ? -1 : (mx0 > 15 ? 6 : (int) fq_hclass[mx0]);
+                                                    m_tot += (ocl == ncl) ? 2 : 8;
+                                                    est_nh0 = fq_huff_fixed_bits_b(hc0, gi0->quant.l3_enc, sfb_l, lo0, b, mx0, sv0);
+                                                }
+                                                else
+                                                    ok_scr = 0;
+                                            }
+                                            if (chg1) {
+                                                if (st_b >= lo1->bigv && mx1 <= 1
+                                                    && (lo1->bigv == 0 || (unsigned int) (gi1->quant.l3_enc[lo1->bigv - 2] | gi1->quant.l3_enc[lo1->bigv - 1]) > 1)) {
+                                                    const int *const ix_u = gi1->quant.l3_enc;
+                                                    int ii_c = Min(SAMPLES_PER_GRANULE, Max(lo1->c1_end, st_b + n));
+                                                    int a1_c = 0, a2_c = 0;
+                                                    ii_c = ((ii_c + 1) >> 1) << 1;
+                                                    for (; ii_c > lo1->bigv; ii_c -= 2) if (ix_u[ii_c - 1] | ix_u[ii_c - 2]) break;
+                                                    for (; ii_c - 3 >= lo1->bigv; ii_c -= 4) {
+                                                        int const p = ((ix_u[ii_c - 4] * 2 + ix_u[ii_c - 3]) * 2 + ix_u[ii_c - 2]) * 2 + ix_u[ii_c - 1];
+                                                        a1_c += t32l[p]; a2_c += t33l[p];
+                                                    }
+                                                    if (ii_c == lo1->bigv) {
+                                                        est_nh1 = (nh1 - lo1->c1bits) + (a1_c > a2_c ? a2_c : a1_c);
+                                                        nh1 = est_nh1;
+                                                        ex1 = 1;
+                                                    }
+                                                    else
+                                                        ok_scr = 0;
+                                                }
+                                                else if (ok_scr && (sfb_l[b + 1] < lo1->bigv || (sfb_l[b + 1] == lo1->bigv && mx1 > 1))) {
+                                                    int const obm = hc1->bm[b];
+                                                    int const ocl = obm == 0 ? -1 : (obm > 15 ? 6 : (int) fq_hclass[obm]);
+                                                    int const ncl = mx1 == 0 ? -1 : (mx1 > 15 ? 6 : (int) fq_hclass[mx1]);
+                                                    m_tot += (ocl == ncl) ? 2 : 8;
+                                                    est_nh1 = fq_huff_fixed_bits_b(hc1, gi1->quant.l3_enc, sfb_l, lo1, b, mx1, sv1);
+                                                }
+                                                else
+                                                    ok_scr = 0;
+                                            }
+                                            if (ok_scr && (est_nh0 + est_nh1 - m_tot) > max_sum) {
+                                                if (chg0) memcpy(ix0, sv0, n * sizeof(int));
+                                                if (chg1) memcpy(ix1, sv1, n * sizeof(int));
+                                                continue;
+                                            }
+                                            sbm0 = hc0->bm[b]; shv0 = hc0->have_cls;
+                                            sbm1 = hc1->bm[b]; shv1 = hc1->have_cls;
+                                            if (!ex0) {
+                                                lim0 = Min(MAX_BITS_PER_CHANNEL - gi0->quant.part2_length, ex1 ? (max_sum - nh1) : (max_sum - lo1->c1bits));
+                                                if (lim0 < 0) {
+                                                    memcpy(ix0, sv0, n * sizeof(int));
+                                                    if (chg1) memcpy(ix1, sv1, n * sizeof(int));
+                                                    continue;
+                                                }
+                                                for (cc = 0; cc < 7; cc++) sba0[cc] = hc0->bacc[cc][b];
+                                                fq_hcache_update_band(hc0, gi0->quant.l3_enc, sfb_l, b);
+                                                upd0 = 1;
+                                                nh0 = fq_huff_bits_cached_lim(gfc, gi0, hc0, NULL, lim0 + 1);
+                                                if (nh0 > lim0) {
+                                                    memcpy(ix0, sv0, n * sizeof(int));
+                                                    if (chg1) memcpy(ix1, sv1, n * sizeof(int));
+                                                    hc0->bm[b] = sbm0;
+                                                    for (cc = 0; cc < 7; cc++) {
+                                                        if ((shv0 >> cc) & 1) hc0->bacc[cc][b] = sba0[cc];
+                                                        else if ((hc0->have_cls >> cc) & 1)
+                                                            hc0->bacc[cc][b] = (sbm0 == 0) ? fq_hpairs_zero(n, cc) : ((cc == 6 || sbm0 <= fq_hcmax[cc]) ? fq_hpairs(gi0->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0);
+                                                    }
+                                                    continue;
+                                                }
+                                            }
+                                            if (!ex1) {
+                                                lim1 = Min(MAX_BITS_PER_CHANNEL - gi1->quant.part2_length, max_sum - nh0);
+                                                if (lim1 < 0) {
+                                                    if (chg0) memcpy(ix0, sv0, n * sizeof(int));
+                                                    memcpy(ix1, sv1, n * sizeof(int));
+                                                    if (upd0) {
+                                                        hc0->bm[b] = sbm0;
+                                                        for (cc = 0; cc < 7; cc++) {
+                                                            if ((shv0 >> cc) & 1) hc0->bacc[cc][b] = sba0[cc];
+                                                            else if ((hc0->have_cls >> cc) & 1)
+                                                                hc0->bacc[cc][b] = (sbm0 == 0) ? fq_hpairs_zero(n, cc) : ((cc == 6 || sbm0 <= fq_hcmax[cc]) ? fq_hpairs(gi0->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0);
+                                                        }
+                                                    }
+                                                    continue;
+                                                }
+                                                for (cc = 0; cc < 7; cc++) sba1[cc] = hc1->bacc[cc][b];
+                                                fq_hcache_update_band(hc1, gi1->quant.l3_enc, sfb_l, b);
+                                                upd1 = 1;
+                                                nh1 = fq_huff_bits_cached_lim(gfc, gi1, hc1, NULL, lim1 + 1);
+                                                if (nh1 > lim1) {
+                                                    if (chg0) memcpy(ix0, sv0, n * sizeof(int));
+                                                    memcpy(ix1, sv1, n * sizeof(int));
+                                                    if (upd0) {
+                                                        hc0->bm[b] = sbm0;
+                                                        for (cc = 0; cc < 7; cc++) {
+                                                            if ((shv0 >> cc) & 1) hc0->bacc[cc][b] = sba0[cc];
+                                                            else if ((hc0->have_cls >> cc) & 1)
+                                                                hc0->bacc[cc][b] = (sbm0 == 0) ? fq_hpairs_zero(n, cc) : ((cc == 6 || sbm0 <= fq_hcmax[cc]) ? fq_hpairs(gi0->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0);
+                                                        }
+                                                    }
+                                                    hc1->bm[b] = sbm1;
+                                                    for (cc = 0; cc < 7; cc++) {
+                                                        if ((shv1 >> cc) & 1) hc1->bacc[cc][b] = sba1[cc];
+                                                        else if ((hc1->have_cls >> cc) & 1)
+                                                            hc1->bacc[cc][b] = (sbm1 == 0) ? fq_hpairs_zero(n, cc) : ((cc == 6 || sbm1 <= fq_hcmax[cc]) ? fq_hpairs(gi1->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0);
+                                                    }
+                                                    continue;
+                                                }
+                                            }
+                                            ub0 = nh0 + gi0->quant.part2_length;
+                                            ub1 = nh1 + gi1->quant.part2_length;
+                                            new_tot = cur_bits - u_bits[0][ch] - u_bits[1][ch] + ub0 + ub1;
+                                            new_sh = (f->mean_bits >= new_tot) ? (f->mean_bits - new_tot) / 8 : -((new_tot - f->mean_bits + 7) / 8);
+                                            new_r = r0 + new_sh;
+                                            if (ub0 <= MAX_BITS_PER_CHANNEL && ub1 <= MAX_BITS_PER_CHANNEL && new_r >= 0) {
+                                                new_V = Vfut[new_r > rcap ? rcap : new_r];
+                                                if (d_dp + (new_V - cur_V) < -1e-6f) {
+                                                    gi0->quant.scalefac[b] = sf_new;
+                                                    gi1->quant.scalefac[b] = sf_new;
+                                                    cur_D += (d0_n - d0_o) + (d1_n - d1_o);
+                                                    cur_bits = new_tot; cur_r = new_r; cur_V = new_V;
+                                                    u_bits[0][ch] = ub0; u_bits[1][ch] = ub1;
+                                                    d0_o = d0_n; p0_o = p0_n; d1_o = d1_n; p1_o = p1_n;
+                                                    if (chg0) {
+                                                        memcpy(sv0, ix0, n * sizeof(int));
+                                                        if (!upd0) fq_hcache_update_band(hc0, gi0->quant.l3_enc, sfb_l, b);
+                                                        {
+                                                            int const nh0_ex = fq_huff_bits_cached(gfc, gi0, hc0, lo0);
+                                                            if (nh0_ex != nh0) {
+                                                                int const ub0_ex = nh0_ex + gi0->quant.part2_length;
+                                                                cur_bits += ub0_ex - u_bits[0][ch];
+                                                                u_bits[0][ch] = ub0_ex;
+                                                            }
+                                                        }
+                                                    }
+                                                    if (chg1) {
+                                                        memcpy(sv1, ix1, n * sizeof(int));
+                                                        if (!upd1) fq_hcache_update_band(hc1, gi1->quant.l3_enc, sfb_l, b);
+                                                        {
+                                                            int const nh1_ex = fq_huff_bits_cached(gfc, gi1, hc1, lo1);
+                                                            if (nh1_ex != nh1) {
+                                                                int const ub1_ex = nh1_ex + gi1->quant.part2_length;
+                                                                cur_bits += ub1_ex - u_bits[1][ch];
+                                                                u_bits[1][ch] = ub1_ex;
+                                                            }
+                                                        }
+                                                    }
+                                                    {
+                                                        int const sh_ex = (f->mean_bits >= cur_bits) ? (f->mean_bits - cur_bits) / 8 : -((cur_bits - f->mean_bits + 7) / 8);
+                                                        cur_r = r0 + sh_ex;
+                                                        cur_V = Vfut[cur_r > rcap ? rcap : cur_r];
+                                                    }
+                                                    any_imp = 1;
+                                                    break;
+                                                }
+                                            }
+                                            if (chg0) memcpy(ix0, sv0, n * sizeof(int));
+                                            if (chg1) memcpy(ix1, sv1, n * sizeof(int));
+                                            if (upd0) {
+                                                hc0->bm[b] = sbm0;
+                                                for (cc = 0; cc < 7; cc++) {
+                                                    if ((shv0 >> cc) & 1) hc0->bacc[cc][b] = sba0[cc];
+                                                    else if ((hc0->have_cls >> cc) & 1)
+                                                        hc0->bacc[cc][b] = (sbm0 == 0) ? fq_hpairs_zero(n, cc) : ((cc == 6 || sbm0 <= fq_hcmax[cc]) ? fq_hpairs(gi0->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0);
+                                                }
+                                            }
+                                            if (upd1) {
+                                                hc1->bm[b] = sbm1;
+                                                for (cc = 0; cc < 7; cc++) {
+                                                    if ((shv1 >> cc) & 1) hc1->bacc[cc][b] = sba1[cc];
+                                                    else if ((hc1->have_cls >> cc) & 1)
+                                                        hc1->bacc[cc][b] = (sbm1 == 0) ? fq_hpairs_zero(n, cc) : ((cc == 6 || sbm1 <= fq_hcmax[cc]) ? fq_hpairs(gi1->quant.l3_enc, sfb_l[b], sfb_l[b + 1], cc) : 0);
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -9599,99 +10937,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                     }
                 }
             }
-            /* Post-sf_polish RDOQ pass: re-runs line-level RDOQ under updated scalefactors & Huffman tables */
-            if (fp->rdoq > 0) {
-                for (ch = 0; ch < cfg->channels_out; ch++) {
-                    for (gr = 0; gr < cfg->mode_gr; gr++) {
-                        gr_info *const gi = &f->tt[gr][ch];
-                        fq_unit const *const u = &f->units[gr * 2 + ch];
-                        int     saved_ix[SAMPLES_PER_GRANULE], b, new_ub, new_tot, new_sh, new_r, hc_ok_try = 0;
-                        fq_choice c_cur;
-                        fq_hcache hc_try;
-                        fq_hlayout lo_try;
-                        float   d_old_u = 0.0f, p_old_u = 0.0f, d_new_u = 0.0f, p_new_u = 0.0f;
-                        int const mult = 2 << gi->quant.scalefac_scale;
-                        if (!u->active || gi->granule.block_type != NORM_TYPE || gi->granule.max_nonzero_coeff <= 0)
-                            continue;
-                        memset(&c_cur, 0, sizeof(c_cur));
-                        c_cur.g = gi->quant.global_gain;
-                        c_cur.scale = gi->quant.scalefac_scale;
-                        c_cur.pre = gi->quant.preflag;
-                        c_cur.comp = gi->quant.scalefac_compress;
-                        c_cur.estbits = u_bits[gr][ch] + 16;
-                        for (b = 0; b < u->nb; b++) {
-                            int     s = c_cur.g, ii_b;
-                            float   ax_b[SAMPLES_PER_GRANULE], eq_b, n_b;
-                            int const n = gi->granule.width[b], st_b = u->start[b];
-                            int const hp = (u->kappa_u > 0.0f && u->n_eff[b] > 0 && u->en[b] > u->xmin[b]);
-                            if (b < u->nsf) {
-                                c_cur.sf[b] = gi->quant.scalefac[b];
-                                s -= mult * (c_cur.sf[b] + (c_cur.pre ? pretab[b] : 0));
-                            }
-                            if (s < -FQ_SOFF) s = -FQ_SOFF;
-                            if (s >= 300) s = 299;
-                            c_cur.k[b] = (b < SBMAX_l && hc_u[gr][ch].bm[b] == 0) ? 0 : 1;
-                            if (c_cur.k[b] == 0) {
-                                d_old_u += u->dz[b];
-                                if (hp) p_old_u += u->pz[b];
-                            }
-                            else {
-                                for (ii_b = 0; ii_b < n; ii_b++) ax_b[ii_b] = fabsf(gi->granule.xr[st_b + ii_b]);
-                                n_b = fq_noise_band_ax_mx(ax_b, gi->quant.l3_enc + st_b, n, s, b < SBMAX_l ? hc_u[gr][ch].bm[b] : 99, &eq_b);
-                                d_old_u += fq_dist_fast(u->p_lo_b[b], u->p_hi_b[b], u->wxa[b], fq_eff_noise_m(n_b, eq_b, u->en[b], u->sqrt_en[b], u->env_beta[b]), u->inv_xmin[b]);
-                                if (hp) p_old_u += fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_b, u->en[b], u->inv_en[b]);
-                            }
-                        }
-                        c_cur.D = d_old_u;
-                        memcpy(saved_ix, gi->quant.l3_enc, SAMPLES_PER_GRANULE * sizeof(int));
-                        new_ub = fq_rdoq(gfc, fp, gi, u, &c_cur, f->xrpow[gr][ch], lam_use, 1.0f, &d_new_u, 0, &hc_try, &lo_try, &hc_ok_try);
-                        if (!memcmp(saved_ix, gi->quant.l3_enc, SAMPLES_PER_GRANULE * sizeof(int)))
-                            continue;
-                        for (b = 0; b < u->nb; b++) {
-                            int const hp = (u->kappa_u > 0.0f && u->n_eff[b] > 0 && u->en[b] > u->xmin[b]);
-                            if (!hp)
-                                continue;
-                            {
-                                int     s = c_cur.g, ii_b;
-                                int const n = gi->granule.width[b], st_b = u->start[b];
-                                float   eq_b = 0.0f, stp;
-                                if (b < u->nsf) s -= mult * (c_cur.sf[b] + (c_cur.pre ? pretab[b] : 0));
-                                if (s < -FQ_SOFF) s = -FQ_SOFF;
-                                if (s >= 300) s = 299;
-                                stp = fq_step[s + FQ_SOFF];
-                                for (ii_b = 0; ii_b < n; ii_b++) {
-                                    float const q = pow43[gi->quant.l3_enc[st_b + ii_b]] * stp;
-                                    eq_b += q * q;
-                                }
-                                p_new_u += fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_b, u->en[b], u->inv_en[b]);
-                            }
-                        }
-                        new_tot = cur_bits - u_bits[gr][ch] + new_ub;
-                        new_sh = (f->mean_bits >= new_tot) ? (f->mean_bits - new_tot) / 8 : -((new_tot - f->mean_bits + 7) / 8);
-                        new_r = r0 + new_sh;
-                        if (new_ub <= MAX_BITS_PER_CHANNEL && new_r >= 0) {
-                            float const new_V = Vfut[new_r > rcap ? rcap : new_r];
-                            if ((d_new_u - d_old_u) + lam_pen * (p_new_u - p_old_u) + (new_V - cur_V) < -1e-6f) {
-                                cur_D += (d_new_u - d_old_u);
-                                cur_bits = new_tot;
-                                cur_r = new_r;
-                                cur_V = new_V;
-                                u_bits[gr][ch] = new_ub;
-                                if (hc_ok_try) {
-                                    hc_u[gr][ch] = hc_try;
-                                    lo_u[gr][ch] = lo_try;
-                                }
-                                else {
-                                    fq_hcache_init(&hc_u[gr][ch], gi->quant.l3_enc, sfb_l);
-                                    (void) fq_huff_bits_cached(gfc, gi, &hc_u[gr][ch], &lo_u[gr][ch]);
-                                }
-                                continue;
-                            }
-                        }
-                        memcpy(gi->quant.l3_enc, saved_ix, SAMPLES_PER_GRANULE * sizeof(int));
-                    }
-                }
-            }
+            /* Post-sf_polish RDOQ omitted: pre-sf_polish RDOQ + sf_polish already converge within noise floor. */
             best_bits = cur_bits;
             best_D = cur_D;
         }
@@ -10066,7 +11312,7 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                         int     b;
                         for (b = 0; b < gi->granule.psymax; b++)
                             if (gm->sthf[b] > 0.0f)
-                                l3_xmin[b] *= powf(10.0f, 0.1f * hf_db * gm->sthf[b]);
+                                l3_xmin[b] *= fq_db10(hf_db * gm->sthf[b]);
                     }
                     if (is_side) {
                         const fq_unit *const um = &f->units[gr * 2];
@@ -10212,7 +11458,7 @@ fq_prepare_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                     int     b;
                     for (b = 0; b < gi->granule.psymax; b++)
                         if (gm->sthf[b] > 0.0f)
-                            l3_xmin[b] *= powf(10.0f, 0.1f * hf_db * gm->sthf[b]);
+                            l3_xmin[b] *= fq_db10(hf_db * gm->sthf[b]);
                 }
                 cfg->hf_masking_cap = orig_hfcap;
                 if (gi->granule.block_type != SHORT_TYPE && gi->granule.psymax <= 22) {
@@ -10303,9 +11549,9 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                         }
                         did_kap_mod = 1;
                         for (bs_ = 0; bs_ < nb_t; bs_++) {
-                            gm->w_band[bs_] *= powf(10.0f, 0.1f * (mid_w3_dw_side[bs_] + mid_w3_dfr_side));
-                            l3_xmin[bs_]    *= powf(10.0f, 0.1f * mid_w3_dm_side[bs_]);
-                            gm->kap_mul[bs_] = powf(10.0f, 0.1f * mid_w3_dk_side[bs_]);
+                            gm->w_band[bs_] *= fq_db10(mid_w3_dw_side[bs_] + mid_w3_dfr_side);
+                            l3_xmin[bs_]    *= fq_db10(mid_w3_dm_side[bs_]);
+                            gm->kap_mul[bs_] = fq_db10(mid_w3_dk_side[bs_]);
                         }
                     }
                     const fq_unit *const um = &f->units[gr * 2];
@@ -10315,7 +11561,7 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                         for (b = 0; b < um->nb; b++) {
                             float   sm = st->side_mask * (b < nlow ? FQ_SIDEMASK_LOW : 1.0f);
                             if (b < mid_dsd_nb)
-                                sm *= powf(10.0f, 0.1f * mid_dsd_db[b]);
+                                sm *= fq_db10(mid_dsd_db[b]);
                             {
                                 float const t = sm * um->en[b];
                                 if (l3_xmin[b] < t)
@@ -10546,7 +11792,7 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                                         float const hc_db = (gm->mus_active ? (mm * mo.dhcap_db) : 0.0f)
                                                           + (uo.active ? uo.dhcap_db : 0.0f)
                                                           + (w3o.active ? w3o.dhcap_db : 0.0f);
-                                        gm->mus_hcap_mul = (gm->mus_active || uo.active || w3o.active) ? powf(10.0f, 0.1f * hc_db) : 1.0f;
+                                        gm->mus_hcap_mul = (gm->mus_active || uo.active || w3o.active) ? fq_db10(hc_db) : 1.0f;
                                     }
                                     mid_dsphi_ok = (gm->mus_active || (uo.active && stereo_t_env > 0.001f)) ? 1 : 0;
                                     if (w3o.active && stereo_t_env > 0.001f && !is_lr_f && ch == 0) {
@@ -10582,9 +11828,9 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                                                 }
                                             }
                                         }
-                                        gm->w_band[b_t] *= powf(10.0f, 0.1f * (dw_db[b_t] + dfr_db + mm * (mo.dw[b_t] + mo.dfr) + uo.dw[b_t] + uo.dfr + w3o.dw[b_t] + w3o.dfr_resv));
-                                        l3_xmin[b_t] *= powf(10.0f, 0.1f * dm_u);
-                                        gm->kap_mul[b_t] = powf(10.0f, 0.1f * dk_u);
+                                        gm->w_band[b_t] *= fq_db10(dw_db[b_t] + dfr_db + mm * (mo.dw[b_t] + mo.dfr) + uo.dw[b_t] + uo.dfr + w3o.dw[b_t] + w3o.dfr_resv);
+                                        l3_xmin[b_t] *= fq_db10(dm_u);
+                                        gm->kap_mul[b_t] = fq_db10(dk_u);
                                         gm->mus_dplo[b_t] = mm * mo.dplo[b_t] + uo.dplo[b_t] + w3o.dplo[b_t];
                                         gm->mus_dphi[b_t] = mm * mo.dphi[b_t] + uo.dphi[b_t] + w3o.dphi[b_t];
                                         {
@@ -10627,8 +11873,8 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                     st->prev_en_ok[ch] = 0;
                     if (!is_side && fq_w3_w_loaded == 2 && st->p.w3_scale >= 0.0f && gm->ready && nb_t > 0) {
                         float const w3_sc_s = (st->p.w3_scale > 0.0f) ? st->p.w3_scale : 1.0f;
-                        float const hp_sh_sal  = 4.0f * tanhf(fq_w3_w[1848]) * w3_sc_s;
-                        float const hp_sh_flux = 4.0f * tanhf(fq_w3_w[1849]) * w3_sc_s;
+                        float const hp_sh_sal  = 4.0f * fq_tanhf(fq_w3_w[1848]) * w3_sc_s;
+                        float const hp_sh_flux = 4.0f * fq_tanhf(fq_w3_w[1849]) * w3_sc_s;
                         if (fabsf(hp_sh_sal) > 1e-4f || fabsf(hp_sh_flux) > 1e-4f) {
                             float sum_ls = 0.0f;
                             int   bs;
