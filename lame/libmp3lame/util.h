@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, and 2026-12-10 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): configuration and state for FLAME
  * and the options added to lame.h. See CHANGES.patch.
  */
@@ -601,7 +601,8 @@ extern  "C" {
 
         void   *flame;       /* FLAME lookahead state */
         int     flame_skip_output; /* the frame just analysed is not written yet */
-        const III_psy_ratio (*flame_masking_ms)[2]; /* M/S masking for near-mono lock */
+        const III_psy_ratio (*flame_masking_ms)[2]; /* M/S masking for near-mono lock / RDO */
+        const III_psy_ratio (*flame_masking_lr)[2]; /* L/R masking for RDO MS vs LR */
         const FLOAT *flame_ms_ener_ratio; /* per-granule side/mid energy ratio */
         int     lame_init_params_successful;
         int     lame_encode_frame_init;

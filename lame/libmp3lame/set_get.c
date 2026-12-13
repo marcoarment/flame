@@ -1,6 +1,6 @@
 /* -*- mode: C; mode: fold -*- */
 /*
- * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-12 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): setters and getters for the
  * options added to lame.h. See CHANGES.patch.
  */
@@ -3382,6 +3382,23 @@ lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
     FLAME_OPT(short_air, float)
     FLAME_OPT(c1_fill, int)
     FLAME_OPT(sfb21_w, float)
+    FLAME_OPT(msfix_hi_hz, float)
+    FLAME_OPT(rdo_ms, int)
+    FLAME_OPT(ms_bias, float)
+    FLAME_OPT(erb_mix, float)
+    FLAME_OPT(mid_boost, float)
+    FLAME_OPT(lr_side_nn, int)
+    FLAME_OPT(start_stop_fold, int)
+    FLAME_OPT(short_rdoq, int)
+    FLAME_OPT(scfsi_polish, int)
+    FLAME_OPT(mixed_blocks, int)
+    FLAME_OPT(mid_env, float)
+    FLAME_OPT(mid_env_mode, int)
+    FLAME_OPT(side_kappa_mid, float)
+    FLAME_OPT(side_mid_boost, float)
+    FLAME_OPT(mld_scale, float)
+    FLAME_OPT(ms_pe_ratio, float)
+    FLAME_OPT(w3_scale, float)
 #undef FLAME_OPT
     return -1;
 }

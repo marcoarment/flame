@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, and 2026-12-10 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): a frame held in FLAME's lookahead
  * queue is not written yet. See CHANGES.patch.
  */
@@ -317,7 +317,8 @@ run_psymodel(lame_internal_flags * gfc, const sample_t *const inbuf[2],
         for (ch = 0; ch < cfg->channels_out; ch++) {
             gr_info *const cod_info = &gfc->l3_side.tt[gr][ch];
             cod_info->granule.block_type = blocktype[ch];
-            cod_info->granule.mixed_block_flag = 0;
+            cod_info->granule.mixed_block_flag =
+                (cfg->version == 1 && cfg->flame.mixed_blocks > 0 && blocktype[ch] != NORM_TYPE) ? 1 : 0;
         }
     }
 }
@@ -365,7 +366,8 @@ choose_mode_ext(lame_internal_flags const *gfc, FLOAT pe[2][2], FLOAT pe_MS[2][2
         }
 
         /* based on PE: M/S coding would not use much more bits than L/R */
-        if (sum_pe_MS <= 1.00 * sum_pe_LR) {
+        FLOAT const pe_thr = (cfg->flame.ms_pe_ratio > 0.0f) ? cfg->flame.ms_pe_ratio : 1.00f;
+        if (sum_pe_MS <= pe_thr * sum_pe_LR) {
 
             gr_info const *const gi0 = &gfc->l3_side.tt[0][0];
             gr_info const *const gi1 = &gfc->l3_side.tt[cfg->mode_gr - 1][0];
@@ -659,6 +661,7 @@ lame_encode_mp3_frame(       /* Output */
     default:
     case vbr_off:
         gfc->flame_masking_ms = (const III_psy_ratio (*)[2]) masking_MS;
+        gfc->flame_masking_lr = (const III_psy_ratio (*)[2]) masking_LR;
         gfc->flame_ms_ener_ratio = ms_ener_ratio;
         CBR_iteration_loop(gfc, (const FLOAT (*)[2])pe_use, ms_ener_ratio, masking);
         break;

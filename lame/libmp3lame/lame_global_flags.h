@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-12 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): fields for the options added to
  * lame.h. See CHANGES.patch.
  */
@@ -34,6 +34,23 @@ typedef struct {
     float   short_air;       /* short-block HF diffuse count1 air strength for sfb>=9 (0=off) */
     int     c1_fill;         /* Pass 2b exact RDOQ 0->1 quad-completion inside active HF count1 quads */
     float   sfb21_w;         /* sfb21 distortion weight multiplier (0=1.0 unchanged) */
+    float   msfix_hi_hz;     /* frequency above which msfix smoothly relaxes (0=flat) */
+    int     rdo_ms;          /* 1=true RDO MS vs LR frame selection; 2=+LR-frame HF side folding */
+    float   ms_bias;         /* RDO MS vs LR bias: pick LR if J_LR * ms_bias < J_MS (0->1.0) */
+    float   erb_mix;         /* 0..1 blend from Bark width to Glasberg-Moore ERB width */
+    float   mid_boost;       /* smooth Gaussian dB emphasis centered at 2.5 kHz (1-5 kHz) */
+    int     lr_side_nn;      /* 1=compute virtual M/S stereo ratio for NN on LR frames */
+    int     start_stop_fold; /* 1=allow balance-gated HF side folding on START/STOP blocks */
+    int     short_rdoq;      /* 1=enable Pass 1-3 RDOQ on SHORT_TYPE granules */
+    int     scfsi_polish;    /* 1=joint gr0/gr1 sf_polish on shared scfsi bands */
+    int     mixed_blocks;    /* 1=ISO/IEC 11172-3 mixed_block_flag=1 on MPEG-1 transients */
+    float   mid_env;         /* 1-5 kHz (sfb 5..16) envelope-preservation env_beta strength */
+    int     mid_env_mode;    /* 0=flat mid_env, 1=(1-0.5*ton)*mid_env, 2=ton*mid_env */
+    float   side_kappa_mid;  /* Side-channel 1-5 kHz hole penalty gated on wide stereo */
+    float   side_mid_boost;  /* Side-channel 1-5 kHz Gaussian dB perceptual weight boost */
+    float   mld_scale;       /* BMLD cb_mld multiplier in psymodel.c (0->1.0) */
+    float   ms_pe_ratio;     /* PE ratio for MS vs LR in choose_mode_ext (0->1.00) */
+    float   w3_scale;        /* Wave 3 residual neural controller scale (default 0 -> 1.0 when active, <0 -> off) */
 } flame_params_t;
 
 #ifndef lame_internal_flags_defined

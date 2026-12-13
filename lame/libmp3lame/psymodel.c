@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-11 for FLAME
+ * Modified on 2026-12-11 and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): ARM NEON vectorization of
  * psychoacoustic energy, attack detection, loudness, and 4-channel masking
  * accumulation (including AArch64 table lookup). See CHANGES.patch.
@@ -1771,12 +1771,20 @@ vbrpsy_apply_block_type(PsyStateVar_t * psv, int nch, int const *uselongblock, i
 static void
 vbrpsy_compute_MS_thresholds(const FLOAT eb[4][CBANDS], FLOAT thr[4][CBANDS],
                              const FLOAT cb_mld[CBANDS], const FLOAT ath_cb[CBANDS], FLOAT athlower,
-                             FLOAT msfix, int n)
+                             FLOAT msfix, int n, const int numlines[CBANDS], FLOAT hz_per_line,
+                             FLOAT msfix_hi_hz, FLOAT mld_scale)
 {
-    FLOAT const msfix2 = msfix * 2.f;
+    FLOAT const msfix2_base = msfix * 2.f;
     FLOAT   rside, rmid;
-    int     b;
+    int     b, line_acc = 0;
     for (b = 0; b < n; ++b) {
+        FLOAT const fc_b = (line_acc + 0.5f * numlines[b]) * hz_per_line;
+        FLOAT   msfix2 = msfix2_base;
+        line_acc += numlines[b];
+        if (msfix > 0.f && msfix_hi_hz > 0.f && fc_b > msfix_hi_hz) {
+            FLOAT const oct = log2f(fc_b / msfix_hi_hz);
+            msfix2 = msfix2_base * (1.0f + 4.0f * oct * oct);
+        }
         FLOAT const ebM = eb[2][b];
         FLOAT const ebS = eb[3][b];
         FLOAT const thmL = thr[0][b];
@@ -1788,8 +1796,9 @@ vbrpsy_compute_MS_thresholds(const FLOAT eb[4][CBANDS], FLOAT thr[4][CBANDS],
         /* if db = 10*log10(x2/x1) < 2 */
         /* if (x2 < 1.58*x1) { */
         if (thmL <= 1.58f * thmR && thmR <= 1.58f * thmL) {
-            FLOAT const mld_m = cb_mld[b] * ebS;
-            FLOAT const mld_s = cb_mld[b] * ebM;
+            FLOAT const ms_c = (mld_scale > 0.f) ? Min(cb_mld[b] * mld_scale, 1.0f) : cb_mld[b];
+            FLOAT const mld_m = ms_c * ebS;
+            FLOAT const mld_s = ms_c * ebM;
             FLOAT const tmp_m = Min(thmS, mld_m);
             FLOAT const tmp_s = Min(thmM, mld_s);
             rmid = Max(thmM, tmp_m);
@@ -2010,7 +2019,8 @@ L3psycho_anal_vbr(lame_internal_flags * gfc,
         if (cfg->mode == JOINT_STEREO) {
             if ((uselongblock[0] + uselongblock[1]) == 2) {
                 vbrpsy_compute_MS_thresholds(const_eb, thr, gdl->mld_cb, gfc->ATH->cb_l,
-                                             ath_factor, cfg->msfix, gdl->npart);
+                                             ath_factor, cfg->msfix, gdl->npart, gdl->numlines,
+                                             (FLOAT) cfg->samplerate_out / (FLOAT) BLKSIZE, cfg->flame.msfix_hi_hz, cfg->flame.mld_scale);
             }
         }
         /* TODO: apply adaptive ATH masking here ?? */
@@ -2039,7 +2049,8 @@ L3psycho_anal_vbr(lame_internal_flags * gfc,
             if (cfg->mode == JOINT_STEREO) {
                 if ((uselongblock[0] + uselongblock[1]) == 0) {
                     vbrpsy_compute_MS_thresholds(const_eb, thr, gds->mld_cb, gfc->ATH->cb_s,
-                                                 ath_factor, cfg->msfix, gds->npart);
+                                                 ath_factor, cfg->msfix, gds->npart, gds->numlines,
+                                                 (FLOAT) cfg->samplerate_out / (FLOAT) BLKSIZE_s, cfg->flame.msfix_hi_hz, cfg->flame.mld_scale);
                 }
             }
             /* TODO: apply adaptive ATH masking here ?? */
