@@ -7,16 +7,16 @@
 <line x1="664" y1="24" x2="680" y2="24" stroke="#4493f8" stroke-width="2"/><text x="686" y="28" class="leg">Fraunhofer</text>
 <text x="22" y="60" class="pt">HAAQI (23 excerpts, 32–320 kbps)</text>
 <text x="22" y="73" class="sub">0–1, higher is better</text>
-<line x1="54" y1="209.8" x2="362" y2="209.8" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="213.0" text-anchor="end" class="ax">0.3</text>
-<line x1="54" y1="174.4" x2="362" y2="174.4" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="177.6" text-anchor="end" class="ax">0.5</text>
-<line x1="54" y1="138.9" x2="362" y2="138.9" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="142.1" text-anchor="end" class="ax">0.7</text>
-<line x1="54" y1="103.5" x2="362" y2="103.5" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="106.7" text-anchor="end" class="ax">0.9</text>
-<line x1="54" y1="85.8" x2="362" y2="85.8" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="89.0" text-anchor="end" class="ax">1</text>
+<line x1="54" y1="211.0" x2="362" y2="211.0" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="214.2" text-anchor="end" class="ax">0.3</text>
+<line x1="54" y1="177.1" x2="362" y2="177.1" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="180.3" text-anchor="end" class="ax">0.5</text>
+<line x1="54" y1="143.2" x2="362" y2="143.2" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="146.4" text-anchor="end" class="ax">0.7</text>
+<line x1="54" y1="109.3" x2="362" y2="109.3" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="112.5" text-anchor="end" class="ax">0.9</text>
+<line x1="54" y1="92.3" x2="362" y2="92.3" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="95.5" text-anchor="end" class="ax">1</text>
 <text x="54.0" y="238" text-anchor="middle" class="ax">32</text>
 <text x="101.4" y="238" text-anchor="middle" class="ax">48</text>
 <text x="148.8" y="238" text-anchor="middle" class="ax">64</text>
@@ -24,23 +24,23 @@
 <text x="243.5" y="238" text-anchor="middle" class="ax">128</text>
 <text x="290.9" y="238" text-anchor="middle" class="ax">192</text>
 <text x="362.0" y="238" text-anchor="middle" class="ax">320</text>
-<path d="M54.0,215.7L77.7,208.5L101.4,201.1L125.1,193.6L148.8,172.4L172.5,156.8L196.2,140.3L219.8,123.5L243.5,112.6L267.2,100.8L290.9,95.4L314.6,92.4L338.3,90.4L362.0,88.5" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,215.1L77.7,190.2L101.4,166.4L125.1,158.2L148.8,146.4L172.5,130.6L196.2,118.7L219.8,111.5L243.5,108.9L267.2,100.2L290.9,93.0L314.6,90.1L338.3,88.5L362.0,87.7" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,167.4L77.7,141.5L101.4,125.1L125.1,115.2L148.8,108.0L172.5,99.4L196.2,95.3L219.8,93.1L243.5,91.1L267.2,89.2L290.9,88.0L314.6,87.4L338.3,87.1L362.0,86.9" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,216.6L77.7,209.7L101.4,202.6L125.1,195.4L148.8,175.2L172.5,160.3L196.2,144.5L219.8,128.4L243.5,118.0L267.2,106.7L290.9,101.5L314.6,98.6L338.3,96.7L362.0,95.0" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,216.1L77.7,192.2L101.4,169.5L125.1,161.6L148.8,150.4L172.5,135.2L196.2,123.9L219.8,116.9L243.5,114.4L267.2,106.1L290.9,99.2L314.6,96.4L338.3,94.9L362.0,94.2" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,170.4L77.7,145.7L101.4,130.1L125.1,120.0L148.8,112.7L172.5,104.3L196.2,100.3L219.8,99.3L243.5,97.4L267.2,95.6L290.9,94.4L314.6,93.9L338.3,93.6L362.0,93.4" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="394" y="60" class="pt">PESQ wideband (23 excerpts, 32–320 kbps)</text>
 <text x="394" y="73" class="sub">MOS 1–4.64, higher is better</text>
-<line x1="426" y1="210.1" x2="734" y2="210.1" stroke="#262c36" stroke-width="1"/>
-<text x="420" y="213.3" text-anchor="end" class="ax">2</text>
-<line x1="426" y1="186.9" x2="734" y2="186.9" stroke="#262c36" stroke-width="1"/>
-<text x="420" y="190.1" text-anchor="end" class="ax">2.5</text>
-<line x1="426" y1="163.7" x2="734" y2="163.7" stroke="#262c36" stroke-width="1"/>
-<text x="420" y="166.9" text-anchor="end" class="ax">3</text>
-<line x1="426" y1="140.6" x2="734" y2="140.6" stroke="#262c36" stroke-width="1"/>
-<text x="420" y="143.8" text-anchor="end" class="ax">3.5</text>
-<line x1="426" y1="117.4" x2="734" y2="117.4" stroke="#262c36" stroke-width="1"/>
-<text x="420" y="120.6" text-anchor="end" class="ax">4</text>
-<line x1="426" y1="89.6" x2="734" y2="89.6" stroke="#262c36" stroke-width="1"/>
-<text x="420" y="92.8" text-anchor="end" class="ax">4.6</text>
+<line x1="426" y1="208.0" x2="734" y2="208.0" stroke="#262c36" stroke-width="1"/>
+<text x="420" y="211.2" text-anchor="end" class="ax">2</text>
+<line x1="426" y1="186.3" x2="734" y2="186.3" stroke="#262c36" stroke-width="1"/>
+<text x="420" y="189.5" text-anchor="end" class="ax">2.5</text>
+<line x1="426" y1="164.7" x2="734" y2="164.7" stroke="#262c36" stroke-width="1"/>
+<text x="420" y="167.9" text-anchor="end" class="ax">3</text>
+<line x1="426" y1="143.0" x2="734" y2="143.0" stroke="#262c36" stroke-width="1"/>
+<text x="420" y="146.2" text-anchor="end" class="ax">3.5</text>
+<line x1="426" y1="121.3" x2="734" y2="121.3" stroke="#262c36" stroke-width="1"/>
+<text x="420" y="124.5" text-anchor="end" class="ax">4</text>
+<line x1="426" y1="95.3" x2="734" y2="95.3" stroke="#262c36" stroke-width="1"/>
+<text x="420" y="98.5" text-anchor="end" class="ax">4.6</text>
 <text x="426.0" y="238" text-anchor="middle" class="ax">32</text>
 <text x="473.4" y="238" text-anchor="middle" class="ax">48</text>
 <text x="520.8" y="238" text-anchor="middle" class="ax">64</text>
@@ -48,25 +48,25 @@
 <text x="615.5" y="238" text-anchor="middle" class="ax">128</text>
 <text x="662.9" y="238" text-anchor="middle" class="ax">192</text>
 <text x="734.0" y="238" text-anchor="middle" class="ax">320</text>
-<path d="M426.0,219.3L449.7,198.1L473.4,178.4L497.1,162.5L520.8,131.7L544.5,115.2L568.2,101.3L591.8,94.7L615.5,92.1L639.2,90.0L662.9,89.1L686.6,88.6L710.3,88.2L734.0,87.9" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M426.0,180.4L449.7,140.8L473.4,121.3L497.1,116.6L520.8,108.0L544.5,99.7L568.2,96.0L591.8,93.9L615.5,93.3L639.2,90.9L662.9,88.7L686.6,88.2L710.3,87.9L734.0,87.8" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M426.0,126.6L449.7,106.6L473.4,98.3L497.1,94.3L520.8,92.1L544.5,90.1L568.2,89.4L591.8,88.8L615.5,88.4L639.2,88.0L662.9,87.8L686.6,87.7L710.3,87.6L734.0,87.6" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M426.0,216.6L449.7,196.8L473.4,178.4L497.1,163.5L520.8,134.7L544.5,119.3L568.2,106.2L591.8,100.0L615.5,97.6L639.2,95.6L662.9,94.8L686.6,94.3L710.3,94.0L734.0,93.7" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M426.0,180.2L449.7,143.2L473.4,124.9L497.1,120.6L520.8,112.5L544.5,104.8L568.2,101.2L591.8,99.3L615.5,98.8L639.2,96.5L662.9,94.4L686.6,93.9L710.3,93.7L734.0,93.6" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M426.0,129.9L449.7,111.2L473.4,102.6L497.1,99.1L520.8,97.3L544.5,95.6L568.2,94.8L591.8,94.5L615.5,94.2L639.2,93.8L662.9,93.6L686.6,93.5L710.3,93.4L734.0,93.4" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="22" y="270" class="pt">Noise-to-mask ratio (23 excerpts, 32–320 kbps)</text>
 <text x="22" y="283" class="sub">dB, lower is better (axis flipped)</text>
-<line x1="54" y1="421.8" x2="362" y2="421.8" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="425.0" text-anchor="end" class="ax">5</text>
-<line x1="54" y1="401.5" x2="362" y2="401.5" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="404.7" text-anchor="end" class="ax">0</text>
-<line x1="54" y1="381.2" x2="362" y2="381.2" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="384.4" text-anchor="end" class="ax">−5</text>
-<line x1="54" y1="361.0" x2="362" y2="361.0" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="364.2" text-anchor="end" class="ax">−10</text>
-<line x1="54" y1="340.7" x2="362" y2="340.7" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="343.9" text-anchor="end" class="ax">−15</text>
-<line x1="54" y1="320.4" x2="362" y2="320.4" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="323.6" text-anchor="end" class="ax">−20</text>
-<line x1="54" y1="300.1" x2="362" y2="300.1" stroke="#262c36" stroke-width="1"/>
-<text x="48" y="303.3" text-anchor="end" class="ax">−25</text>
+<line x1="54" y1="420.3" x2="362" y2="420.3" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="423.5" text-anchor="end" class="ax">5</text>
+<line x1="54" y1="401.1" x2="362" y2="401.1" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="404.3" text-anchor="end" class="ax">0</text>
+<line x1="54" y1="382.0" x2="362" y2="382.0" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="385.2" text-anchor="end" class="ax">−5</text>
+<line x1="54" y1="362.9" x2="362" y2="362.9" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="366.1" text-anchor="end" class="ax">−10</text>
+<line x1="54" y1="343.8" x2="362" y2="343.8" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="347.0" text-anchor="end" class="ax">−15</text>
+<line x1="54" y1="324.6" x2="362" y2="324.6" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="327.8" text-anchor="end" class="ax">−20</text>
+<line x1="54" y1="305.5" x2="362" y2="305.5" stroke="#262c36" stroke-width="1"/>
+<text x="48" y="308.7" text-anchor="end" class="ax">−25</text>
 <text x="54.0" y="448" text-anchor="middle" class="ax">32</text>
 <text x="101.4" y="448" text-anchor="middle" class="ax">48</text>
 <text x="148.8" y="448" text-anchor="middle" class="ax">64</text>
@@ -74,9 +74,9 @@
 <text x="243.5" y="448" text-anchor="middle" class="ax">128</text>
 <text x="290.9" y="448" text-anchor="middle" class="ax">192</text>
 <text x="362.0" y="448" text-anchor="middle" class="ax">320</text>
-<path d="M54.0,428.5L77.7,426.1L101.4,423.9L125.1,422.0L148.8,416.5L172.5,411.6L196.2,406.0L219.8,399.7L243.5,394.3L267.2,385.1L290.9,376.3L314.6,367.4L338.3,358.9L362.0,346.3" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,426.0L77.7,421.2L101.4,417.2L125.1,414.6L148.8,411.5L172.5,405.4L196.2,399.0L219.8,394.9L243.5,392.8L267.2,382.8L290.9,370.4L314.6,358.8L338.3,346.8L362.0,336.2" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,416.4L77.7,411.5L101.4,406.6L125.1,402.0L148.8,397.4L172.5,388.2L196.2,378.4L219.8,371.6L243.5,364.5L267.2,350.1L290.9,337.1L314.6,324.7L338.3,313.0L362.0,297.8" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,426.6L77.7,424.3L101.4,422.3L125.1,420.5L148.8,415.3L172.5,410.6L196.2,405.4L219.8,399.4L243.5,394.3L267.2,385.6L290.9,377.4L314.6,369.0L338.3,361.0L362.0,349.1" fill="none" stroke="#4493f8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,424.2L77.7,419.7L101.4,415.9L125.1,413.4L148.8,410.5L172.5,404.8L196.2,398.8L219.8,394.9L243.5,392.9L267.2,383.5L290.9,371.8L314.6,360.9L338.3,349.5L362.0,339.5" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M54.0,415.2L77.7,410.6L101.4,407.2L125.1,403.6L148.8,399.9L172.5,390.6L196.2,381.5L219.8,372.9L243.5,366.2L267.2,352.7L290.9,340.4L314.6,328.7L338.3,317.6L362.0,303.4" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="394" y="270" class="pt">32 Top Podcasts (64 clips, 48–80 kbps)</text>
 <text x="394" y="283" class="sub">HAAQI · FLAME wins 64/64 at 56–80k (63/64 at 48k)</text>
 <line x1="426" y1="416.5" x2="734" y2="416.5" stroke="#262c36" stroke-width="1"/>
@@ -91,8 +91,8 @@
 <text x="464.5" y="448" text-anchor="middle" class="ax">48k</text>
 <rect x="435.5" y="413.7" width="26" height="20.3" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="448.5" y="409.7" text-anchor="middle" class="val" fill="#2dd4bf">0.608</text>
-<rect x="467.5" y="359.3" width="26" height="74.7" rx="3" fill="#f59e0b" opacity="1"/>
-<text x="480.5" y="355.3" text-anchor="middle" class="val" fill="#f59e0b">0.763</text>
+<rect x="467.5" y="359.1" width="26" height="74.9" rx="3" fill="#f59e0b" opacity="1"/>
+<text x="480.5" y="355.1" text-anchor="middle" class="val" fill="#f59e0b">0.764</text>
 <text x="541.5" y="448" text-anchor="middle" class="ax">56k</text>
 <rect x="512.5" y="391.9" width="26" height="42.1" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="525.5" y="387.9" text-anchor="middle" class="val" fill="#2dd4bf">0.670</text>
@@ -101,11 +101,11 @@
 <text x="618.5" y="448" text-anchor="middle" class="ax">64k</text>
 <rect x="589.5" y="369.7" width="26" height="64.3" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="602.5" y="365.7" text-anchor="middle" class="val" fill="#2dd4bf">0.734</text>
-<rect x="621.5" y="321.8" width="26" height="112.2" rx="3" fill="#f59e0b" opacity="1"/>
-<text x="634.5" y="317.8" text-anchor="middle" class="val" fill="#f59e0b">0.871</text>
+<rect x="621.5" y="321.3" width="26" height="112.7" rx="3" fill="#f59e0b" opacity="1"/>
+<text x="634.5" y="317.3" text-anchor="middle" class="val" fill="#f59e0b">0.872</text>
 <text x="695.5" y="448" text-anchor="middle" class="ax">80k</text>
 <rect x="666.5" y="343.7" width="26" height="90.3" rx="3" fill="#2dd4bf" opacity="0.85"/>
 <text x="679.5" y="339.7" text-anchor="middle" class="val" fill="#2dd4bf">0.808</text>
-<rect x="698.5" y="304.4" width="26" height="129.6" rx="3" fill="#f59e0b" opacity="1"/>
-<text x="711.5" y="300.4" text-anchor="middle" class="val" fill="#f59e0b">0.920</text>
+<rect x="698.5" y="302.5" width="26" height="131.5" rx="3" fill="#f59e0b" opacity="1"/>
+<text x="711.5" y="298.5" text-anchor="middle" class="val" fill="#f59e0b">0.926</text>
 </svg>

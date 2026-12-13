@@ -3375,6 +3375,13 @@ lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
     FLAME_OPT(reset_frame, int)
     FLAME_OPT(scfsi, int)
     FLAME_OPT(verbose, int)
+    FLAME_OPT(side_cut, int)
+    FLAME_OPT(air_mono, float)
+    FLAME_OPT(air_target, float)
+    FLAME_OPT(quad_bias, float)
+    FLAME_OPT(short_air, float)
+    FLAME_OPT(c1_fill, int)
+    FLAME_OPT(sfb21_w, float)
 #undef FLAME_OPT
     return -1;
 }
