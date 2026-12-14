@@ -4295,11 +4295,13 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
             else if (is_side && gm->mus_active && b >= 16)
                 env_beta_b = Min(FQ_MUS_SIDE_AIR_W * stereo_t_env * fp->mus_nn_scale, 0.75f);
         }
-        if (!is_side && en > 0.0f) {
-            if (fp->air_mono > 0.0f && !u->is_short && b >= 17) {
+        if ((!is_side || fp->stereo_air) && en > 0.0f) {
+            int const first_air_band = fp->stereo_air ? 14 : 17;
+            if (fp->air_mono > 0.0f && !u->is_short && b >= first_air_band) {
                 float const pk_a = mx_ax * mx_ax;
                 float   ton_a = 0.0f;
-                float const ramp_a = Min(1.0f, (float) (b - 17 + 1) * 0.5f);
+                float const ramp_a = Min(1.0f, (float) (b - first_air_band + 1)
+                                         * (fp->stereo_air ? 0.25f : 0.5f));
                 if (n >= 4) {
                     float const rn = 0.58f + 0.69314718f * fq_fast_log2f((float) n);
                     float const rt = Max(0.7f * n, rn * 1.3f);

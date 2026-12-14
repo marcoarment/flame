@@ -29,6 +29,7 @@ typedef struct {
     int     verbose;
     int     side_cut;        /* balance-gated energy-preserving HF side folding start sfb (0=off, e.g. 15) */
     float   air_mono;        /* frequency-ramped diffuse count1 air strength from sfb 17 (0=off) */
+    int     stereo_air;      /* extend diffuse HF coding to both channels, starting at long sfb 14 */
     float   air_target;      /* override diffuse count1 air energy target fraction (0=default) */
     float   quad_bias;       /* dynamic count1 4-tuple quad-packing bias (0=default) */
     float   short_air;       /* short-block HF diffuse count1 air strength for sfb>=9 (0=off) */

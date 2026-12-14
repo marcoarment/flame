@@ -10,7 +10,22 @@ FLAME's modifications, and most of this README, were entirely AI-written.
 
 ## Benchmarks
 
-Objective quality comparison of **FLAME** (with Forecast's settings) against **stock LAME 4.1** (CBR, joint stereo, quality 2), **Apple CoreAudio HE-AAC v1** (`afconvert -d aach -s 1 -q 127`, 32–80 kbps), and **Opus 1.6.1** (`opusenc --vbr --comp 10`, 32–320 kbps) across a balanced **24-clip uncompressed multi-producer podcast suite** (**8 speech-only · 8 music-only · 8 music + speech**, 44.1 & 48 kHz stereo) from 32 to 320 kbps.
+### 64 and 80 kbps stereo update
+
+Forecast enables `stereo_air=1` at 64 and 80 kbps stereo CBR. The quantizer starts its diffuse-band energy model at long scalefactor band 14 and applies it to the stereo side channel. This helps retain the width of cymbals and other diffuse sounds at low bitrates.
+
+Paired production-library measurements on the balanced 24-clip suite (8 speech, 8 music, 8 speech over music) compare the previous preset with the updated preset.
+
+| Stereo CBR | ViSQOL ↑ | CDPAM ×1000 ↓ | Full-band spectral error ↓ | Magnitude Bark NMR ↓ |
+|---|---:|---:|---:|---:|
+| 64 kbps | 4.146 → 4.164 | 41.53 → 37.47 | 2.582 → 2.541 dB | −2.106 → −1.987 dB |
+| 80 kbps | 4.310 → 4.322 | 23.81 → 20.81 | 1.542 → 1.519 dB | −4.433 → −4.338 dB |
+
+On the eight music clips, mean absolute error in the 5–16 kHz side-to-mid energy ratio fell from 5.81 to 3.46 dB at 64 kbps and from 4.25 to 2.67 dB at 80 kbps. This diagnostic uses active windows with reference side-to-mid ratio above −25 dB and clips ratios to [−35, +15] dB. On 40 additional clips (35 speech, 5 music), average CDPAM fell by 2.91 and 1.88 points at 64 and 80 kbps respectively. These are objective scores. [Per-clip measurements](benchmarks/stereo-air-scores.csv)
+
+### Cross-codec comparison
+
+The following charts and tables use the December 13 Forecast preset at commit `de4f00c`. Objective quality comparison of **FLAME** against **stock LAME 4.1** (CBR, joint stereo, quality 2), **Apple CoreAudio HE-AAC v1** (`afconvert -d aach -s 1 -q 127`, 32–80 kbps), and **Opus 1.6.1** (`opusenc --vbr --comp 10`, 32–320 kbps) across a balanced **24-clip uncompressed multi-producer podcast suite** (**8 speech-only · 8 music-only · 8 music + speech**, 44.1 & 48 kHz stereo) from 32 to 320 kbps.
 
 Cross-codec benchmarks and combined Equivalent Stock LAME Bitrate use **four full-band, phase-fair perceptual metrics**: **Google ViSQOL v3** (48 kHz Audio Mode, MOS-LQO 1–5 ↑), **CDPAM** (learned human-JND timbral distance ×1000 ↓), **Full-Band Spectral Envelope LSD** (0–20 kHz dB ↓), and **Magnitude-Only Bark NMR** (0–20 kHz phase-invariant dB ↓).
 
@@ -51,16 +66,14 @@ Open [`FLAME-COMPARISON.html`](FLAME-COMPARISON.html) in a browser for the full 
 
 ### Encoding Speed
 
-Single-core encoding throughput on Apple Silicon (M5 Max, median of 5 runs on 44.1 kHz mixed speech + stereo music and speech podcast excerpts):
+Single-core throughput on an M5 Max, in multiples of real time. Each cell gives the previous preset followed by the updated preset. The benchmark used the production libraries and the median elapsed time of five measured runs per workload after warm-up, alternating encoder order.
 
-| Bitrate | Mode | Stock LAME 4.1 (mix / speech) | FLAME (mix / speech) |
-|---:|---|---:|---:|
-| **64 kbps** | Stereo CBR | 219.2× / 213.8× RT | **153.8× / 163.7× RT** |
-| **80 kbps** | Stereo CBR | 220.3× / 195.0× RT | **140.0× / 150.9× RT** |
-| **128 kbps** | Stereo CBR | 117.4× RT | **117.7× RT** |
-| **48 / 64 kbps** | Mono CBR | 360.4× / 311.1× RT | **206.1× / 198.1× RT** |
+| Stereo CBR | Mixed (115 s) | Music (46 s) | Speech (92 s) |
+|---|---:|---:|---:|
+| 64 kbps | 155.0× → 146.1× | 138.8× → 129.3× | 165.9× → 157.5× |
+| 80 kbps | 141.9× → 133.9× | 125.9× → 118.1× | 152.7× → 144.7× |
 
-On pure wide-stereo music, FLAME encodes at **138.4× / 125.5× RT** at 64 / 80 kbps single-core.
+The updated preset took 5.3–7.3% longer. Earlier measurements on the same machine recorded 117.7× real time at 128 kbps stereo and 206.1× / 198.1× at 48 / 64 kbps mono.
 
 ## Contents
 

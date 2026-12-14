@@ -400,7 +400,7 @@ diff -ruN a/libmp3lame/fft.c b/libmp3lame/fft.c
 diff -ruN a/libmp3lame/flame_quant.h b/libmp3lame/flame_quant.h
 --- a/libmp3lame/flame_quant.h	2026-12-13 15:43:09
 +++ b/libmp3lame/flame_quant.h	2026-12-13 14:51:30
-@@ -0,0 +1,12168 @@
+@@ -0,0 +1,12170 @@
 +/*
 + * flame_quant.h -- rate-distortion optimized CBR quantization with lookahead.
 + *
@@ -4698,11 +4698,13 @@ diff -ruN a/libmp3lame/flame_quant.h b/libmp3lame/flame_quant.h
 +            else if (is_side && gm->mus_active && b >= 16)
 +                env_beta_b = Min(FQ_MUS_SIDE_AIR_W * stereo_t_env * fp->mus_nn_scale, 0.75f);
 +        }
-+        if (!is_side && en > 0.0f) {
-+            if (fp->air_mono > 0.0f && !u->is_short && b >= 17) {
++        if ((!is_side || fp->stereo_air) && en > 0.0f) {
++            int const first_air_band = fp->stereo_air ? 14 : 17;
++            if (fp->air_mono > 0.0f && !u->is_short && b >= first_air_band) {
 +                float const pk_a = mx_ax * mx_ax;
 +                float   ton_a = 0.0f;
-+                float const ramp_a = Min(1.0f, (float) (b - 17 + 1) * 0.5f);
++                float const ramp_a = Min(1.0f, (float) (b - first_air_band + 1)
++                                         * (fp->stereo_air ? 0.25f : 0.5f));
 +                if (n >= 4) {
 +                    float const rn = 0.58f + 0.69314718f * fq_fast_log2f((float) n);
 +                    float const rt = Max(0.7f * n, rn * 1.3f);
@@ -12674,7 +12676,7 @@ diff -ruN a/libmp3lame/lame.c b/libmp3lame/lame.c
 diff -ruN a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
 --- a/libmp3lame/lame_global_flags.h	2026-12-13 15:43:09
 +++ b/libmp3lame/lame_global_flags.h	2026-12-13 12:47:35
-@@ -1,9 +1,58 @@
+@@ -1,9 +1,59 @@
 +/*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
 + * (https://github.com/marcoarment/flame): fields for the options added to
@@ -12706,6 +12708,7 @@ diff -ruN a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
 +    int     verbose;
 +    int     side_cut;        /* balance-gated energy-preserving HF side folding start sfb (0=off, e.g. 15) */
 +    float   air_mono;        /* frequency-ramped diffuse count1 air strength from sfb 17 (0=off) */
++    int     stereo_air;      /* extend diffuse HF coding to both channels, starting at long sfb 14 */
 +    float   air_target;      /* override diffuse count1 air energy target fraction (0=default) */
 +    float   quad_bias;       /* dynamic count1 4-tuple quad-packing bias (0=default) */
 +    float   short_air;       /* short-block HF diffuse count1 air strength for sfb>=9 (0=off) */
@@ -12733,11 +12736,10 @@ diff -ruN a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
  #ifndef lame_internal_flags_defined
  #define lame_internal_flags_defined
  struct lame_internal_flags;
-@@ -152,6 +201,14 @@
- 
+@@ -153,7 +203,15 @@
      float   attackthre;      /* attack threshold for L/R/M channel */
      float   attackthre_s;    /* attack threshold for S channel */
-+
+ 
 +    /* Forecast extensions */
 +    float   hf_masking_cap_db;    /* 0 = off */
 +    float   hf_masking_cap_freq;  /* Hz */
@@ -12746,8 +12748,10 @@ diff -ruN a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
 +    flame_params_t flame;
 +    int     noise_shaping_amp;    /* -1 = from quality */
  
- 
++
      struct {
+         void    (*msgf) (const char *format, va_list ap);
+         void    (*debugf) (const char *format, va_list ap);
 diff -ruN a/libmp3lame/newmdct.c b/libmp3lame/newmdct.c
 --- a/libmp3lame/newmdct.c	2026-12-13 15:43:09
 +++ b/libmp3lame/newmdct.c	2026-12-11 08:13:58
@@ -14044,7 +14048,7 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
   * set/get functions for lame_global_flags
   *
   * Copyright (c) 2001-2005 Alexander Leidinger
-@@ -3324,6 +3329,121 @@
+@@ -3324,6 +3329,122 @@
    \return 0 on success. -1 if the instance is not usable.
  */
  int
@@ -14096,6 +14100,7 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 +    FLAME_OPT(verbose, int)
 +    FLAME_OPT(side_cut, int)
 +    FLAME_OPT(air_mono, float)
++    FLAME_OPT(stereo_air, int)
 +    FLAME_OPT(air_target, float)
 +    FLAME_OPT(quad_bias, float)
 +    FLAME_OPT(short_air, float)
@@ -14166,13 +14171,12 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
  lame_set_short_threshold_lrm(lame_global_flags * gfp, float lrm)
  {
      if (is_lame_global_flags_valid(gfp)) {
-@@ -4334,6 +4454,64 @@
-     return 0;
+@@ -4335,7 +4456,65 @@
  }
  
-+
+ 
 +/* Forecast extensions */
-+int
+ int
 +lame_set_hf_masking_cap(lame_global_flags * gfp, float dB)
 +{
 +    if (is_lame_global_flags_valid(gfp)) {
@@ -14228,9 +14232,11 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 +    }
 +    return 0;
 +}
- 
- int
++
++int
  lame_set_preset_notune(lame_global_flags * gfp, int preset_notune)
+ {
+     (void) gfp;
 diff -ruN a/libmp3lame/util.c b/libmp3lame/util.c
 --- a/libmp3lame/util.c	2026-12-13 15:43:09
 +++ b/libmp3lame/util.c	2026-12-10 17:50:19
