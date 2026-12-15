@@ -874,6 +874,7 @@ long_help(const lame_global_flags * gfp, FILE * const fp, const char *ProgramNam
             "    --flush         flush output stream as soon as possible\n"
             "    --preserve-modtime  give the output file the date and time of the\n"
             "                    input file\n"
+            "    --flame         use FLAME podcast tuning for CBR encoding\n"
             "    --freeformat    produce a free format bitstream\n"
             "    --decode        input=mp3 file, output=wav\n"
             "    -t              disable writing wav header when using --decode\n");
@@ -2077,6 +2078,10 @@ parse_encoding_options(lame_t gfp, parse_state * st, char const *token, char *ne
             error_printf("WARNING: --noasm %s is deprecated and selects nothing;"
                          " see --vector\n", nextArg);
         }
+        return OPT_DONE;
+    }
+    if (0 == local_strcasecmp(token, "flame")) {
+        lame_set_flame_option(gfp, "podcast", 1);
         return OPT_DONE;
     }
     if (0 == local_strcasecmp(token, "freeformat")) {

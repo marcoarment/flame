@@ -23,6 +23,8 @@ Paired production-library measurements on the balanced 24-clip suite (8 speech, 
 
 On the eight music clips, mean absolute error in the 5–16 kHz side-to-mid energy ratio fell from 5.81 to 3.46 dB at 64 kbps and from 4.25 to 2.67 dB at 80 kbps. This diagnostic uses active windows with reference side-to-mid ratio above −25 dB and clips ratios to [−35, +15] dB. On 40 additional clips (35 speech, 5 music), average CDPAM fell by 2.91 and 1.88 points at 64 and 80 kbps respectively. These are objective scores. [Per-clip measurements](benchmarks/stereo-air-scores.csv)
 
+The [Needle Drops regression suite](benchmarks/needle-drops/README.md) exercises the current 64 and 80 kbps stereo presets on nine additional passages from a 48 kHz podcast master.
+
 ### Cross-codec comparison
 
 The following charts and tables use the December 13 Forecast preset at commit `de4f00c`. Objective quality comparison of **FLAME** against **stock LAME 4.1** (CBR, joint stereo, quality 2), **Apple CoreAudio HE-AAC v1** (`afconvert -d aach -s 1 -q 127`, 32–80 kbps), and **Opus 1.6.1** (`opusenc --vbr --comp 10`, 32–320 kbps) across a balanced **24-clip uncompressed multi-producer podcast suite** (**8 speech-only · 8 music-only · 8 music + speech**, 44.1 & 48 kHz stereo) from 32 to 320 kbps.
@@ -108,16 +110,21 @@ Modified files (each says so at its top, except `include/libmp3lame.sym`, a symb
   and FLAME's lookahead queue.
 - `libmp3lame/Makefile.am`, `Makefile.in`: list `flame_quant.h`.
 
-All options default to off, so a program that doesn't set them gets stock LAME 4.1. FLAME applies to CBR at MPEG-1
-sample rates (32, 44.1 and 48 kHz):
+### Using the shared CBR preset
+
+Use `lame --flame -b 64 input.wav output.mp3` with this fork’s CLI, or select the preset once through the library. The library resolves bitrate, output channels and sample rate during initialization. It supplies Forecast’s frequency cutoff, masking, transient, stereo, quantizer and reservoir settings. Explicit parameter setters take precedence, including zero-valued overrides.
 
 ```c
 lame_t lame = lame_init();
+lame_set_in_samplerate(lame, sample_rate);
+lame_set_num_channels(lame, channels);
 lame_set_VBR(lame, vbr_off);
 lame_set_brate(lame, 64);
-lame_set_flame_option(lame, "enabled", 1);
+lame_set_flame_option(lame, "podcast", 1);
 lame_init_params(lame);
 ```
+
+The preset selects the FLAME quantizer at 44.1 and 48 kHz through 160 kbps per output channel. At 32 kHz or higher mono bitrates it uses Forecast’s CBR fallback. Directly selecting `"enabled", 1` also loads the shared defaults at supported rates and retains explicit quantizer activation elsewhere. Plain LAME calls retain their stock defaults. Forecast separately configures file tags, progress reporting and the reservoir reset needed to join independently encoded segments.
 
 ## Building
 

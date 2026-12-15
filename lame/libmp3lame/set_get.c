@@ -1651,6 +1651,7 @@ int
 lame_set_quant_comp(lame_global_flags * gfp, int quant_type)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.quant_comp = 1;
         gfp->quant_comp = quant_type;
         return 0;
     }
@@ -2238,6 +2239,7 @@ int
 lame_set_lowpassfreq(lame_global_flags * gfp, int lowpassfreq)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.lowpassfreq = 1;
         gfp->lowpassfreq = lowpassfreq;
         return 0;
     }
@@ -2279,6 +2281,7 @@ int
 lame_set_lowpasswidth(lame_global_flags * gfp, int lowpasswidth)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.lowpasswidth = 1;
         gfp->lowpasswidth = lowpasswidth;
         return 0;
     }
@@ -3334,8 +3337,12 @@ lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
     flame_params_t *p;
     if (!is_lame_global_flags_valid(gfp) || !name)
         return -1;
+    if (!strcmp(name, "podcast")) {
+        gfp->flame_podcast = value != 0;
+        return 0;
+    }
     p = &gfp->flame;
-#define FLAME_OPT(n, type) if (!strcmp(name, #n)) { p->n = (type) value; return 0; }
+#define FLAME_OPT(n, type) if (!strcmp(name, #n)) { p->n = (type) value; gfp->flame_option_set.n = 1; return 0; }
     FLAME_OPT(enabled, int)
     FLAME_OPT(lookahead, int)
     FLAME_OPT(p, float)
@@ -3408,6 +3415,7 @@ int
 lame_set_cbr_keep_bit_budget(lame_global_flags * gfp, int on)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.cbr_keep_bit_budget = 1;
         gfp->cbr_keep_bit_budget = on ? 1 : 0;
         return 0;
     }
@@ -3429,6 +3437,7 @@ lame_set_noise_shaping_amp(lame_global_flags * gfp, int amp)
     if (is_lame_global_flags_valid(gfp)) {
         if (amp < -1 || amp > 3)
             return -1;
+        gfp->podcast_option_set.noise_shaping_amp = 1;
         gfp->noise_shaping_amp = amp;
         return 0;
     }
@@ -3448,6 +3457,7 @@ int
 lame_set_short_threshold_lrm(lame_global_flags * gfp, float lrm)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.attackthre = 1;
         gfp->attackthre = lrm;
         return 0;
     }
@@ -4414,6 +4424,7 @@ lame_set_msfix(lame_global_flags * gfp, double msfix)
 {
     if (is_lame_global_flags_valid(gfp) && double_is_finite(msfix)) {
         /* default = 0 */
+        gfp->podcast_option_set.msfix = 1;
         gfp->msfix = msfix;
     }
 }
@@ -4461,6 +4472,7 @@ int
 lame_set_hf_masking_cap(lame_global_flags * gfp, float dB)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.hf_masking_cap_db = 1;
         gfp->hf_masking_cap_db = (dB < 0) ? dB : 0;
         return 0;
     }
@@ -4480,6 +4492,7 @@ int
 lame_set_hf_masking_cap_freq(lame_global_flags * gfp, float hz)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.hf_masking_cap_freq = 1;
         gfp->hf_masking_cap_freq = hz;
         return 0;
     }
@@ -4499,6 +4512,7 @@ int
 lame_set_near_mono_side_reduction(lame_global_flags * gfp, int on)
 {
     if (is_lame_global_flags_valid(gfp)) {
+        gfp->podcast_option_set.near_mono_side_reduction = 1;
         gfp->near_mono_side_reduction = on ? 1 : 0;
         return 0;
     }

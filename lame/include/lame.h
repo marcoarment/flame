@@ -688,6 +688,8 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *                 bit reservoir, so the stream can be cut in front of it
  *   "verbose"
  */
+/* "podcast" = 1 selects the bitrate/channel preset during lame_init_params. */
+#define LAME_FLAME_LOOKAHEAD_FRAMES 48
 int CDECL lame_set_flame_option(lame_global_flags *, const char *name, double value);
 int CDECL lame_set_short_threshold_lrm(lame_global_flags *, float);
 float CDECL lame_get_short_threshold_lrm(const lame_global_flags *);

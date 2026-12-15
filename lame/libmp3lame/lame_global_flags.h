@@ -209,6 +209,20 @@ struct lame_global_struct {
     int     near_mono_side_reduction;
     int     cbr_keep_bit_budget;
     flame_params_t flame;
+    int flame_podcast;
+    flame_params_t flame_option_set; /* explicit per-instance overrides, including zero */
+    struct {
+        unsigned cbr_keep_bit_budget : 1;
+        unsigned noise_shaping_amp : 1;
+        unsigned near_mono_side_reduction : 1;
+        unsigned quant_comp : 1;
+        unsigned lowpassfreq : 1;
+        unsigned lowpasswidth : 1;
+        unsigned hf_masking_cap_db : 1;
+        unsigned hf_masking_cap_freq : 1;
+        unsigned attackthre : 1;
+        unsigned msfix : 1;
+    } podcast_option_set;
     int     noise_shaping_amp;    /* -1 = from quality */
 
 

@@ -1,6 +1,28 @@
+diff -ruN a/frontend/parse.c b/frontend/parse.c
+--- a/frontend/parse.c
++++ b/frontend/parse.c
+@@ -874,6 +874,7 @@
+             "    --flush         flush output stream as soon as possible\n"
+             "    --preserve-modtime  give the output file the date and time of the\n"
+             "                    input file\n"
++            "    --flame         use FLAME podcast tuning for CBR encoding\n"
+             "    --freeformat    produce a free format bitstream\n"
+             "    --decode        input=mp3 file, output=wav\n"
+             "    -t              disable writing wav header when using --decode\n");
+@@ -2079,6 +2080,10 @@
+         }
+         return OPT_DONE;
+     }
++    if (0 == local_strcasecmp(token, "flame")) {
++        lame_set_flame_option(gfp, "podcast", 1);
++        return OPT_DONE;
++    }
+     if (0 == local_strcasecmp(token, "freeformat")) {
+         lame_set_free_format(gfp, 1);
+         return OPT_DONE;
 diff -ruN a/include/lame.h b/include/lame.h
---- a/include/lame.h	2026-12-13 15:43:09
-+++ b/include/lame.h	2026-12-12 08:06:17
+--- a/include/lame.h
++++ b/include/lame.h
 @@ -1,4 +1,11 @@
  /*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, and 2026-12-12 for FLAME
@@ -13,11 +35,10 @@ diff -ruN a/include/lame.h b/include/lame.h
   *	Interface to MP3 LAME encoding engine
   *
   *	Copyright (c) 1999 Mark Taylor
-@@ -598,6 +605,92 @@
- /* lower ATH by this many dB */
+@@ -599,6 +606,94 @@
  int CDECL lame_set_ATHlower(lame_global_flags *, float);
  float CDECL lame_get_ATHlower(const lame_global_flags *);
-+
+ 
 +/*
 + * Forecast extensions (speech-oriented low-bitrate tuning).
 + *
@@ -100,12 +121,15 @@ diff -ruN a/include/lame.h b/include/lame.h
 + *                 bit reservoir, so the stream can be cut in front of it
 + *   "verbose"
 + */
++/* "podcast" = 1 selects the bitrate/channel preset during lame_init_params. */
++#define LAME_FLAME_LOOKAHEAD_FRAMES 48
 +int CDECL lame_set_flame_option(lame_global_flags *, const char *name, double value);
 +int CDECL lame_set_short_threshold_lrm(lame_global_flags *, float);
 +float CDECL lame_get_short_threshold_lrm(const lame_global_flags *);
- 
++
  /* select ATH adaptive adjustment type */
  int CDECL lame_set_athaa_type( lame_global_flags *, int);
+ int CDECL lame_get_athaa_type( const lame_global_flags *);
 diff -ruN a/include/libmp3lame.sym b/include/libmp3lame.sym
 --- a/include/libmp3lame.sym	2026-12-13 15:43:09
 +++ b/include/libmp3lame.sym	2026-12-10 17:50:19
@@ -12572,20 +12596,19 @@ diff -ruN a/libmp3lame/flame_quant.h b/libmp3lame/flame_quant.h
 +    ResvFrameEnd(gfc, mean_bits);
 +}
 diff -ruN a/libmp3lame/lame.c b/libmp3lame/lame.c
---- a/libmp3lame/lame.c	2026-12-13 15:43:09
-+++ b/libmp3lame/lame.c	2026-12-12 08:06:17
-@@ -1,5 +1,11 @@
+--- a/libmp3lame/lame.c
++++ b/libmp3lame/lame.c
+@@ -1,4 +1,10 @@
  /* -*- mode: C; mode: fold -*- */
- /*
++/*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-11, and 2026-12-12 for FLAME
 + * (https://github.com/marcoarment/flame): defaults and setup of the options
 + * added to lame.h; the flush also pushes out the frames still in FLAME's
 + * queue. See CHANGES.patch.
 + */
-+/*
+ /*
   *      LAME MP3 encoding engine
   *
-  *      Copyright (c) 1999-2000 Mark Taylor
 @@ -409,6 +415,10 @@
      if (cfg->vbr == vbr_off || cfg->vbr == vbr_abr) {
          cfg->noise_shaping_amp = NS_AMP_ISO;
@@ -12597,7 +12620,160 @@ diff -ruN a/libmp3lame/lame.c b/libmp3lame/lame.c
  }
  
  
-@@ -1284,6 +1294,15 @@
+@@ -600,6 +610,142 @@
+         free_init_state(gfc);
+     }
+     return ret;
++}
++
++/* Resolve the shared CBR preset after channels and bitrate have been selected,
++ * before LAME chooses its lowpass, sample rate and psychoacoustic settings. */
++static void
++apply_podcast_defaults(lame_global_flags *gfp, int channels)
++{
++    int const bitrate = gfp->brate;
++    int const stereo = channels == 2;
++    int const per_channel = bitrate / channels;
++    int rate = gfp->samplerate_out;
++    if (!rate && (gfp->samplerate_in == 44100 || gfp->samplerate_in == 48000 ||
++                  gfp->samplerate_in == 32000))
++        rate = gfp->samplerate_out = gfp->samplerate_in;
++    if (gfp->quality < 0)
++        gfp->quality = 2;
++
++#define ENCODER_DEFAULT(field, value) do { if (!gfp->podcast_option_set.field) gfp->field = (value); } while (0)
++#define FLAME_DEFAULT(field, value) do { if (!gfp->flame_option_set.field) gfp->flame.field = (value); } while (0)
++    ENCODER_DEFAULT(cbr_keep_bit_budget, 1);
++    ENCODER_DEFAULT(noise_shaping_amp, 1);
++    if (stereo)
++        ENCODER_DEFAULT(near_mono_side_reduction, 1);
++    if (rate != 44100 && rate != 48000)
++        return;
++    if (stereo && bitrate >= 128)
++        ENCODER_DEFAULT(quant_comp, 3);
++    if (per_channel <= 64) {
++        ENCODER_DEFAULT(lowpassfreq, per_channel < 40 ? 17500 : per_channel < 48 ? 18500 : 20000);
++        ENCODER_DEFAULT(lowpasswidth, 2000);
++        ENCODER_DEFAULT(hf_masking_cap_freq, 3000);
++        ENCODER_DEFAULT(attackthre, per_channel < 56 ? 15 : per_channel < 64 ? 8 : 6);
++    }
++    if (per_channel > 160 || (gfp->flame_option_set.enabled && !gfp->flame.enabled))
++        return;
++    ENCODER_DEFAULT(hf_masking_cap_db, per_channel <= 64 ? -12 : -9);
++    ENCODER_DEFAULT(msfix, 0);
++    FLAME_DEFAULT(enabled, 1);
++    FLAME_DEFAULT(lookahead, LAME_FLAME_LOOKAHEAD_FRAMES);
++    FLAME_DEFAULT(rdoq, 1);
++    FLAME_DEFAULT(sf_polish, 2);
++    FLAME_DEFAULT(short_rdoq, 1);
++    FLAME_DEFAULT(scfsi_polish, 1);
++    FLAME_DEFAULT(start_stop_fold, 1);
++    FLAME_DEFAULT(mixed_blocks, 1);
++    FLAME_DEFAULT(side_kappa, 0.0);
++    FLAME_DEFAULT(mask_tonal, 8.0);
++    FLAME_DEFAULT(w3_scale, -1.0);
++
++    if (stereo && (bitrate == 64 || bitrate == 80))
++        FLAME_DEFAULT(stereo_air, 1);
++
++    if (per_channel <= 24) {
++        FLAME_DEFAULT(alpha, 0.25);
++        FLAME_DEFAULT(p, 0.93);
++        FLAME_DEFAULT(p_hi, 1.29);
++        FLAME_DEFAULT(hyst, 0.35);
++        FLAME_DEFAULT(tilt, 1.6);
++        FLAME_DEFAULT(hole_lam_cap, 0.006);
++        FLAME_DEFAULT(side_hfcap, -9.0);
++        FLAME_DEFAULT(side_kappa_mid, 0.5);
++        FLAME_DEFAULT(side_mask, -24.0);
++        FLAME_DEFAULT(air_mono, 0.75);
++        FLAME_DEFAULT(air_target, 0.95);
++        FLAME_DEFAULT(quad_bias, 3.0);
++        FLAME_DEFAULT(short_air, 0.55);
++        FLAME_DEFAULT(c1_fill, 1);
++    } else if (per_channel <= 32) {
++        FLAME_DEFAULT(alpha, 0.30);
++        FLAME_DEFAULT(alpha_band, 0.2262);
++        FLAME_DEFAULT(p, 0.9138);
++        FLAME_DEFAULT(p_hi, 1.3600);
++        FLAME_DEFAULT(kappa, 0.9800);
++        FLAME_DEFAULT(hole_lam_cap, 0.006);
++        FLAME_DEFAULT(hole_db, 5.776);
++        FLAME_DEFAULT(hole_p, 1.5);
++        FLAME_DEFAULT(tilt, 1.5);
++        FLAME_DEFAULT(hyst, 0.35);
++        FLAME_DEFAULT(side_hfcap, -9.0);
++        FLAME_DEFAULT(side_kappa_mid, 0.5);
++        FLAME_DEFAULT(air_mono, 0.75);
++        FLAME_DEFAULT(air_target, 0.95);
++        FLAME_DEFAULT(quad_bias, 3.0);
++        FLAME_DEFAULT(short_air, 0.55);
++        FLAME_DEFAULT(c1_fill, 1);
++    } else if (per_channel <= 40) {
++        FLAME_DEFAULT(alpha, 0.35);
++        FLAME_DEFAULT(alpha_band, 0.2511);
++        FLAME_DEFAULT(p, 0.9193);
++        FLAME_DEFAULT(p_hi, 1.2874);
++        FLAME_DEFAULT(hole_lam_cap, 0.006);
++        FLAME_DEFAULT(hole_db, 5.776);
++        FLAME_DEFAULT(hole_p, 1.5);
++        FLAME_DEFAULT(tilt, 1.2);
++        FLAME_DEFAULT(hyst, 0.35);
++        FLAME_DEFAULT(side_hfcap, -8.0);
++        FLAME_DEFAULT(side_kappa_mid, 0.5);
++        FLAME_DEFAULT(air_mono, 0.65);
++        FLAME_DEFAULT(air_target, 0.94);
++        FLAME_DEFAULT(quad_bias, 3.0);
++        FLAME_DEFAULT(short_air, 0.55);
++        FLAME_DEFAULT(c1_fill, 1);
++    } else if (per_channel <= 48) {
++        FLAME_DEFAULT(alpha_band, 0.2410);
++        FLAME_DEFAULT(p, 0.9187);
++        FLAME_DEFAULT(p_hi, 1.3011);
++        FLAME_DEFAULT(hole_lam_cap, 0.006);
++        FLAME_DEFAULT(hole_db, 5.866);
++        FLAME_DEFAULT(hole_p, 1.5);
++        FLAME_DEFAULT(tilt, stereo ? 1.0 : 1.2);
++        FLAME_DEFAULT(hyst, 0.35);
++        FLAME_DEFAULT(side_hfcap, -8.0);
++        FLAME_DEFAULT(side_kappa_mid, 0.35);
++        FLAME_DEFAULT(air_mono, 0.65);
++        FLAME_DEFAULT(air_target, 0.94);
++        FLAME_DEFAULT(quad_bias, 3.0);
++        FLAME_DEFAULT(short_air, 0.55);
++        FLAME_DEFAULT(c1_fill, 1);
++    } else {
++        FLAME_DEFAULT(hf_offset, per_channel <= 64 ? -2.0 : -3.0);
++        FLAME_DEFAULT(fine, 0.001);
++        FLAME_DEFAULT(side_mask, -36.0);
++        FLAME_DEFAULT(side_hfcap, per_channel <= 64 ? -8.0 : 0.0);
++        FLAME_DEFAULT(hole_lam_cap, per_channel <= 64 ? 0.006 : 0.005);
++        if (per_channel <= 64) {
++            FLAME_DEFAULT(alpha_band, 0.29);
++            FLAME_DEFAULT(p, 0.98);
++            FLAME_DEFAULT(p_hi, 1.28);
++            FLAME_DEFAULT(hole_db, 6.0);
++            FLAME_DEFAULT(hole_p, 1.5);
++            FLAME_DEFAULT(hyst, 0.35);
++            FLAME_DEFAULT(tilt, stereo ? 0.6 : 0.8);
++        }
++    }
++#undef FLAME_DEFAULT
++#undef ENCODER_DEFAULT
+ }
+ 
+ /*! The body of \c lame_init_params(), for an instance that is not
+@@ -756,6 +902,9 @@
+         if (!cfg->free_format) /* for non Free Format find the nearest allowed bitrate */
+             gfp->brate = FindNearestBitrate(gfp->brate, cfg->version, gfp->samplerate_out);
+     }
++    if (cfg->vbr == vbr_off && (gfp->flame_podcast || gfp->flame.enabled))
++        apply_podcast_defaults(gfp, cfg->channels_out);
++
+     /* A free format bitrate above MAX_FREE_FORMAT_KBPS is encoded at that limit.
+        A negative one becomes 0, which the check for room in a frame refuses. */
+     if (cfg->free_format)
+@@ -1284,6 +1433,15 @@
  
      cfg->interChRatio = gfp->interChRatio;
      cfg->msfix = gfp->msfix;
@@ -12613,7 +12789,7 @@ diff -ruN a/libmp3lame/lame.c b/libmp3lame/lame.c
      cfg->ATH_offset_db = 0-gfp->ATH_lower_db;
      cfg->ATH_offset_factor = powf(10.f, cfg->ATH_offset_db * 0.1f);
      cfg->ATHcurve = gfp->ATHcurve;
-@@ -2521,6 +2540,9 @@
+@@ -2521,6 +2679,9 @@
      gfc->ov_enc.encoder_padding = end_padding;
      
      frames_left = (samples_to_encode + end_padding) / pcm_samples_per_frame;
@@ -12623,7 +12799,7 @@ diff -ruN a/libmp3lame/lame.c b/libmp3lame/lame.c
      while (frames_left > 0 && imp3 >= 0) {
          int const frame_num = gfc->ov_enc.frame_number;
          int     bunch = mf_needed - esv->mf_size;
-@@ -2829,6 +2851,49 @@
+@@ -2829,6 +2990,49 @@
  
      gfp->attackthre = -1;
      gfp->attackthre_s = -1;
@@ -12674,8 +12850,8 @@ diff -ruN a/libmp3lame/lame.c b/libmp3lame/lame.c
      gfp->scale = 1;
      gfp->scale_left = 1;
 diff -ruN a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
---- a/libmp3lame/lame_global_flags.h	2026-12-13 15:43:09
-+++ b/libmp3lame/lame_global_flags.h	2026-12-13 12:47:35
+--- a/libmp3lame/lame_global_flags.h
++++ b/libmp3lame/lame_global_flags.h
 @@ -1,9 +1,59 @@
 +/*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
@@ -12736,7 +12912,7 @@ diff -ruN a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
  #ifndef lame_internal_flags_defined
  #define lame_internal_flags_defined
  struct lame_internal_flags;
-@@ -153,7 +203,15 @@
+@@ -153,7 +203,29 @@
      float   attackthre;      /* attack threshold for L/R/M channel */
      float   attackthre_s;    /* attack threshold for S channel */
  
@@ -12746,6 +12922,20 @@ diff -ruN a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
 +    int     near_mono_side_reduction;
 +    int     cbr_keep_bit_budget;
 +    flame_params_t flame;
++    int flame_podcast;
++    flame_params_t flame_option_set; /* explicit per-instance overrides, including zero */
++    struct {
++        unsigned cbr_keep_bit_budget : 1;
++        unsigned noise_shaping_amp : 1;
++        unsigned near_mono_side_reduction : 1;
++        unsigned quant_comp : 1;
++        unsigned lowpassfreq : 1;
++        unsigned lowpasswidth : 1;
++        unsigned hf_masking_cap_db : 1;
++        unsigned hf_masking_cap_freq : 1;
++        unsigned attackthre : 1;
++        unsigned msfix : 1;
++    } podcast_option_set;
 +    int     noise_shaping_amp;    /* -1 = from quality */
  
 +
@@ -14035,30 +14225,58 @@ diff -ruN a/libmp3lame/quantize_pvt.h b/libmp3lame/quantize_pvt.h
  
  void    iteration_init(lame_internal_flags * gfc);
 diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
---- a/libmp3lame/set_get.c	2026-12-13 15:43:09
-+++ b/libmp3lame/set_get.c	2026-12-13 12:47:35
-@@ -1,5 +1,10 @@
+--- a/libmp3lame/set_get.c
++++ b/libmp3lame/set_get.c
+@@ -1,4 +1,9 @@
  /* -*- mode: C; mode: fold -*- */
- /*
++/*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
 + * (https://github.com/marcoarment/flame): setters and getters for the
 + * options added to lame.h. See CHANGES.patch.
 + */
-+/*
+ /*
   * set/get functions for lame_global_flags
   *
-  * Copyright (c) 2001-2005 Alexander Leidinger
-@@ -3324,6 +3329,122 @@
+@@ -1646,6 +1651,7 @@
+ lame_set_quant_comp(lame_global_flags * gfp, int quant_type)
+ {
+     if (is_lame_global_flags_valid(gfp)) {
++        gfp->podcast_option_set.quant_comp = 1;
+         gfp->quant_comp = quant_type;
+         return 0;
+     }
+@@ -2233,6 +2239,7 @@
+ lame_set_lowpassfreq(lame_global_flags * gfp, int lowpassfreq)
+ {
+     if (is_lame_global_flags_valid(gfp)) {
++        gfp->podcast_option_set.lowpassfreq = 1;
+         gfp->lowpassfreq = lowpassfreq;
+         return 0;
+     }
+@@ -2274,6 +2281,7 @@
+ lame_set_lowpasswidth(lame_global_flags * gfp, int lowpasswidth)
+ {
+     if (is_lame_global_flags_valid(gfp)) {
++        gfp->podcast_option_set.lowpasswidth = 1;
+         gfp->lowpasswidth = lowpasswidth;
+         return 0;
+     }
+@@ -3323,10 +3331,133 @@
+               does not check the value.
    \return 0 on success. -1 if the instance is not usable.
  */
- int
++int
 +lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
 +{
 +    flame_params_t *p;
 +    if (!is_lame_global_flags_valid(gfp) || !name)
 +        return -1;
++    if (!strcmp(name, "podcast")) {
++        gfp->flame_podcast = value != 0;
++        return 0;
++    }
 +    p = &gfp->flame;
-+#define FLAME_OPT(n, type) if (!strcmp(name, #n)) { p->n = (type) value; return 0; }
++#define FLAME_OPT(n, type) if (!strcmp(name, #n)) { p->n = (type) value; gfp->flame_option_set.n = 1; return 0; }
 +    FLAME_OPT(enabled, int)
 +    FLAME_OPT(lookahead, int)
 +    FLAME_OPT(p, float)
@@ -14127,10 +14345,11 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 +    return -1;
 +}
 +
-+int
+ int
 +lame_set_cbr_keep_bit_budget(lame_global_flags * gfp, int on)
 +{
 +    if (is_lame_global_flags_valid(gfp)) {
++        gfp->podcast_option_set.cbr_keep_bit_budget = 1;
 +        gfp->cbr_keep_bit_budget = on ? 1 : 0;
 +        return 0;
 +    }
@@ -14152,6 +14371,7 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 +    if (is_lame_global_flags_valid(gfp)) {
 +        if (amp < -1 || amp > 3)
 +            return -1;
++        gfp->podcast_option_set.noise_shaping_amp = 1;
 +        gfp->noise_shaping_amp = amp;
 +        return 0;
 +    }
@@ -14171,15 +14391,32 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
  lame_set_short_threshold_lrm(lame_global_flags * gfp, float lrm)
  {
      if (is_lame_global_flags_valid(gfp)) {
-@@ -4335,7 +4456,65 @@
++        gfp->podcast_option_set.attackthre = 1;
+         gfp->attackthre = lrm;
+         return 0;
+     }
+@@ -4293,6 +4424,7 @@
+ {
+     if (is_lame_global_flags_valid(gfp) && double_is_finite(msfix)) {
+         /* default = 0 */
++        gfp->podcast_option_set.msfix = 1;
+         gfp->msfix = msfix;
+     }
  }
- 
- 
+@@ -4331,11 +4463,72 @@
+ {
+     (void) gfp;
+     (void) preset_expopts;
++    return 0;
++}
++
++
 +/* Forecast extensions */
- int
++int
 +lame_set_hf_masking_cap(lame_global_flags * gfp, float dB)
 +{
 +    if (is_lame_global_flags_valid(gfp)) {
++        gfp->podcast_option_set.hf_masking_cap_db = 1;
 +        gfp->hf_masking_cap_db = (dB < 0) ? dB : 0;
 +        return 0;
 +    }
@@ -14192,19 +14429,20 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 +    if (is_lame_global_flags_valid(gfp)) {
 +        return gfp->hf_masking_cap_db;
 +    }
-+    return 0;
-+}
-+
+     return 0;
+ }
+ 
 +int
 +lame_set_hf_masking_cap_freq(lame_global_flags * gfp, float hz)
 +{
 +    if (is_lame_global_flags_valid(gfp)) {
++        gfp->podcast_option_set.hf_masking_cap_freq = 1;
 +        gfp->hf_masking_cap_freq = hz;
 +        return 0;
 +    }
 +    return -1;
 +}
-+
+ 
 +float
 +lame_get_hf_masking_cap_freq(const lame_global_flags * gfp)
 +{
@@ -14214,10 +14452,11 @@ diff -ruN a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 +    return 0;
 +}
 +
-+int
+ int
 +lame_set_near_mono_side_reduction(lame_global_flags * gfp, int on)
 +{
 +    if (is_lame_global_flags_valid(gfp)) {
++        gfp->podcast_option_set.near_mono_side_reduction = 1;
 +        gfp->near_mono_side_reduction = on ? 1 : 0;
 +        return 0;
 +    }

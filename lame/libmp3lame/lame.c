@@ -612,6 +612,142 @@ lame_init_params(lame_global_flags * gfp)
     return ret;
 }
 
+/* Resolve the shared CBR preset after channels and bitrate have been selected,
+ * before LAME chooses its lowpass, sample rate and psychoacoustic settings. */
+static void
+apply_podcast_defaults(lame_global_flags *gfp, int channels)
+{
+    int const bitrate = gfp->brate;
+    int const stereo = channels == 2;
+    int const per_channel = bitrate / channels;
+    int rate = gfp->samplerate_out;
+    if (!rate && (gfp->samplerate_in == 44100 || gfp->samplerate_in == 48000 ||
+                  gfp->samplerate_in == 32000))
+        rate = gfp->samplerate_out = gfp->samplerate_in;
+    if (gfp->quality < 0)
+        gfp->quality = 2;
+
+#define ENCODER_DEFAULT(field, value) do { if (!gfp->podcast_option_set.field) gfp->field = (value); } while (0)
+#define FLAME_DEFAULT(field, value) do { if (!gfp->flame_option_set.field) gfp->flame.field = (value); } while (0)
+    ENCODER_DEFAULT(cbr_keep_bit_budget, 1);
+    ENCODER_DEFAULT(noise_shaping_amp, 1);
+    if (stereo)
+        ENCODER_DEFAULT(near_mono_side_reduction, 1);
+    if (rate != 44100 && rate != 48000)
+        return;
+    if (stereo && bitrate >= 128)
+        ENCODER_DEFAULT(quant_comp, 3);
+    if (per_channel <= 64) {
+        ENCODER_DEFAULT(lowpassfreq, per_channel < 40 ? 17500 : per_channel < 48 ? 18500 : 20000);
+        ENCODER_DEFAULT(lowpasswidth, 2000);
+        ENCODER_DEFAULT(hf_masking_cap_freq, 3000);
+        ENCODER_DEFAULT(attackthre, per_channel < 56 ? 15 : per_channel < 64 ? 8 : 6);
+    }
+    if (per_channel > 160 || (gfp->flame_option_set.enabled && !gfp->flame.enabled))
+        return;
+    ENCODER_DEFAULT(hf_masking_cap_db, per_channel <= 64 ? -12 : -9);
+    ENCODER_DEFAULT(msfix, 0);
+    FLAME_DEFAULT(enabled, 1);
+    FLAME_DEFAULT(lookahead, LAME_FLAME_LOOKAHEAD_FRAMES);
+    FLAME_DEFAULT(rdoq, 1);
+    FLAME_DEFAULT(sf_polish, 2);
+    FLAME_DEFAULT(short_rdoq, 1);
+    FLAME_DEFAULT(scfsi_polish, 1);
+    FLAME_DEFAULT(start_stop_fold, 1);
+    FLAME_DEFAULT(mixed_blocks, 1);
+    FLAME_DEFAULT(side_kappa, 0.0);
+    FLAME_DEFAULT(mask_tonal, 8.0);
+    FLAME_DEFAULT(w3_scale, -1.0);
+
+    if (stereo && (bitrate == 64 || bitrate == 80))
+        FLAME_DEFAULT(stereo_air, 1);
+
+    if (per_channel <= 24) {
+        FLAME_DEFAULT(alpha, 0.25);
+        FLAME_DEFAULT(p, 0.93);
+        FLAME_DEFAULT(p_hi, 1.29);
+        FLAME_DEFAULT(hyst, 0.35);
+        FLAME_DEFAULT(tilt, 1.6);
+        FLAME_DEFAULT(hole_lam_cap, 0.006);
+        FLAME_DEFAULT(side_hfcap, -9.0);
+        FLAME_DEFAULT(side_kappa_mid, 0.5);
+        FLAME_DEFAULT(side_mask, -24.0);
+        FLAME_DEFAULT(air_mono, 0.75);
+        FLAME_DEFAULT(air_target, 0.95);
+        FLAME_DEFAULT(quad_bias, 3.0);
+        FLAME_DEFAULT(short_air, 0.55);
+        FLAME_DEFAULT(c1_fill, 1);
+    } else if (per_channel <= 32) {
+        FLAME_DEFAULT(alpha, 0.30);
+        FLAME_DEFAULT(alpha_band, 0.2262);
+        FLAME_DEFAULT(p, 0.9138);
+        FLAME_DEFAULT(p_hi, 1.3600);
+        FLAME_DEFAULT(kappa, 0.9800);
+        FLAME_DEFAULT(hole_lam_cap, 0.006);
+        FLAME_DEFAULT(hole_db, 5.776);
+        FLAME_DEFAULT(hole_p, 1.5);
+        FLAME_DEFAULT(tilt, 1.5);
+        FLAME_DEFAULT(hyst, 0.35);
+        FLAME_DEFAULT(side_hfcap, -9.0);
+        FLAME_DEFAULT(side_kappa_mid, 0.5);
+        FLAME_DEFAULT(air_mono, 0.75);
+        FLAME_DEFAULT(air_target, 0.95);
+        FLAME_DEFAULT(quad_bias, 3.0);
+        FLAME_DEFAULT(short_air, 0.55);
+        FLAME_DEFAULT(c1_fill, 1);
+    } else if (per_channel <= 40) {
+        FLAME_DEFAULT(alpha, 0.35);
+        FLAME_DEFAULT(alpha_band, 0.2511);
+        FLAME_DEFAULT(p, 0.9193);
+        FLAME_DEFAULT(p_hi, 1.2874);
+        FLAME_DEFAULT(hole_lam_cap, 0.006);
+        FLAME_DEFAULT(hole_db, 5.776);
+        FLAME_DEFAULT(hole_p, 1.5);
+        FLAME_DEFAULT(tilt, 1.2);
+        FLAME_DEFAULT(hyst, 0.35);
+        FLAME_DEFAULT(side_hfcap, -8.0);
+        FLAME_DEFAULT(side_kappa_mid, 0.5);
+        FLAME_DEFAULT(air_mono, 0.65);
+        FLAME_DEFAULT(air_target, 0.94);
+        FLAME_DEFAULT(quad_bias, 3.0);
+        FLAME_DEFAULT(short_air, 0.55);
+        FLAME_DEFAULT(c1_fill, 1);
+    } else if (per_channel <= 48) {
+        FLAME_DEFAULT(alpha_band, 0.2410);
+        FLAME_DEFAULT(p, 0.9187);
+        FLAME_DEFAULT(p_hi, 1.3011);
+        FLAME_DEFAULT(hole_lam_cap, 0.006);
+        FLAME_DEFAULT(hole_db, 5.866);
+        FLAME_DEFAULT(hole_p, 1.5);
+        FLAME_DEFAULT(tilt, stereo ? 1.0 : 1.2);
+        FLAME_DEFAULT(hyst, 0.35);
+        FLAME_DEFAULT(side_hfcap, -8.0);
+        FLAME_DEFAULT(side_kappa_mid, 0.35);
+        FLAME_DEFAULT(air_mono, 0.65);
+        FLAME_DEFAULT(air_target, 0.94);
+        FLAME_DEFAULT(quad_bias, 3.0);
+        FLAME_DEFAULT(short_air, 0.55);
+        FLAME_DEFAULT(c1_fill, 1);
+    } else {
+        FLAME_DEFAULT(hf_offset, per_channel <= 64 ? -2.0 : -3.0);
+        FLAME_DEFAULT(fine, 0.001);
+        FLAME_DEFAULT(side_mask, -36.0);
+        FLAME_DEFAULT(side_hfcap, per_channel <= 64 ? -8.0 : 0.0);
+        FLAME_DEFAULT(hole_lam_cap, per_channel <= 64 ? 0.006 : 0.005);
+        if (per_channel <= 64) {
+            FLAME_DEFAULT(alpha_band, 0.29);
+            FLAME_DEFAULT(p, 0.98);
+            FLAME_DEFAULT(p_hi, 1.28);
+            FLAME_DEFAULT(hole_db, 6.0);
+            FLAME_DEFAULT(hole_p, 1.5);
+            FLAME_DEFAULT(hyst, 0.35);
+            FLAME_DEFAULT(tilt, stereo ? 0.6 : 0.8);
+        }
+    }
+#undef FLAME_DEFAULT
+#undef ENCODER_DEFAULT
+}
+
 /*! The body of \c lame_init_params(), for an instance that is not
     initialized yet. */
 /*!
@@ -766,6 +902,9 @@ init_params(lame_global_flags * gfp)
         if (!cfg->free_format) /* for non Free Format find the nearest allowed bitrate */
             gfp->brate = FindNearestBitrate(gfp->brate, cfg->version, gfp->samplerate_out);
     }
+    if (cfg->vbr == vbr_off && (gfp->flame_podcast || gfp->flame.enabled))
+        apply_podcast_defaults(gfp, cfg->channels_out);
+
     /* A free format bitrate above MAX_FREE_FORMAT_KBPS is encoded at that limit.
        A negative one becomes 0, which the check for room in a frame refuses. */
     if (cfg->free_format)
