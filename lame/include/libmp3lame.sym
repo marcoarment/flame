@@ -121,6 +121,7 @@ lame_get_ATHtype
 lame_set_ATHlower
 lame_set_short_threshold_lrm
 lame_set_flame_option
+lame_get_podcast_samplerate
 lame_get_short_threshold_lrm
 lame_set_cbr_keep_bit_budget
 lame_get_cbr_keep_bit_budget

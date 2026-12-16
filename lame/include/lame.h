@@ -690,6 +690,9 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  */
 /* "podcast" = 1 selects the bitrate/channel preset during lame_init_params. */
 #define LAME_FLAME_LOOKAHEAD_FRAMES 48
+/* Automatic output rate for a FLAME podcast CBR encode, or 0 for LAME's
+   normal rate selection. An explicit output rate takes precedence. */
+int CDECL lame_get_podcast_samplerate(int input_rate, int channels, int bitrate);
 int CDECL lame_set_flame_option(lame_global_flags *, const char *name, double value);
 int CDECL lame_set_short_threshold_lrm(lame_global_flags *, float);
 float CDECL lame_get_short_threshold_lrm(const lame_global_flags *);

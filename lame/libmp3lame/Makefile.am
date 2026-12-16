@@ -90,6 +90,7 @@ noinst_HEADERS= \
 	psymodel.h \
 	quantize.h  \
 	quantize_pvt.h \
+	podcast_kernel.h \
 	flame_quant.h \
 	reservoir.h \
 	set_get.h \

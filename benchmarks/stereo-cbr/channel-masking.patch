@@ -1,0 +1,43 @@
+--- a/lame/libmp3lame/flame_quant.h
++++ b/lame/libmp3lame/flame_quant.h
+@@ -4158,9 +4158,17 @@
+     u->start[u->nb] = j;
+     }
+ 
++    /* Experimental 64 kbps loss weights, with a smaller adjustment for
++       the side channel to preserve the stereo image. */
++    int const use_channel_mask = cfg->vbr == vbr_off && cfg->channels_out == 2
++        && cfg->avg_bitrate == 64 && fp->alpha_band >= 0.0f;
++    float const amount = use_channel_mask ? (is_side ? 0.48f : 0.65f) : 0.0f;
++    float const frame_alpha = fp->alpha + 0.145f * amount;
++    float const band_alpha = fp->alpha_band - 0.026f * amount;
++
+     /* Optional decoupled inter-frame vs intra-frame alpha reference scale */
+     float   xmin_ref_pow = 1.0f;
+-    if (!extend && fp->alpha_band >= 0.0f && fp->alpha != fp->alpha_band) {
++    if (!extend && band_alpha >= 0.0f && frame_alpha != band_alpha) {
+         double  sw = 0.0, sl = 0.0;
+         for (b = 0; b < u->nb; b++) {
+             float const wb = use_gm ? gm->wz[b] : 1.0f;
+@@ -4170,7 +4178,7 @@
+             }
+         }
+         if (sw > 0.0)
+-            xmin_ref_pow = (float) exp((fp->alpha - fp->alpha_band) * (sl / sw));
++            xmin_ref_pow = (float) exp((frame_alpha - band_alpha) * (sl / sw));
+     }
+ 
+     for (b = 0; b < u->nb; b++) {
+@@ -4181,9 +4189,9 @@
+         float   en = 0, mxp = 0, fc;
+         float const xmin = extend ? u->xmin[b] : l3_xmin[b];
+         float const xa = extend ? u->xa[b]
+-            : ((fp->alpha_band >= 0.0f)
+-                ? (xmin_ref_pow * ((fp->alpha_band != 0.0f) ? fq_fast_powf(xmin, fp->alpha_band) : 1.0f))
+-                : ((fp->alpha != 0.0f) ? fq_fast_powf(xmin, fp->alpha) : 1.0f));
++            : ((band_alpha >= 0.0f)
++                ? (xmin_ref_pow * ((band_alpha != 0.0f) ? fq_fast_powf(xmin, band_alpha) : 1.0f))
++                : ((frame_alpha != 0.0f) ? fq_fast_powf(xmin, frame_alpha) : 1.0f));
+         float   inv_xmin, inv_en, wxa, kn_b;
+         float const p_base = (extend ? u->p_lo_b[b]
+             : ((use_gm && (gm->mus_active || gm->u_active) && !u->is_short && !is_side)

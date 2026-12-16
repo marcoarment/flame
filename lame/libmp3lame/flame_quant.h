@@ -11732,7 +11732,9 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                                     st->ema_le_fast = 0.82f * st->ema_le_fast + 0.18f * mean_le;
                                 }
                                 u_ctx[0] = Min(Max(((float) f->mean_bits / (1.0f + stereo_t_env) - 1671.0f) * (1.0f / 600.0f), -2.0f), 2.5f);
-                                u_ctx[1] = ((float) cfg->samplerate_out - 44100.0f) * (1.0f / 3900.0f);
+                                /* The model was trained at 44.1 and 48 kHz. */
+                                u_ctx[1] = (cfg->samplerate_out == 32000 && cfg->channels_out == 2 && cfg->avg_bitrate == 64)
+                                    ? 0.0f : ((float) cfg->samplerate_out - 44100.0f) * (1.0f / 3900.0f);
                                 u_ctx[2] = (cfg->channels_out == 1) ? 1.0f : 0.0f;
                                 u_ctx[3] = Min(Max((mean_le - st->ema_le) * 0.125f, -2.0f), 2.0f);
                                 u_ctx[4] = Min(Max((fq_fast_log2f(e_pres + 1e-12f) - ltot) * 0.1f, -2.0f), 1.0f);
@@ -12094,8 +12096,35 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
     gfc->ov_enc.padding = f->padding;
     (void) ResvFrameBegin(gfc, &mean_bits);
     budget = fq_plan(st, gfc->sv_enc.ResvSize, gfc->sv_enc.ResvMax);
-    bits = fq_frame_solve(gfc, &st->p, &st->sc, f, budget, st->Vfut, st->r0, st->rcap0,
-                          &st->est_b_ratio, &st->rdoq_D_ratio, &l2_used, &D_used);
+    {
+        float const previous_est = st->est_b_ratio;
+        float const previous_rdoq = st->rdoq_D_ratio;
+        int const available = f->mean_bits + 8 * st->r0;
+        bits = fq_frame_solve(gfc, &st->p, &st->sc, f, budget, st->Vfut, st->r0, st->rcap0,
+                              &st->est_b_ratio, &st->rdoq_D_ratio, &l2_used, &D_used);
+        /* mpg123 reads ahead while decoding Huffman codes. If a tiny final
+           granule begins in the last few bytes of the physical frame, some
+           decoders discard PCM even though the declared codes fit. */
+        if (cfg->vbr == vbr_off && cfg->channels_out == 2
+            && (cfg->avg_bitrate == 64 || cfg->avg_bitrate == 80) && available - bits < 32) {
+            int last_granule_bits = 0;
+            for (gr = cfg->mode_gr - 1; gr >= 0 && last_granule_bits == 0; --gr)
+                for (ch = cfg->channels_out - 1; ch >= 0 && last_granule_bits == 0; --ch) {
+                    gr_info const *gi = &f->tt[gr][ch];
+                    last_granule_bits = gi->huffman.part2_3_length + gi->quant.part2_length;
+                }
+            if (last_granule_bits > 0 && available - bits + last_granule_bits < 32) {
+                /* Retry with four fewer bytes available. Offset the value
+                   curve so each physical reservoir level keeps its cost. */
+                int const offset = Min(4, st->rcap0);
+                st->est_b_ratio = previous_est;
+                st->rdoq_D_ratio = previous_rdoq;
+                bits = fq_frame_solve(gfc, &st->p, &st->sc, f, budget, st->Vfut + offset,
+                                      st->r0 - 4, st->rcap0 - offset,
+                                      &st->est_b_ratio, &st->rdoq_D_ratio, &l2_used, &D_used);
+            }
+        }
+    }
     if (st->p.hyst != 0.0f || st->p.nn_scale > 0.0f) {
         int const last_gr = cfg->mode_gr - 1;
         for (ch = 0; ch < cfg->channels_out; ch++) {
