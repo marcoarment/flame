@@ -1,6 +1,6 @@
 /* -*- mode: C; mode: fold -*- */
 /*
- * Modified on 2026-12-04, 2026-12-05, 2026-12-11, and 2026-12-12 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-11, 2026-12-12 and 2026-12-16 for FLAME
  * (https://github.com/marcoarment/flame): defaults and setup of the options
  * added to lame.h; the flush also pushes out the frames still in FLAME's
  * queue. See CHANGES.patch.
@@ -638,8 +638,17 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
     if (stereo && bitrate >= 128)
         ENCODER_DEFAULT(quant_comp, 3);
     if (per_channel <= 64) {
-        ENCODER_DEFAULT(lowpassfreq, per_channel < 40 ? 17500 : per_channel < 48 ? 18500 : 20000);
-        ENCODER_DEFAULT(lowpasswidth, 2000);
+        int const high_profile = rate == 44100 && stereo && (bitrate == 64 || bitrate == 80)
+            && (!gfp->flame_option_set.enabled || gfp->flame.enabled)
+            && (!gfp->flame_option_set.stereo_air || gfp->flame.stereo_air);
+        if (high_profile) {
+            ENCODER_DEFAULT(lowpassfreq, bitrate == 64 ? 18500 : 19000);
+            ENCODER_DEFAULT(lowpasswidth, 1000);
+        }
+        else {
+            ENCODER_DEFAULT(lowpassfreq, per_channel < 40 ? 17500 : per_channel < 48 ? 18500 : 20000);
+            ENCODER_DEFAULT(lowpasswidth, 2000);
+        }
         ENCODER_DEFAULT(hf_masking_cap_freq, 3000);
         ENCODER_DEFAULT(attackthre, per_channel < 56 ? 15 : per_channel < 64 ? 8 : 6);
     }

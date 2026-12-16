@@ -10,9 +10,15 @@ FLAME's modifications, and most of this README, were entirely AI-written.
 
 ## Benchmarks
 
-The shared 64 kbps stereo preset keeps 44.1 and 48 kHz sources at their input rate. [Stereo CBR experiments and decoder regression results](benchmarks/stereo-cbr/README.md)
+The shared stereo CBR preset keeps 44.1 and 48 kHz sources at their input rate. [Stereo CBR experiments and decoder regression results](benchmarks/stereo-cbr/README.md)
 
-### 64 and 80 kbps stereo update
+### High at 44.1 kHz stereo
+
+At 64 and 80 kbps the 44.1 kHz preset uses High, selected in listening tests. It concentrates diffuse treble energy on stronger MDCT coefficients, protects the midrange and increases the weight of bands above 12 kHz, especially in the stereo side channel. The requested low-pass cutoffs are 18.5 and 19 kHz respectively, with a 1 kHz transition. The CLI and library apply these settings automatically. Explicit filter settings take precedence.
+
+The shared preset reproduced all 136 High comparison files byte for byte across 68 clips at both bitrates. The measurements below predate High.
+
+### Earlier stereo air update
 
 Forecast enables `stereo_air=1` at 64 and 80 kbps stereo CBR. The quantizer starts its diffuse-band energy model at long scalefactor band 14 and applies it to the stereo side channel. This helps retain the width of cymbals and other diffuse sounds at low bitrates.
 
