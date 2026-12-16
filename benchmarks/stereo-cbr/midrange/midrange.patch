@@ -1,0 +1,146 @@
+--- a/lame/libmp3lame/flame_quant.h
++++ b/lame/libmp3lame/flame_quant.h
+@@ -12008,6 +12008,131 @@
+     f->built = 1;
+ }
+ 
++/* For normal M/S blocks, exchange bits between independent Huffman words
++   inside long bands 6..14 (919..5130 Hz at 44.1 kHz). Both endpoints stay
++   in the same granule/channel. No region, scalefactor or length changes. */
++static inline float
++fq_midrange_step(const gr_info *gi, int b)
++{
++    int const sf = gi->quant.scalefac[b] + (gi->quant.preflag ? pretab[b] : 0);
++    int const s = gi->quant.global_gain - (2 << gi->quant.scalefac_scale) * sf;
++    return fq_step[Max(-FQ_SOFF, s) + FQ_SOFF];
++}
++
++static void
++fq_midrange_channel(fq_unit const *u, fq_unit const *other, gr_info *gi, gr_info const *go)
++{
++    enum { limit = 6 };
++    struct move { int line, word, value; float gain; } best[2 * limit + 1];
++    int *const ix = gi->quant.l3_enc;
++    int const bv = gi->huffman.big_values, end = gi->huffman.count1;
++    int const r = gi->huffman.region0_count + 1;
++    int const c1 = gi->huffman.count1table_select + 32;
++    int i, b, t;
++
++    for (i = 0; i <= 2 * limit; ++i)
++        best[i].gain = -FQ_BIG;
++    for (b = 6; b <= 14; ++b) {
++        int const lo = u->start[b], hi = u->start[b + 1];
++        int const tbl = gi->huffman.table_select[(b >= r) + (b >= r + gi->huffman.region1_count + 1)];
++        int const top = fq_tbl_max(tbl);
++        float const e = u->en[b], total = e + other->en[b];
++        float const step = fq_midrange_step(gi, b), step2 = fq_midrange_step(go, b);
++        float xy = 0.0f, power = 0.0f, coupling, weight;
++
++        if (lo >= end)
++            break;
++        if (e <= 1e-18f)
++            continue;
++        for (i = lo; i < hi; ++i) {
++            xy += gi->granule.xr[i] * go->granule.xr[i];
++            power += pow43[ix[i]] * pow43[ix[i]];
++        }
++        power *= step * step;
++        /* 2<M,S>/(|M|^2+|S|^2) is the original L/R power imbalance.
++           Bias the squared error toward the quieter ear, using the signed
++           reconstruction error of the other component. */
++        coupling = 0.36f * (2.0f * xy / total);
++        weight = sqrtf((hi - lo) / total);
++        for (i = lo; i < Min(hi, end); ++i) {
++            int const old = ix[i], peer = ix[i ^ 1];
++            float const x = gi->granule.xr[i], y = go->granule.xr[i];
++            float const q = pow43[old] * step;
++            float const err = copysignf(pow43[go->quant.l3_enc[i]] * step2, y) - y;
++            float const target = fabsf(x) + coupling * copysignf(1.0f, x) * err;
++            int const word = i < bv ? (i & ~1) : bv + ((i - bv) & ~3);
++            int const cap = i < bv ? top : 1;
++            int before, pat = 0, j;
++
++            if (i < bv)
++                before = (i & 1) ? fq_pair_bits(tbl, peer, old) : fq_pair_bits(tbl, old, peer);
++            else {
++                pat = 8 * ix[word] + 4 * ix[word + 1] + 2 * ix[word + 2] + ix[word + 3];
++                before = ht[c1].hlen[pat];
++            }
++            for (j = old - 1; j <= old + 1; j += 2) {
++                int after, slot;
++                float a, power_new, gain;
++                if (j < 0 || j > cap)
++                    continue;
++                a = pow43[j] * step;
++                power_new = power + (a - q) * (a + q);
++                gain = (a - q) * (2.0f * target - a - q)
++                    + 0.06f * (fabsf(power - e) - fabsf(power_new - e));
++                if (!j && power_new < 0.6f * e)
++                    gain -= 0.16f * q * q;
++                gain *= weight;
++                if (i < bv)
++                    after = (i & 1) ? fq_pair_bits(tbl, peer, j) : fq_pair_bits(tbl, j, peer);
++                else
++                    after = ht[c1].hlen[pat ^ (8 >> (i - word))];
++                slot = limit + after - before;
++                if (slot >= 0 && slot <= 2 * limit && gain > best[slot].gain) {
++                    best[slot].gain = gain;
++                    best[slot].word = word;
++                    best[slot].line = i;
++                    best[slot].value = j;
++                }
++            }
++        }
++    }
++
++    /* Take one free improvement, then match -t and +t bit changes.
++       Any other proposal touching an edited codeword has a stale cost. */
++    for (t = 0; t <= limit; ++t) {
++        struct move const *a = &best[limit - t], *d = &best[limit + t];
++        if (a->gain + d->gain <= 0.0f || (t && a->word == d->word))
++            continue;
++        ix[a->line] = a->value;
++        ix[d->line] = d->value;
++        for (i = 0; i <= 2 * limit; ++i)
++            if (best[i].gain > -FQ_BIG && (best[i].word == a->word || best[i].word == d->word))
++                best[i].gain = -FQ_BIG;
++    }
++}
++
++static void
++fq_midrange_refine(fq_frame *f, int gr)
++{
++    fq_unit const *m = &f->units[2 * gr], *s = m + 1;
++    gr_info *mid = &f->tt[gr][0], *side = &f->tt[gr][1];
++    float em = 0.0f, es = 0.0f;
++    int b;
++    if (!m->active || !s->active || m->nsf < 15 || s->nsf < 15 || m->stereo_t_u < 0.15f
++        || mid->granule.block_type != NORM_TYPE || side->granule.block_type != NORM_TYPE)
++        return;
++    for (b = 6; b <= 14; ++b) {
++        em += m->en[b];
++        es += s->en[b];
++    }
++    /* Reject silence and near-mono passages even when the smoothed
++       stereo detector still sees music or is responding to dither. */
++    if (Min(em, es) < Max(1e-8f, 0.005f * Max(em, es)))
++        return;
++    fq_midrange_channel(m, s, mid, side);
++    fq_midrange_channel(s, m, side, mid);
++}
++
+ static void
+ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
+ {
+@@ -12220,6 +12345,11 @@
+         }
+         st->prev_coded_ok = 1;
+     }
++    /* Final changes preserve all bit counts and leave lookahead history alone. */
++    if (fq_high_profile(gfc) && cfg->avg_bitrate == 64 && st->p.scfsi
++        && f->mode_ext == MPG_MD_MS_LR)
++        for (gr = 0; gr < 2; ++gr)
++            fq_midrange_refine(f, gr);
+     st->l2_last = l2_used;
+     if ((st->nout < 8 || (st->nout & 3) == 0) && bits > 0 && D_used > 0.0f) {
+         float   lam_u = (float) pow(2.0, l2_used), pb_u, pD_u;

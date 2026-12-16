@@ -1,0 +1,327 @@
+--- a/lame/libmp3lame/flame_quant.h
++++ b/lame/libmp3lame/flame_quant.h
+@@ -258,15 +258,31 @@
+ #endif
+ }
+ 
++/* Experimental 44.1 kHz stereo profile. Respect explicit stereo_air opt-out. */
++static inline int
++fq_texture_enabled(const lame_internal_flags *gfc)
++{
++    const SessionConfig_t *cfg = &gfc->cfg;
++    return cfg->flame.stereo_air && cfg->channels_out == 2 && cfg->vbr == vbr_off
++        && cfg->samplerate_out == 44100 && (cfg->avg_bitrate == 64 || cfg->avg_bitrate == 80);
++}
++
+ /* Tonality-weighted hybrid waveform + spectral-envelope distortion for diffuse HF bands */
+ static inline float
+-fq_eff_noise_m(float noise_l2, float eq, float en, float sqrt_en, float env_beta)
++fq_eff_noise_m(const lame_internal_flags *gfc, float noise_l2, float eq, float en, float sqrt_en, float env_beta)
+ {
+     if (env_beta <= 0.0f || en <= 0.0f)
+         return noise_l2;
+     {
+         float const d = sqrt_en - sqrtf(Max(0.0f, eq));
+         float const n_env = d * d * (eq > en ? 2.5f : 1.0f);
++        /* A quadratic envelope penalty has almost no slope just below
++           the target. Charge a linear amplitude deficit there, keeping
++           the same cost for silence and the original overshoot penalty. */
++        if (fq_texture_enabled(gfc) && d > 0.0f) {
++            float const deficit = n_env + 0.72f * (d * sqrt_en - n_env);
++            return (1.0f - env_beta) * noise_l2 + env_beta * deficit;
++        }
+         return (1.0f - env_beta) * noise_l2 + env_beta * n_env;
+     }
+ }
+@@ -4338,6 +4354,23 @@
+             if (eb_mid > env_beta_b) env_beta_b = eb_mid;
+         }
+         }
++        if (fq_texture_enabled(gfc) && en > 1e-20f && n >= 4) {
++            /* Use all lines to estimate occupancy. A single peak over a
++               diffuse background should not turn off envelope coding. */
++            float mass = 0.0f;
++            float density, blend, start_hz, center_hz;
++            int const short_band = u->is_short && b >= u->nl;
++            for (i = 0; i < n; ++i)
++                mass += ax[i];
++            density = Min(1.0f, Max(0.0f, (mass * mass / (n * en) - 0.18f) * 2.2f));
++            start_hz = short_band ? gfc->scalefac_band.s[u->sfb_smin + (b - u->nl) / 3] * hz_s
++                                  : u->start[b] * hz_l;
++            center_hz = start_hz + 0.5f * n * (short_band ? hz_s : hz_l);
++            blend = (0.2f + (is_side ? 0.60f : 0.54f) * density) * Min(1.0f, center_hz / 5000.0f);
++            env_beta_b = Max(env_beta_b, blend);
++            u->w[b] *= (is_side ? 1.10f : 1.0f)
++                * (1.0f + 0.16f * Min(1.0f, Max(0.0f, (center_hz - 6500.0f) / 5000.0f)));
++        }
+         u->env_beta[b] = env_beta_b;
+         u->sqrt_en[b] = sqrt_en_b;
+         u->p_lo_b[b] = p_base;
+@@ -4448,7 +4481,7 @@
+                 }
+                 if (b0 >= FQ_NONE)
+                     break;
+-                n0_buf[cnt0] = fq_eff_noise_m(noise0, eq0, en, sqrt_en_b, env_beta_b);
++                n0_buf[cnt0] = fq_eff_noise_m(gfc, noise0, eq0, en, sqrt_en_b, env_beta_b);
+                 eq0_buf[cnt0] = eq0;
+                 fb0_buf[cnt0] = (float) b0;
+                 cnt0++;
+@@ -4463,7 +4496,7 @@
+                             float const na = fq_noise_band_ax_mx(ax, ix2, n, s, mxv[0], &ea);
+                             int const vc = v_cnt[1]++;
+                             v_idx[1][vc] = k;
+-                            v_n[1][vc] = fq_eff_noise_m(na, ea, en, sqrt_en_b, env_beta_b);
++                            v_n[1][vc] = fq_eff_noise_m(gfc, na, ea, en, sqrt_en_b, env_beta_b);
+                             v_eq[1][vc] = ea;
+                             v_fb[1][vc] = (float) fq_band_bits(gfc, ix2, n, mxv[0]);
+                             v2_ok = 1;
+@@ -4484,7 +4517,7 @@
+                         if (mxv[0] > 0 && !same[0]) {
+                             int const vc = v_cnt[1]++;
+                             v_idx[1][vc] = k;
+-                            v_n[1][vc] = fq_eff_noise_m(na, ea, en, sqrt_en_b, env_beta_b);
++                            v_n[1][vc] = fq_eff_noise_m(gfc, na, ea, en, sqrt_en_b, env_beta_b);
+                             v_eq[1][vc] = ea;
+                             v_fb[1][vc] = (float) ((b_dz >= 0) ? b_dz : fq_band_bits(gfc, ix2, n, mxv[0]));
+                         }
+@@ -4509,7 +4542,7 @@
+                         if (mx_c1 == 1) {
+                             int const vc = v_cnt[2]++;
+                             v_idx[2][vc] = k;
+-                            v_n[2][vc] = fq_eff_noise_m(na_c1, ea_c1, en, sqrt_en_b, env_beta_b);
++                            v_n[2][vc] = fq_eff_noise_m(gfc, na_c1, ea_c1, en, sqrt_en_b, env_beta_b);
+                             v_eq[2][vc] = ea_c1;
+                             v_fb[2][vc] = (float) fq_band_bits_rzero(gfc, ix, n, 1, (b >= u->last_active_b));
+                         }
+@@ -7282,7 +7315,7 @@
+                 ax_arr[i] = fabsf(xr[i]);
+             noise[b] = fq_noise_band_ax_mx(ax_arr + st_b, ix + st_b, nb_w, s, mx_b, &eq[b]);
+         }
+-        dist[b] = fq_dist_fast(u->p_lo_b[b], u->p_hi_b[b], u->wxa[b], fq_eff_noise_m(noise[b], eq[b], u->en[b], u->sqrt_en[b], u->env_beta[b]), u->inv_xmin[b]);
++        dist[b] = fq_dist_fast(u->p_lo_b[b], u->p_hi_b[b], u->wxa[b], fq_eff_noise_m(gfc, noise[b], eq[b], u->en[b], u->sqrt_en[b], u->env_beta[b]), u->inv_xmin[b]);
+         pen[b] = has_pen[b] ? fq_hole_pen_fast(u->kn[b], hole_p, h_scale, h_floor, eq[b], u->en[b], u->inv_en[b]) : 0.0f;
+         if (convex_ok)
+             dD_dn[b] = (noise[b] > 0.0f) ? (((p_hi_u > 0.0f && noise[b] > u->xmin[b]) ? p_hi_u : p_base) * dist[b] / noise[b]) : 0.0f;
+@@ -7535,7 +7568,7 @@
+                     nn = Max(0.0f, noise[bb] + dnoise);
+                     ne = Max(0.0f, eq[bb] + deq);
+                 }
+-                nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                 np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                 dJ = (nd - dist[bb]) + lpks * (np - pen[bb]) + lambda * (float) db;
+                 if (dJ < -1e-7f) {
+@@ -7593,7 +7626,7 @@
+                                 int const bb = b_chg[k_l];
+                                 float const nn = Max(0.0f, noise[bb] + dn_b[k_l]);
+                                 float const ne = Max(0.0f, eq[bb] + de_b[k_l]);
+-                                float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                                float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                                 float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                 dD_s += nd - dist[bb];
+                                 dP_s += np - pen[bb];
+@@ -7624,7 +7657,7 @@
+                         }
+                         for (k_l = 0; k_l < nb_chg; k_l++) {
+                             int const bb = b_chg[k_l];
+-                            float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(noise[bb], eq[bb], u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                            float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, noise[bb], eq[bb], u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                             float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, eq[bb], u->en[bb], u->inv_en[bb]) : 0.0f;
+                             tot_D += nd - dist[bb];
+                             tot_pen += np - pen[bb];
+@@ -7682,7 +7715,7 @@
+                     int const bb = b_chg[k_l];
+                     float const nn = Max(0.0f, noise[bb] + dn_b[k_l]);
+                     float const ne = Max(0.0f, eq[bb] + de_b[k_l]);
+-                    float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                    float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                     float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                     dD_s += nd - dist[bb];
+                     dP_s += np - pen[bb];
+@@ -7712,7 +7745,7 @@
+                 }
+                 for (k_l = 0; k_l < nb_chg; k_l++) {
+                     int const bb = b_chg[k_l];
+-                    float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(noise[bb], eq[bb], u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                    float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, noise[bb], eq[bb], u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                     float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, eq[bb], u->en[bb], u->inv_en[bb]) : 0.0f;
+                     tot_D += nd - dist[bb];
+                     tot_pen += np - pen[bb];
+@@ -7755,7 +7788,7 @@
+             }
+             for (lane = 0; lane < nb_chg; lane++) {
+                 int const bb = b_chg[lane];
+-                float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(tnoise[bb], teq[bb], u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, tnoise[bb], teq[bb], u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                 float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, teq[bb], u->en[bb], u->inv_en[bb]) : 0.0f;
+                 acc_dD += nd - tdist[bb];
+                 acc_dpen += np - tpen[bb];
+@@ -7776,7 +7809,7 @@
+                     float const qv = pow43[ix[i]] * step[bb];
+                     float const nn = Max(0.0f, noise[bb] + ax * ax - (ax - qv) * (ax - qv));
+                     float const ne = Max(0.0f, eq[bb] - qv * qv);
+-                    float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                    float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                     float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                     tot_D += nd - dist[bb];
+                     tot_pen += np - pen[bb];
+@@ -7847,7 +7880,7 @@
+                         float const qold_v = pow43[ix[idx]] * step[bb], qnew_v = pow43[1] * step[bb];
+                         float const nn = Max(0.0f, tnoise[bb] + (ax - qnew_v) * (ax - qnew_v) - (ax - qold_v) * (ax - qold_v));
+                         float const ne = Max(0.0f, teq[bb] + qnew_v * qnew_v - qold_v * qold_v);
+-                        float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                        float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                         float const np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], hole_p, h_scale, h_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                         dD += nd - tdist[bb];
+                         dpen += np - tpen[bb];
+@@ -7950,7 +7983,7 @@
+                             float const qold_v = pow43[ix[idx]] * step[bb], qnew_v = pow43[cap] * step[bb];
+                             float const nn = Max(0.0f, tnoise[bb] + (ax - qnew_v) * (ax - qnew_v) - (ax - qold_v) * (ax - qold_v));
+                             float const ne = Max(0.0f, teq[bb] + qnew_v * qnew_v - qold_v * qold_v);
+-                            float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                            float const nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                             float const np = has_pen[bb] ? fq_hole_pen_k(fp, u->kappa_u, ne, u->en[bb], u->xmin[bb], u->n_eff[bb]) : 0.0f;
+                             dD += nd - tdist[bb];
+                             dpen += np - tpen[bb];
+@@ -8055,7 +8088,7 @@
+                 }
+                 {
+                     float const nd = fq_dist_fast(u->p_lo_b[b_r], u->p_hi_b[b_r], u->wxa[b_r],
+-                                                  fq_eff_noise_m(n_air, eq_air, u->en[b_r], u->sqrt_en[b_r], u->env_beta[b_r]), u->inv_xmin[b_r]);
++                                                  fq_eff_noise_m(gfc, n_air, eq_air, u->en[b_r], u->sqrt_en[b_r], u->env_beta[b_r]), u->inv_xmin[b_r]);
+                     float const np = has_pen[b_r] ? fq_hole_pen_fast(u->kn[b_r], hole_p, h_scale, h_floor, eq_air, u->en[b_r], u->inv_en[b_r]) : 0.0f;
+                     float const dDP = (nd - dist[b_r]) + lpks * (np - pen[b_r]);
+                     int const nh_lim = (lambda > 1e-20f) ? (int) floorf((cur_Jr - 1e-7f - (tot_D + lpks * tot_pen + dDP)) / lambda) : LARGE_BITS;
+@@ -10076,7 +10109,7 @@
+                                 } \
+                                 noise_b[b__] = nb__; \
+                                 eq_b[b__] = eb__; \
+-                                dist_b[b__] = fq_dist_fast(u->p_lo_b[b__], u->p_hi_b[b__], u->wxa[b__], fq_eff_noise_m(nb__, eb__, u->en[b__], u->sqrt_en[b__], u->env_beta[b__]), u->inv_xmin[b__]); \
++                                dist_b[b__] = fq_dist_fast(u->p_lo_b[b__], u->p_hi_b[b__], u->wxa[b__], fq_eff_noise_m(gfc, nb__, eb__, u->en[b__], u->sqrt_en[b__], u->env_beta[b__]), u->inv_xmin[b__]); \
+                                 pen_b[b__] = has_pen[b__] ? fq_hole_pen_fast(u->kn[b__], fp->hole_p, u->hole_scale, u->hole_floor, eb__, u->en[b__], u->inv_en[b__]) : 0.0f; \
+                                 band_ready |= (1ULL << b__); \
+                             } \
+@@ -10122,7 +10155,7 @@
+                                         qnew_v = pow43[1] * step_b[bb];
+                                         nn = Max(0.0f, tnoise[bb] + (ax - qnew_v) * (ax - qnew_v) - (ax - qold_v) * (ax - qold_v));
+                                         ne = Max(0.0f, teq[bb] + qnew_v * qnew_v - qold_v * qold_v);
+-                                        nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                                        nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                                         np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                         dD += nd - tdist[bb];
+                                         dpen += np - tpen[bb];
+@@ -10234,7 +10267,7 @@
+                                             qnew_v = pow43[cap] * step_b[bb];
+                                             nn = Max(0.0f, tnoise[bb] + (ax - qnew_v) * (ax - qnew_v) - (ax - qold_v) * (ax - qold_v));
+                                             ne = Max(0.0f, teq[bb] + qnew_v * qnew_v - qold_v * qold_v);
+-                                            nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                                            nd = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, nn, ne, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                                             np = has_pen[bb] ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, ne, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                             dD += nd - tdist[bb];
+                                             dpen += np - tpen[bb];
+@@ -10348,7 +10381,7 @@
+                                 ax_b[ii_b] = fabsf(xr_b[ii_b]);
+ #endif
+                             n_old = fq_noise_band_ax_mx(ax_b, ix_b, n, s_old, hc->bm[b], &eq_old);
+-                            d_old = fq_dist_fast(u->p_lo_b[b], u->p_hi_b[b], u->wxa[b], fq_eff_noise_m(n_old, eq_old, u->en[b], u->sqrt_en[b], u->env_beta[b]), u->inv_xmin[b]);
++                            d_old = fq_dist_fast(u->p_lo_b[b], u->p_hi_b[b], u->wxa[b], fq_eff_noise_m(gfc, n_old, eq_old, u->en[b], u->sqrt_en[b], u->env_beta[b]), u->inv_xmin[b]);
+                             p_old = has_pen_b ? fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_old, u->en[b], u->inv_en[b]) : 0.0f;
+                             memcpy(saved_ix, ix_b, n * sizeof(int));
+                             for (dsf = -1; dsf <= 1; dsf += 2) {
+@@ -10367,7 +10400,7 @@
+                                 mx = fq_quant_noise_fits(xp_b, ax_b, n, s_new, u->mxp[b], ix_b, &n_new, &eq_new);
+                                 if (!memcmp(ix_b, saved_ix, n * sizeof(int)))
+                                     continue;
+-                                d_new = fq_dist_fast(u->p_lo_b[b], u->p_hi_b[b], u->wxa[b], fq_eff_noise_m(n_new, eq_new, u->en[b], u->sqrt_en[b], u->env_beta[b]), u->inv_xmin[b]);
++                                d_new = fq_dist_fast(u->p_lo_b[b], u->p_hi_b[b], u->wxa[b], fq_eff_noise_m(gfc, n_new, eq_new, u->en[b], u->sqrt_en[b], u->env_beta[b]), u->inv_xmin[b]);
+                                 p_new = has_pen_b ? fq_hole_pen_fast(u->kn[b], fp->hole_p, u->hole_scale, u->hole_floor, eq_new, u->en[b], u->inv_en[b]) : 0.0f;
+                                 d_dp = (d_new - d_old) + lam_pen * (p_new - p_old);
+                                 /* Conservative lower-bound prune before updating Huffman cache:
+@@ -10556,10 +10589,10 @@
+                                     ax1[ii_b] = fabsf(gi1->granule.xr[st_b + ii_b]);
+                                 }
+                                 n0 = fq_noise_band_ax_mx(ax0, ix0, n, s0_o, hc0->bm[b], &eq0);
+-                                d0_o = fq_dist_fast(u0->p_lo_b[b], u0->p_hi_b[b], u0->wxa[b], fq_eff_noise_m(n0, eq0, u0->en[b], u0->sqrt_en[b], u0->env_beta[b]), u0->inv_xmin[b]);
++                                d0_o = fq_dist_fast(u0->p_lo_b[b], u0->p_hi_b[b], u0->wxa[b], fq_eff_noise_m(gfc, n0, eq0, u0->en[b], u0->sqrt_en[b], u0->env_beta[b]), u0->inv_xmin[b]);
+                                 p0_o = hp0 ? fq_hole_pen_fast(u0->kn[b], fp->hole_p, u0->hole_scale, u0->hole_floor, eq0, u0->en[b], u0->inv_en[b]) : 0.0f;
+                                 n1 = fq_noise_band_ax_mx(ax1, ix1, n, s1_o, hc1->bm[b], &eq1);
+-                                d1_o = fq_dist_fast(u1->p_lo_b[b], u1->p_hi_b[b], u1->wxa[b], fq_eff_noise_m(n1, eq1, u1->en[b], u1->sqrt_en[b], u1->env_beta[b]), u1->inv_xmin[b]);
++                                d1_o = fq_dist_fast(u1->p_lo_b[b], u1->p_hi_b[b], u1->wxa[b], fq_eff_noise_m(gfc, n1, eq1, u1->en[b], u1->sqrt_en[b], u1->env_beta[b]), u1->inv_xmin[b]);
+                                 p1_o = hp1 ? fq_hole_pen_fast(u1->kn[b], fp->hole_p, u1->hole_scale, u1->hole_floor, eq1, u1->en[b], u1->inv_en[b]) : 0.0f;
+                                 memcpy(sv0, ix0, n * sizeof(int));
+                                 memcpy(sv1, ix1, n * sizeof(int));
+@@ -10585,9 +10618,9 @@
+                                         int     max_sum, lim0, lim1, upd0 = 0, upd1 = 0;
+                                         if (!chg0 && !chg1)
+                                             continue;
+-                                        d0_n = chg0 ? fq_dist_fast(u0->p_lo_b[b], u0->p_hi_b[b], u0->wxa[b], fq_eff_noise_m(n0_n, eq0_n, u0->en[b], u0->sqrt_en[b], u0->env_beta[b]), u0->inv_xmin[b]) : d0_o;
++                                        d0_n = chg0 ? fq_dist_fast(u0->p_lo_b[b], u0->p_hi_b[b], u0->wxa[b], fq_eff_noise_m(gfc, n0_n, eq0_n, u0->en[b], u0->sqrt_en[b], u0->env_beta[b]), u0->inv_xmin[b]) : d0_o;
+                                         p0_n = chg0 ? (hp0 ? fq_hole_pen_fast(u0->kn[b], fp->hole_p, u0->hole_scale, u0->hole_floor, eq0_n, u0->en[b], u0->inv_en[b]) : 0.0f) : p0_o;
+-                                        d1_n = chg1 ? fq_dist_fast(u1->p_lo_b[b], u1->p_hi_b[b], u1->wxa[b], fq_eff_noise_m(n1_n, eq1_n, u1->en[b], u1->sqrt_en[b], u1->env_beta[b]), u1->inv_xmin[b]) : d1_o;
++                                        d1_n = chg1 ? fq_dist_fast(u1->p_lo_b[b], u1->p_hi_b[b], u1->wxa[b], fq_eff_noise_m(gfc, n1_n, eq1_n, u1->en[b], u1->sqrt_en[b], u1->env_beta[b]), u1->inv_xmin[b]) : d1_o;
+                                         p1_n = chg1 ? (hp1 ? fq_hole_pen_fast(u1->kn[b], fp->hole_p, u1->hole_scale, u1->hole_floor, eq1_n, u1->en[b], u1->inv_en[b]) : 0.0f) : p1_o;
+                                         d_dp = (d0_n - d0_o) + (d1_n - d1_o) + lam_pen * ((p0_n - p0_o) + (p1_n - p1_o));
+                                         /* Exact maximum combined Huffman bits that can improve J = D + Vfut[r] */
+@@ -10898,10 +10931,10 @@
+                                     if (s_n < -FQ_SOFF || s_n >= 300 || u->mxp[bb] * fq_istep[s_n + FQ_SOFF] > 8190.0f) { ok_q = 0; break; }
+                                     for (ii_b = 0; ii_b < n; ii_b++) ax_b[ii_b] = fabsf(xr_b[ii_b]);
+                                     n_o = fq_noise_band_ax_mx(ax_b, ix_b, n, s_o, hc_u[gr][ch].bm[bb], &eq_o);
+-                                    d_o = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(n_o, eq_o, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                                    d_o = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, n_o, eq_o, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                                     p_o = hp ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, eq_o, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                     (void) fq_quant_noise_fits(xp_b, ax_b, n, s_n, u->mxp[bb], ix_b, &n_n, &eq_n);
+-                                    d_n = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(n_n, eq_n, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
++                                    d_n = fq_dist_fast(u->p_lo_b[bb], u->p_hi_b[bb], u->wxa[bb], fq_eff_noise_m(gfc, n_n, eq_n, u->en[bb], u->sqrt_en[bb], u->env_beta[bb]), u->inv_xmin[bb]);
+                                     p_n = hp ? fq_hole_pen_fast(u->kn[bb], fp->hole_p, u->hole_scale, u->hole_floor, eq_n, u->en[bb], u->inv_en[bb]) : 0.0f;
+                                     dD_tot += (d_n - d_o);
+                                     dP_tot += (p_n - p_o);
+@@ -11161,6 +11194,37 @@
+             l3_xmin[b] *= g->hf[b];
+ }
+ 
++/* Two count1 quads span about 306 Hz. Concentrate diffuse high-band
++   energy onto the stronger lines in each group before the bit search.
++   Keep each M/S component's energy and skip transients and isolated tones. */
++static void
++fq_concentrate_texture(gr_info *gi, float strength)
++{
++    int start;
++    if (gi->granule.block_type != NORM_TYPE || strength <= 0.0f)
++        return;
++    for (start = 176; start < SAMPLES_PER_GRANULE; start += 8) {
++        FLOAT *x = gi->granule.xr + start;
++        float energy = 0.0f, peak = 0.0f, kept = 0.0f;
++        float threshold, gain;
++        int i;
++        for (i = 0; i < 8; ++i) {
++            energy += x[i] * x[i];
++            peak = Max(peak, fabsf(x[i]));
++        }
++        if (energy < 1e-20f || peak * peak > 0.65f * energy)
++            continue;
++        threshold = strength * peak * Min(1.0f, (start - 176) / 144.0f);
++        for (i = 0; i < 8; ++i) {
++            x[i] = copysignf(Max(0.0f, fabsf(x[i]) - threshold), x[i]);
++            kept += x[i] * x[i];
++        }
++        gain = sqrtf(energy / kept);
++        for (i = 0; i < 8; ++i)
++            x[i] *= gain;
++    }
++}
++
+ static void
+ fq_hf_side_fold(lame_internal_flags * gfc, const fq_state * st, int gr)
+ {
+@@ -11168,6 +11232,11 @@
+     III_side_info_t *const l3_side = &gfc->l3_side;
+     gr_info *gi0, *gi1;
+     int     b_tr, ii;
++    if (fq_texture_enabled(gfc)) {
++        float const strength = 0.28f * Min(1.0f, Max(0.0f, (st->stereo_env - 0.002f) / 0.035f));
++        fq_concentrate_texture(&l3_side->tt[gr][0], strength);
++        fq_concentrate_texture(&l3_side->tt[gr][1], strength);
++    }
+     if (cfg->channels_out != 2 || st->p.side_cut <= 0 || st->p.side_cut >= 22)
+         return;
+     gi0 = &l3_side->tt[gr][0];

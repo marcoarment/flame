@@ -1,0 +1,16 @@
+--- a/lame/libmp3lame/flame_quant.h
++++ b/lame/libmp3lame/flame_quant.h
+@@ -4372,6 +4372,13 @@
+                 * Min(1.0f, Max(0.0f, (8500.0f - center_hz) / 2700.0f));
+             env_beta_b = Max(env_beta_b, blend) * (1.0f - 0.35f * presence);
+             u->w[b] *= 1.0f + 0.38f * presence;
++            /* Favor the last octave gradually, especially the side component.
++               Keep the presence-band objective for voice and harmonics. */
++            if (center_hz > 12000.0f) {
++                float const edge = Min(1.0f, (center_hz - 12000.0f) / 3000.0f);
++                env_beta_b = Max(env_beta_b, 0.65f);
++                u->w[b] *= 1.0f + edge * (is_side ? 1.25f : 1.0f);
++            }
+             u->w[b] *= (is_side ? 1.10f : 1.0f)
+                 * (1.0f + 0.16f * Min(1.0f, Max(0.0f, (center_hz - 6500.0f) / 5000.0f)));
+         }
