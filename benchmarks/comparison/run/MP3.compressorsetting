@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<setting name="Custom%20MP3">
+    <version>425984</version>
+    <description>MPEG-1%20Layer%20III%20Audio%20File.</description>
+    <default-destination/>
+    <descriptionKey>mp3FileDesc</descriptionKey>
+    <encoder name="MP3">
+        <video-encode isEnabled="no"/>
+        <audio-video-encode isEnabled="no"/>
+        <file-extension>mp3</file-extension>
+        <job-can-be-segmented>no</job-can-be-segmented>
+        <duration-change new-duration="" factor="100" source-at-output="no"/>
+        <marker-image width="0" height="0"/>
+        <encode-cc>yes</encode-cc>
+        <encode-chapters>yes</encode-chapters>
+        <include-hidden-metadata>yes</include-hidden-metadata>
+        <metadata-options>1</metadata-options>
+        <audio-encode isEnabled="yes" name="MP3">
+            <auto-channel_layout>no</auto-channel_layout>
+            <auto-channel_sampleSize>no</auto-channel_sampleSize>
+            <auto-format_sampleRate>no</auto-format_sampleRate>
+            <audio-format-info>44100.000000 2 16 44100 N 6619138 N</audio-format-info>
+            <StereoBitrate>64</StereoBitrate>
+            <isVBR>no</isVBR>
+            <UseSmartFrequency>yes</UseSmartFrequency>
+            <UseJointStere>yes</UseJointStere>
+            <FilterSubAudio>yes</FilterSubAudio>
+            <WriteID3Tags>yes</WriteID3Tags>
+        </audio-encode>
+    </encoder>
+    <filter-set/>
+</setting>

@@ -1,109 +1,172 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="496" viewBox="0 0 760 496" role="img" aria-label="Full-band cross-codec quality metrics for FLAME, Opus 1.6.1, Apple HE-AAC, and Stock LAME 4.1">
-<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}.hdr{font-size:15px;font-weight:600;fill:#1f2328}.pt{font-size:12.5px;font-weight:600;fill:#1f2328}.sub{font-size:10.5px;fill:#59636e}.ax{font-size:9.8px;fill:#59636e}.leg{font-size:11.2px;fill:#1f2328}</style>
-<rect x="0.5" y="0.5" width="759" height="495" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
-<text x="20" y="27" class="hdr">Cross-Codec Full-Band Quality Benchmarks (24 clips: 1/3 Speech · 1/3 Music · 1/3 Mixed)</text>
-<line x1="20" y1="47" x2="36" y2="47" stroke="#e87800" stroke-width="2.8" stroke-linecap="round"/><text x="42" y="51" class="leg" font-weight="600">FLAME (MP3)</text>
-<line x1="142" y1="47" x2="158" y2="47" stroke="#dc267f" stroke-width="2.0" stroke-linecap="round"/><text x="164" y="51" class="leg">Opus 1.6.1</text>
-<line x1="248" y1="47" x2="264" y2="47" stroke="#9333ea" stroke-width="2.0" stroke-linecap="round" stroke-dasharray="5 2.5"/><text x="270" y="51" class="leg">Apple HE-AAC (≤80k)</text>
-<line x1="418" y1="47" x2="434" y2="47" stroke="#00a383" stroke-width="1.8" stroke-linecap="round"/><text x="440" y="51" class="leg">Stock LAME 4.1</text>
-<text x="22" y="82" class="pt">ViSQOL v3 Audio Mode (48 kHz)</text>
-<text x="22" y="95" class="sub">MOS-LQO 1–5, higher is better</text>
-<line x1="54" y1="229.3" x2="362" y2="229.3" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="232.5" text-anchor="end" class="ax">2</text>
-<line x1="54" y1="208.9" x2="362" y2="208.9" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="212.1" text-anchor="end" class="ax">2.5</text>
-<line x1="54" y1="188.4" x2="362" y2="188.4" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="191.6" text-anchor="end" class="ax">3</text>
-<line x1="54" y1="167.9" x2="362" y2="167.9" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="171.1" text-anchor="end" class="ax">3.5</text>
-<line x1="54" y1="147.5" x2="362" y2="147.5" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="150.7" text-anchor="end" class="ax">4</text>
-<line x1="54" y1="127.0" x2="362" y2="127.0" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="130.2" text-anchor="end" class="ax">4.5</text>
-<text x="54.0" y="256" text-anchor="middle" class="ax">32</text>
-<text x="110.0" y="256" text-anchor="middle" class="ax">48</text>
-<text x="166.0" y="256" text-anchor="middle" class="ax">64</text>
-<text x="222.0" y="256" text-anchor="middle" class="ax">96</text>
-<text x="250.0" y="256" text-anchor="middle" class="ax">128</text>
-<text x="306.0" y="256" text-anchor="middle" class="ax">192</text>
-<text x="362.0" y="256" text-anchor="middle" class="ax">320</text>
-<path d="M54.0,234.3L82.0,230.5L110.0,227.2L138.0,205.6L166.0,194.1L194.0,165.5L222.0,141.9L250.0,129.0L278.0,126.8L306.0,124.3L334.0,122.1L362.0,121.1" fill="none" stroke="#00a383" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,164.6L82.0,138.7L110.0,140.5L138.0,130.8L166.0,130.1L194.0,129.4" fill="none" stroke="#9333ea" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 2.5"/>
-<path d="M54.0,140.6L82.0,137.7L110.0,132.4L138.0,129.6L166.0,127.3L194.0,125.8L222.0,124.7L250.0,122.8L278.0,120.9L306.0,120.7L334.0,120.5L362.0,120.4" fill="none" stroke="#dc267f" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,193.9L82.0,174.1L110.0,160.6L138.0,147.2L166.0,141.3L194.0,134.7L222.0,131.3L250.0,127.2L278.0,125.7L306.0,123.0L334.0,120.9L362.0,119.7" fill="none" stroke="#e87800" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="394" y="82" class="pt">CDPAM Perceptual Distance</text>
-<text x="394" y="95" class="sub">Human-JND timbral distance (×1000), lower is better (flipped)</text>
-<line x1="426" y1="119.7" x2="734" y2="119.7" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="122.9" text-anchor="end" class="ax">0</text>
-<line x1="426" y1="142.3" x2="734" y2="142.3" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="145.5" text-anchor="end" class="ax">50</text>
-<line x1="426" y1="164.9" x2="734" y2="164.9" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="168.1" text-anchor="end" class="ax">100</text>
-<line x1="426" y1="187.5" x2="734" y2="187.5" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="190.7" text-anchor="end" class="ax">150</text>
-<line x1="426" y1="210.1" x2="734" y2="210.1" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="213.3" text-anchor="end" class="ax">200</text>
-<line x1="426" y1="232.7" x2="734" y2="232.7" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="235.9" text-anchor="end" class="ax">250</text>
-<text x="426.0" y="256" text-anchor="middle" class="ax">32</text>
-<text x="482.0" y="256" text-anchor="middle" class="ax">48</text>
-<text x="538.0" y="256" text-anchor="middle" class="ax">64</text>
-<text x="594.0" y="256" text-anchor="middle" class="ax">96</text>
-<text x="622.0" y="256" text-anchor="middle" class="ax">128</text>
-<text x="678.0" y="256" text-anchor="middle" class="ax">192</text>
-<text x="734.0" y="256" text-anchor="middle" class="ax">320</text>
-<path d="M426.0,234.3L454.0,225.4L482.0,222.2L510.0,179.1L538.0,149.1L566.0,133.5L594.0,128.3L622.0,126.2L650.0,124.4L678.0,123.0L706.0,121.4L734.0,120.9" fill="none" stroke="#00a383" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M426.0,149.2L454.0,144.6L482.0,146.1L510.0,142.1L538.0,139.8L566.0,137.9" fill="none" stroke="#9333ea" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 2.5"/>
-<path d="M426.0,137.1L454.0,133.7L482.0,131.7L510.0,129.5L538.0,128.2L566.0,126.4L594.0,125.3L622.0,123.3L650.0,122.7L678.0,122.0L706.0,121.3L734.0,120.8" fill="none" stroke="#dc267f" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M426.0,194.9L454.0,171.3L482.0,154.1L510.0,144.2L538.0,138.9L566.0,130.3L594.0,127.0L622.0,123.6L650.0,121.5L678.0,121.0L706.0,120.5L734.0,120.2" fill="none" stroke="#e87800" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="22" y="294" class="pt">Full-Band Spectral Envelope LSD (0–20 kHz)</text>
-<text x="22" y="307" class="sub">dB, lower is better (axis flipped)</text>
-<line x1="54" y1="331.7" x2="362" y2="331.7" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="334.9" text-anchor="end" class="ax">0</text>
-<line x1="54" y1="359.5" x2="362" y2="359.5" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="362.7" text-anchor="end" class="ax">4</text>
-<line x1="54" y1="387.3" x2="362" y2="387.3" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="390.5" text-anchor="end" class="ax">8</text>
-<line x1="54" y1="415.1" x2="362" y2="415.1" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="418.3" text-anchor="end" class="ax">12</text>
-<line x1="54" y1="442.9" x2="362" y2="442.9" stroke="#e5e7eb" stroke-width="1"/>
-<text x="48" y="446.1" text-anchor="end" class="ax">16</text>
-<text x="54.0" y="468" text-anchor="middle" class="ax">32</text>
-<text x="110.0" y="468" text-anchor="middle" class="ax">48</text>
-<text x="166.0" y="468" text-anchor="middle" class="ax">64</text>
-<text x="222.0" y="468" text-anchor="middle" class="ax">96</text>
-<text x="250.0" y="468" text-anchor="middle" class="ax">128</text>
-<text x="306.0" y="468" text-anchor="middle" class="ax">192</text>
-<text x="362.0" y="468" text-anchor="middle" class="ax">320</text>
-<path d="M54.0,446.3L82.0,430.7L110.0,419.3L138.0,402.3L166.0,391.1L194.0,364.8L222.0,347.5L250.0,339.1L278.0,336.7L306.0,334.8L334.0,333.3L362.0,332.9" fill="none" stroke="#00a383" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,358.2L82.0,354.9L110.0,351.8L138.0,349.0L166.0,345.5L194.0,341.0" fill="none" stroke="#9333ea" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 2.5"/>
-<path d="M54.0,346.4L82.0,344.4L110.0,342.8L138.0,341.8L166.0,340.9L194.0,338.9L222.0,337.8L250.0,336.3L278.0,335.4L306.0,334.8L334.0,333.9L362.0,333.3" fill="none" stroke="#dc267f" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M54.0,415.0L82.0,391.0L110.0,372.8L138.0,356.3L166.0,349.7L194.0,342.4L222.0,338.9L250.0,336.0L278.0,334.3L306.0,333.4L334.0,332.6L362.0,332.2" fill="none" stroke="#e87800" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="394" y="294" class="pt">Magnitude-Only Bark NMR (0–20 kHz)</text>
-<text x="394" y="307" class="sub">Phase-invariant dB, lower is better (axis flipped)</text>
-<line x1="426" y1="446.3" x2="734" y2="446.3" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="449.5" text-anchor="end" class="ax">5</text>
-<line x1="426" y1="428.0" x2="734" y2="428.0" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="431.2" text-anchor="end" class="ax">0</text>
-<line x1="426" y1="409.7" x2="734" y2="409.7" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="412.9" text-anchor="end" class="ax">−5</text>
-<line x1="426" y1="391.4" x2="734" y2="391.4" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="394.6" text-anchor="end" class="ax">−10</text>
-<line x1="426" y1="373.1" x2="734" y2="373.1" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="376.3" text-anchor="end" class="ax">−15</text>
-<line x1="426" y1="354.8" x2="734" y2="354.8" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="358.0" text-anchor="end" class="ax">−20</text>
-<line x1="426" y1="336.6" x2="734" y2="336.6" stroke="#e5e7eb" stroke-width="1"/>
-<text x="420" y="339.8" text-anchor="end" class="ax">−25</text>
-<text x="426.0" y="468" text-anchor="middle" class="ax">32</text>
-<text x="482.0" y="468" text-anchor="middle" class="ax">48</text>
-<text x="538.0" y="468" text-anchor="middle" class="ax">64</text>
-<text x="594.0" y="468" text-anchor="middle" class="ax">96</text>
-<text x="622.0" y="468" text-anchor="middle" class="ax">128</text>
-<text x="678.0" y="468" text-anchor="middle" class="ax">192</text>
-<text x="734.0" y="468" text-anchor="middle" class="ax">320</text>
-<path d="M426.0,445.6L454.0,441.4L482.0,438.0L510.0,434.1L538.0,430.5L566.0,422.9L594.0,415.8L622.0,407.8L650.0,399.1L678.0,388.8L706.0,369.9L734.0,360.7" fill="none" stroke="#00a383" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M426.0,438.4L454.0,433.1L482.0,429.8L510.0,425.5L538.0,422.0L566.0,417.3" fill="none" stroke="#9333ea" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 2.5"/>
-<path d="M426.0,431.1L454.0,426.8L482.0,422.2L510.0,418.6L538.0,414.8L566.0,408.8L594.0,403.2L622.0,391.8L650.0,382.9L678.0,374.0L706.0,358.4L734.0,346.0" fill="none" stroke="#dc267f" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M426.0,440.2L454.0,434.8L482.0,429.7L510.0,425.4L538.0,420.3L566.0,411.8L594.0,404.2L622.0,391.2L650.0,379.9L678.0,368.5L706.0,348.3L734.0,331.7" fill="none" stroke="#e87800" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="548" viewBox="0 0 880 548" role="img">
+<title>ViSQOL Audio • CDPAM distance • Spectral envelope error • Magnitude Bark NMR</title>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect width="880" height="548" fill="#ffffff" rx="10"/>
+<polyline fill="none" stroke="#dc7000" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="24.00,24.00 48.00,24.00"/>
+<text x="56.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">FLAME</text>
+<polyline fill="none" stroke="#58677b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="168.00,24.00 192.00,24.00"/>
+<text x="200.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
+<polyline fill="none" stroke="#007968" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="312.00,24.00 336.00,24.00"/>
+<text x="344.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="456.00,24.00 480.00,24.00"/>
+<text x="488.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Opus CBR</text>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="600.00,24.00 624.00,24.00"/>
+<text x="632.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Opus VBR</text>
+<polyline fill="none" stroke="#893fc0" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="744.00,24.00 768.00,24.00"/>
+<text x="776.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">HE-AAC</text>
+<text x="22.00" y="60.00" fill="#182331" font-size="16" font-weight="600" text-anchor="start">ViSQOL Audio</text>
+<text x="420.00" y="60.00" fill="#536273" font-size="13" font-weight="500" text-anchor="end">MOS-LQO ↑</text>
+<path stroke="#dde3ea" d="M64 250.00H408"/>
+<text x="56.00" y="254.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">1</text>
+<path stroke="#dde3ea" d="M64 208.75H408"/>
+<text x="56.00" y="212.75" fill="#536273" font-size="12" font-weight="400" text-anchor="end">2</text>
+<path stroke="#dde3ea" d="M64 167.50H408"/>
+<text x="56.00" y="171.50" fill="#536273" font-size="12" font-weight="400" text-anchor="end">3</text>
+<path stroke="#dde3ea" d="M64 126.25H408"/>
+<text x="56.00" y="130.25" fill="#536273" font-size="12" font-weight="400" text-anchor="end">4</text>
+<path stroke="#dde3ea" d="M64 85.00H408"/>
+<text x="56.00" y="89.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">5</text>
+<text x="64.00" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">32</text>
+<text x="124.58" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">48</text>
+<text x="167.55" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">64</text>
+<text x="228.13" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">96</text>
+<text x="271.11" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">128</text>
+<text x="331.68" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">192</text>
+<text x="408.00" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">320</text>
+<polyline fill="none" stroke="#893fc0" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="64.00,143.57 97.34,117.41 124.58,119.26 147.61,109.44 167.55,108.73 200.89,108.02"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,117.84 97.34,114.90 124.58,109.60 147.61,106.88 167.55,104.63 200.89,103.10 228.13,101.85 251.16,101.00 271.11,99.91 304.45,98.43 331.68,98.21 354.71,98.14 374.66,98.05 408.00,97.96"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="64.00,118.35 97.34,114.72 124.58,110.93 147.61,107.33 167.55,104.53 200.89,103.21 228.13,102.49 251.16,101.30 271.11,99.23 304.45,98.40 331.68,98.19 354.71,98.16 374.66,98.03 408.00,97.96"/>
+<polyline fill="none" stroke="#007968" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,198.58 97.34,187.80 124.58,177.18 147.61,165.07 167.55,138.57 200.89,120.28 228.13,111.30 251.16,107.28 271.11,104.94 304.45,101.83 331.68,102.13 354.71,100.33 374.66,98.60 408.00,97.43"/>
+<polyline fill="none" stroke="#58677b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="64.00,213.71 97.34,209.87 124.58,206.58 147.61,184.77 167.55,173.14 200.89,144.37 228.13,120.61 251.16,114.76 271.11,107.68 304.45,105.41 331.68,102.94 354.71,101.70 374.66,100.74 408.00,99.66"/>
+<polyline fill="none" stroke="#dc7000" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="64.00,172.98 97.34,153.12 124.58,139.46 147.61,126.00 167.55,116.78 200.89,111.08 228.13,109.98 251.16,107.54 271.11,105.88 304.45,104.37 331.68,101.63 354.71,100.14 374.66,99.48 408.00,98.32"/>
+<circle cx="64.00" cy="172.98" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="97.34" cy="153.12" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="124.58" cy="139.46" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="147.61" cy="126.00" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="167.55" cy="116.78" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="200.89" cy="111.08" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="228.13" cy="109.98" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="251.16" cy="107.54" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="271.11" cy="105.88" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="304.45" cy="104.37" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="331.68" cy="101.63" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="354.71" cy="100.14" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="374.66" cy="99.48" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="408.00" cy="98.32" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<text x="454.00" y="60.00" fill="#182331" font-size="16" font-weight="600" text-anchor="start">CDPAM distance</text>
+<text x="852.00" y="60.00" fill="#536273" font-size="13" font-weight="500" text-anchor="end">× 1,000 ↓</text>
+<path stroke="#dde3ea" d="M496 85.00H840"/>
+<text x="488.00" y="89.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">0</text>
+<path stroke="#dde3ea" d="M496 140.00H840"/>
+<text x="488.00" y="144.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">100</text>
+<path stroke="#dde3ea" d="M496 195.00H840"/>
+<text x="488.00" y="199.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">200</text>
+<path stroke="#dde3ea" d="M496 250.00H840"/>
+<text x="488.00" y="254.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">300</text>
+<text x="496.00" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">32</text>
+<text x="556.58" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">48</text>
+<text x="599.55" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">64</text>
+<text x="660.13" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">96</text>
+<text x="703.11" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">128</text>
+<text x="763.68" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">192</text>
+<text x="840.00" y="271.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">320</text>
+<polyline fill="none" stroke="#893fc0" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="496.00,120.91 529.34,115.33 556.58,117.16 579.61,112.26 599.55,109.44 632.89,107.08"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,106.14 529.34,102.01 556.58,99.61 579.61,96.88 599.55,95.33 632.89,93.12 660.13,91.75 683.16,90.30 703.11,89.30 736.45,88.58 763.68,87.76 786.71,87.23 806.66,86.86 840.00,86.34"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="496.00,110.21 529.34,103.34 556.58,100.31 579.61,98.68 599.55,97.24 632.89,93.36 660.13,91.41 683.16,89.99 703.11,89.76 736.45,88.69 763.68,87.82 786.71,87.22 806.66,86.90 840.00,86.44"/>
+<polyline fill="none" stroke="#007968" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,214.82 529.34,193.49 556.58,174.19 579.61,155.83 599.55,120.72 632.89,99.50 660.13,96.06 683.16,94.79 703.11,93.24 736.45,90.19 763.68,89.44 786.71,88.15 806.66,87.94 840.00,87.56"/>
+<polyline fill="none" stroke="#58677b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="496.00,224.19 529.34,213.54 556.58,209.89 579.61,157.32 599.55,120.76 632.89,102.02 660.13,95.52 683.16,93.61 703.11,92.76 736.45,90.67 763.68,88.97 786.71,87.76 806.66,87.05 840.00,86.44"/>
+<polyline fill="none" stroke="#dc7000" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="496.00,176.37 529.34,148.01 556.58,126.66 579.61,114.71 599.55,101.11 632.89,94.67 660.13,93.72 683.16,91.44 703.11,89.73 736.45,87.10 763.68,86.43 786.71,86.14 806.66,85.92 840.00,85.53"/>
+<circle cx="496.00" cy="176.37" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="529.34" cy="148.01" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="556.58" cy="126.66" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="579.61" cy="114.71" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="599.55" cy="101.11" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="632.89" cy="94.67" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="660.13" cy="93.72" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="683.16" cy="91.44" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="703.11" cy="89.73" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="736.45" cy="87.10" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="763.68" cy="86.43" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="786.71" cy="86.14" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="806.66" cy="85.92" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="840.00" cy="85.53" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<text x="22.00" y="292.00" fill="#182331" font-size="16" font-weight="600" text-anchor="start">Spectral envelope error</text>
+<text x="420.00" y="292.00" fill="#536273" font-size="13" font-weight="500" text-anchor="end">dB ↓</text>
+<path stroke="#dde3ea" d="M64 317.00H408"/>
+<text x="56.00" y="321.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">0</text>
+<path stroke="#dde3ea" d="M64 358.25H408"/>
+<text x="56.00" y="362.25" fill="#536273" font-size="12" font-weight="400" text-anchor="end">5</text>
+<path stroke="#dde3ea" d="M64 399.50H408"/>
+<text x="56.00" y="403.50" fill="#536273" font-size="12" font-weight="400" text-anchor="end">10</text>
+<path stroke="#dde3ea" d="M64 440.75H408"/>
+<text x="56.00" y="444.75" fill="#536273" font-size="12" font-weight="400" text-anchor="end">15</text>
+<path stroke="#dde3ea" d="M64 482.00H408"/>
+<text x="56.00" y="486.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">20</text>
+<text x="64.00" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">32</text>
+<text x="124.58" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">48</text>
+<text x="167.55" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">64</text>
+<text x="228.13" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">96</text>
+<text x="271.11" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">128</text>
+<text x="331.68" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">192</text>
+<text x="408.00" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">320</text>
+<polyline fill="none" stroke="#893fc0" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="64.00,348.48 97.34,344.54 124.58,340.86 147.61,337.56 167.55,333.41 200.89,328.02"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,334.46 97.34,332.02 124.58,330.15 147.61,328.98 167.55,327.86 200.89,325.57 228.13,324.25 251.16,323.21 271.11,322.39 304.45,321.36 331.68,320.59 354.71,320.03 374.66,319.58 408.00,318.82"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="64.00,335.82 97.34,333.16 124.58,331.13 147.61,329.76 167.55,328.82 200.89,326.00 228.13,324.44 251.16,323.25 271.11,322.54 304.45,321.57 331.68,320.84 354.71,320.22 374.66,319.73 408.00,318.99"/>
+<polyline fill="none" stroke="#007968" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,452.68 97.34,436.11 124.58,420.38 147.61,404.00 167.55,373.66 200.89,348.39 228.13,335.16 251.16,329.72 271.11,326.65 304.45,323.30 331.68,323.04 354.71,322.18 374.66,320.94 408.00,319.82"/>
+<polyline fill="none" stroke="#58677b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="64.00,452.80 97.34,434.38 124.58,420.80 147.61,400.41 167.55,387.37 200.89,356.20 228.13,335.70 251.16,328.12 271.11,325.80 304.45,322.93 331.68,320.63 354.71,319.62 374.66,318.92 408.00,318.41"/>
+<polyline fill="none" stroke="#dc7000" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="64.00,415.91 97.34,387.54 124.58,365.88 147.61,346.16 167.55,337.56 200.89,329.34 228.13,325.53 251.16,323.59 271.11,322.12 304.45,320.09 331.68,319.01 354.71,318.44 374.66,318.06 408.00,317.62"/>
+<circle cx="64.00" cy="415.91" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="97.34" cy="387.54" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="124.58" cy="365.88" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="147.61" cy="346.16" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="167.55" cy="337.56" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="200.89" cy="329.34" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="228.13" cy="325.53" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="251.16" cy="323.59" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="271.11" cy="322.12" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="304.45" cy="320.09" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="331.68" cy="319.01" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="354.71" cy="318.44" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="374.66" cy="318.06" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="408.00" cy="317.62" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<text x="454.00" y="292.00" fill="#182331" font-size="16" font-weight="600" text-anchor="start">Magnitude Bark NMR</text>
+<text x="852.00" y="292.00" fill="#536273" font-size="13" font-weight="500" text-anchor="end">dB ↓</text>
+<path stroke="#dde3ea" d="M496 317.00H840"/>
+<text x="488.00" y="321.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">−30</text>
+<path stroke="#dde3ea" d="M496 358.25H840"/>
+<text x="488.00" y="362.25" fill="#536273" font-size="12" font-weight="400" text-anchor="end">−20</text>
+<path stroke="#dde3ea" d="M496 399.50H840"/>
+<text x="488.00" y="403.50" fill="#536273" font-size="12" font-weight="400" text-anchor="end">−10</text>
+<path stroke="#dde3ea" d="M496 440.75H840"/>
+<text x="488.00" y="444.75" fill="#536273" font-size="12" font-weight="400" text-anchor="end">0</text>
+<path stroke="#dde3ea" d="M496 482.00H840"/>
+<text x="488.00" y="486.00" fill="#536273" font-size="12" font-weight="400" text-anchor="end">10</text>
+<text x="496.00" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">32</text>
+<text x="556.58" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">48</text>
+<text x="599.55" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">64</text>
+<text x="660.13" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">96</text>
+<text x="703.11" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">128</text>
+<text x="763.68" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">192</text>
+<text x="840.00" y="503.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">320</text>
+<polyline fill="none" stroke="#893fc0" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="496.00,452.46 529.34,446.50 556.58,442.75 579.61,437.94 599.55,434.03 632.89,428.70"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,444.31 529.34,439.43 556.58,434.17 579.61,430.14 599.55,425.87 632.89,419.11 660.13,412.76 683.16,406.43 703.11,399.95 736.45,389.79 763.68,379.74 786.71,370.36 806.66,361.82 840.00,347.39"/>
+<polyline fill="none" stroke="#1169c6" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="496.00,446.49 529.34,441.42 556.58,436.22 579.61,431.97 599.55,428.37 632.89,419.77 660.13,411.82 683.16,404.73 703.11,399.65 736.45,389.79 763.68,380.19 786.71,371.10 806.66,363.63 840.00,350.17"/>
+<polyline fill="none" stroke="#007968" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,461.71 529.34,458.29 556.58,454.97 579.61,451.63 599.55,444.58 632.89,436.28 660.13,428.95 683.16,422.78 703.11,417.29 736.45,407.15 763.68,404.46 786.71,399.65 806.66,392.19 840.00,382.06"/>
+<polyline fill="none" stroke="#58677b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="496.00,460.55 529.34,455.83 556.58,451.99 579.61,447.50 599.55,443.60 632.89,434.99 660.13,426.97 683.16,421.66 703.11,418.01 736.45,408.20 763.68,396.55 786.71,386.08 806.66,375.32 840.00,364.90"/>
+<polyline fill="none" stroke="#dc7000" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="496.00,454.59 529.34,448.50 556.58,442.70 579.61,436.87 599.55,433.52 632.89,424.19 660.13,413.86 683.16,406.18 703.11,399.21 736.45,386.53 763.68,373.73 786.71,361.90 806.66,350.79 840.00,332.18"/>
+<circle cx="496.00" cy="454.59" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="529.34" cy="448.50" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="556.58" cy="442.70" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="579.61" cy="436.87" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="599.55" cy="433.52" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="632.89" cy="424.19" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="660.13" cy="413.86" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="683.16" cy="406.18" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="703.11" cy="399.21" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="736.45" cy="386.53" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="763.68" cy="373.73" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="786.71" cy="361.90" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="806.66" cy="350.79" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<circle cx="840.00" cy="332.18" r="3.2" fill="#dc7000" stroke="#ffffff"/>
+<text x="22.00" y="537.00" fill="#536273" font-size="12" font-weight="400" text-anchor="start">Target bitrate in kbps  ·  24 stereo clips  ·  Higher on each plot is better  ·  HE-AAC through 80 kbps</text>
 </svg>
