@@ -1,13 +1,8 @@
 # Stereo CBR experiments at 64 and 80 kbps
 
-## 64 kbps stereo release profile
+## Rejected 32 kHz experiment at 64 kbps
 
-The 64 kbps CBR preset now uses 32 kHz stereo with a 15.6 kHz low-pass. On agent2, the shared CLI reduced mean active-bin log-energy error by 0.25 dB in 2–6 kHz and 0.81 dB in 10–16 kHz versus the previous native-rate preset over 41 clips. Above 16 kHz the output has no bandwidth. All 41 ordinary 80 kbps encodes and all 41 explicit native-rate 64 kbps encodes matched the previous build byte for byte. [Per-clip differences](64k-release.csv)
-
-The 44.1 and 48 kHz streaming filters use integer-offset impulse responses sampled from SoXR VHQ, with fractional phases computed at encoder initialization. On seeded stereo noise the sample-rate conversion agreed with the listening reference to 105 and 108 dB signal-to-error ratio respectively after matching LAME's input gain. The first and last 512 input samples were silent in that measurement. The MP3s can differ from an encode made from a separate SoXR-converted 24-bit WAV.
-
-Forecast's native export code encoded the complete 42-minute Needle Drops master in 18 segments. The joined file decoded without mpg123 diagnostics and contained 80,888,275 stereo sample pairs. Its audio frames were all 64 kbps at 32 kHz. Parallel, serial, and sample-limited exports also passed sample-count checks with 44.1 and 48 kHz test sources.
-
+The 32 kHz stereo candidate used a 15.6 kHz low-pass. On the 115-second mixed clip, single-process throughput fell from 142.5× to 35.5× real time on an Apple M5 Max. Each figure is the median of five timed encodes after warm-up. The released native-rate preset keeps 44.1 and 48 kHz inputs at their original rate. [Timing measurements, including warm-up at iteration zero](encoding-speed.csv) · [Per-clip spectral differences for the rejected candidate](64k-release.csv)
 
 ## Decoder compatibility
 

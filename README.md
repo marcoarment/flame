@@ -10,7 +10,7 @@ FLAME's modifications, and most of this README, were entirely AI-written.
 
 ## Benchmarks
 
-The [stereo CBR experiments](benchmarks/stereo-cbr/README.md) include a decoder-compatibility regression that affected short side-channel granules at 64 and 80 kbps.
+The shared 64 kbps stereo preset keeps 44.1 and 48 kHz sources at their input rate. [Stereo CBR experiments and decoder regression results](benchmarks/stereo-cbr/README.md)
 
 ### 64 and 80 kbps stereo update
 
@@ -91,11 +91,9 @@ The updated preset took 5.3–7.3% longer. Earlier measurements on the same mach
 
 ## Changes
 
-New files:
+New file:
 
 - `libmp3lame/flame_quant.h`: the FLAME quantizer. The comment at its top describes how it works.
-
-- `libmp3lame/podcast_kernel.h`: the 44.1 and 48 kHz input filters for 64 kbps stereo.
 
 Modified files (each says so at its top, except `include/libmp3lame.sym`, a symbol list that cannot hold comments):
 
@@ -128,7 +126,7 @@ lame_set_flame_option(lame, "podcast", 1);
 lame_init_params(lame);
 ```
 
-The preset selects the FLAME quantizer at 44.1 and 48 kHz through 160 kbps per output channel. For 64 kbps stereo CBR, automatic rate selection uses 32 kHz output for inputs at or above 32 kHz and a 15.6 kHz low-pass with a 600 Hz transition. A caller can select another output rate explicitly. The library includes the conversion filters for 44.1 and 48 kHz sources, and `lame_get_podcast_samplerate()` reports the automatic choice for applications that need to plan segment boundaries. At 80 kbps, 44.1 and 48 kHz sources keep their input rate. Other 32 kHz podcast presets keep their previous CBR fallback. Directly selecting `"enabled", 1` also loads the shared defaults at supported rates and retains explicit quantizer activation elsewhere. Plain LAME calls retain their stock defaults. Forecast separately configures file tags, progress reporting and the reservoir reset needed to join independently encoded segments.
+The preset selects the FLAME quantizer at 44.1 and 48 kHz through 160 kbps per output channel. At 32 kHz or higher mono bitrates it uses Forecast’s CBR fallback. Directly selecting `"enabled", 1` also loads the shared defaults at supported rates and retains explicit quantizer activation elsewhere. Plain LAME calls retain their stock defaults. Forecast separately configures file tags, progress reporting and the reservoir reset needed to join independently encoded segments.
 
 ## Building
 

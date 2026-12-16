@@ -614,14 +614,6 @@ lame_init_params(lame_global_flags * gfp)
 
 /* Resolve the shared CBR preset after channels and bitrate have been selected,
  * before LAME chooses its lowpass, sample rate and psychoacoustic settings. */
-int CDECL
-lame_get_podcast_samplerate(int input_rate, int channels, int bitrate)
-{
-    if (channels == 2 && bitrate == 64 && input_rate >= 32000)
-        return 32000;
-    return (input_rate == 32000 || input_rate == 44100 || input_rate == 48000) ? input_rate : 0;
-}
-
 static void
 apply_podcast_defaults(lame_global_flags *gfp, int channels)
 {
@@ -629,13 +621,9 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
     int const stereo = channels == 2;
     int const per_channel = bitrate / channels;
     int rate = gfp->samplerate_out;
-    int const use_flame = !gfp->flame_option_set.enabled || gfp->flame.enabled;
-    if (!rate) {
-        /* An explicit quantizer opt-out keeps the previous rate selection. */
-        rate = lame_get_podcast_samplerate(gfp->samplerate_in, channels, use_flame ? bitrate : 0);
-        gfp->samplerate_out = rate;
-    }
-    int const p156 = use_flame && rate == 32000 && stereo && bitrate == 64;
+    if (!rate && (gfp->samplerate_in == 44100 || gfp->samplerate_in == 48000 ||
+                  gfp->samplerate_in == 32000))
+        rate = gfp->samplerate_out = gfp->samplerate_in;
     if (gfp->quality < 0)
         gfp->quality = 2;
 
@@ -645,13 +633,13 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
     ENCODER_DEFAULT(noise_shaping_amp, 1);
     if (stereo)
         ENCODER_DEFAULT(near_mono_side_reduction, 1);
-    if (rate != 44100 && rate != 48000 && !p156)
+    if (rate != 44100 && rate != 48000)
         return;
     if (stereo && bitrate >= 128)
         ENCODER_DEFAULT(quant_comp, 3);
     if (per_channel <= 64) {
-        ENCODER_DEFAULT(lowpassfreq, p156 ? 15600 : per_channel < 40 ? 17500 : per_channel < 48 ? 18500 : 20000);
-        ENCODER_DEFAULT(lowpasswidth, p156 ? 600 : 2000);
+        ENCODER_DEFAULT(lowpassfreq, per_channel < 40 ? 17500 : per_channel < 48 ? 18500 : 20000);
+        ENCODER_DEFAULT(lowpasswidth, 2000);
         ENCODER_DEFAULT(hf_masking_cap_freq, 3000);
         ENCODER_DEFAULT(attackthre, per_channel < 56 ? 15 : per_channel < 64 ? 8 : 6);
     }
@@ -1048,9 +1036,6 @@ init_params(lame_global_flags * gfp)
     cfg->lowpassfreq = gfp->lowpassfreq;
     cfg->highpassfreq = gfp->highpassfreq;
     cfg->samplerate_in = gfp->samplerate_in;
-    cfg->podcast_vhq = gfp->flame.enabled && cfg->vbr == vbr_off && gfp->brate == 64
-        && cfg->channels_out == 2 && gfp->samplerate_out == 32000
-        && (gfp->samplerate_in == 44100 || gfp->samplerate_in == 48000);
     cfg->samplerate_out = gfp->samplerate_out;
     /* What an encode call and the flush return grows with the upsampling
        ratio; past this one the buffer sizes lame.h gives no longer hold. */
@@ -2686,10 +2671,7 @@ lame_encode_flush(lame_global_flags * gfp, unsigned char *mp3buffer, int mp3buff
     if (is_resampling_necessary) {
         resample_ratio = (double)cfg->samplerate_in / (double)cfg->samplerate_out;
         /* delay due to resampling; needs to be fixed, if resampling code gets changed */
-        if (cfg->podcast_vhq)
-            samples_to_encode += (int) floor(esv->itime[0] / resample_ratio + 0.5);
-        else
-            samples_to_encode += 16. / resample_ratio;
+        samples_to_encode += 16. / resample_ratio;
     }
     end_padding = pcm_samples_per_frame - (samples_to_encode % pcm_samples_per_frame);
     if (end_padding < SAMPLES_PER_GRANULE)

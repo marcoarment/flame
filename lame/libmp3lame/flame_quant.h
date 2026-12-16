@@ -11732,9 +11732,7 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                                     st->ema_le_fast = 0.82f * st->ema_le_fast + 0.18f * mean_le;
                                 }
                                 u_ctx[0] = Min(Max(((float) f->mean_bits / (1.0f + stereo_t_env) - 1671.0f) * (1.0f / 600.0f), -2.0f), 2.5f);
-                                /* The model was trained at 44.1 and 48 kHz. */
-                                u_ctx[1] = (cfg->samplerate_out == 32000 && cfg->channels_out == 2 && cfg->avg_bitrate == 64)
-                                    ? 0.0f : ((float) cfg->samplerate_out - 44100.0f) * (1.0f / 3900.0f);
+                                u_ctx[1] = ((float) cfg->samplerate_out - 44100.0f) * (1.0f / 3900.0f);
                                 u_ctx[2] = (cfg->channels_out == 1) ? 1.0f : 0.0f;
                                 u_ctx[3] = Min(Max((mean_le - st->ema_le) * 0.125f, -2.0f), 2.0f);
                                 u_ctx[4] = Min(Max((fq_fast_log2f(e_pres + 1e-12f) - ltot) * 0.1f, -2.0f), 1.0f);

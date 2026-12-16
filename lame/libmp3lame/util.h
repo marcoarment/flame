@@ -257,7 +257,6 @@ extern  "C" {
 #define BPC 320
         /* the resampler's FIR filter length: odd, one longer for an integer ratio */
 #define RESAMPLE_FILTER_LENGTH 31
-#define PODCAST_FILTER_LENGTH 447
         /* the most input the resampler keeps back from one call for the next */
 #define RESAMPLE_HELD_INPUT (RESAMPLE_FILTER_LENGTH + 2)
         /* the largest output/input rate ratio lame_init_params() accepts */
@@ -429,7 +428,6 @@ extern  "C" {
         int     lowpassfreq;
         int     highpassfreq;
         int     samplerate_in; /* input_samp_rate in Hz. default=44.1 kHz     */
-        int     podcast_vhq; /* 44.1/48 to 32 kHz at 64 kbps stereo */
         int     samplerate_out; /* output_samp_rate. */
         int     channels_in; /* number of channels in the input data stream (PCM or decoded PCM) */
         int     channels_out; /* number of channels in the output data stream (not used for decoding) */

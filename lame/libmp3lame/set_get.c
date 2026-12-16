@@ -4571,7 +4571,7 @@ calc_maximum_input_samples_for_buffer_size(lame_internal_flags const* gfc, size_
            next call, which then returns that input's output as well - the
            filter length times the rate ratio, in samples. */
         size_t const held = cfg->samplerate_in == cfg->samplerate_out ? 0
-            : (size_t) (((cfg->podcast_vhq ? PODCAST_FILTER_LENGTH + 2 : RESAMPLE_HELD_INPUT) * (double) cfg->samplerate_out / cfg->samplerate_in
+            : (size_t) ((RESAMPLE_HELD_INPUT * (double) cfg->samplerate_out / cfg->samplerate_in
                          + pcm_samples_per_frame - 1) / pcm_samples_per_frame);
         size_t const reserve = 1 + held;
         size_t const frames = whole > reserve ? whole - reserve : 0;

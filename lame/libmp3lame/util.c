@@ -38,8 +38,6 @@
 #include "util.h"
 #include "tables.h"
 
-#include "podcast_kernel.h"
-
 #define PRECOMPUTE
 #if defined(__FreeBSD__) && !defined(__alpha__)
 # include <machine/floatingpoint.h>
@@ -591,32 +589,6 @@ gcd(int i, int j)
 
 
 
-/* At these two downsampling ratios the integer-spaced FIR is band-limited
- * below the input Nyquist frequency. Interpolate its fractional phases with
- * a windowed sinc, reusing each phase's weights across the entire FIR. */
-static void
-podcast_filter_phase(FLOAT *dst, int length, double offset, int rate)
-{
-    const float *kernel = rate == 44100 ? podcast_kernel_44100 : podcast_kernel_48000;
-    double weights[64];
-    double center = length * 0.5 + offset;
-    int origin = (int) ceil(center);
-    for (int j = 0; j < 64; j++) {
-        double t = origin - center + 31 - j;
-        double w = 0.42 + 0.5 * cos(PI * t / 32) + 0.08 * cos(PI * t / 16);
-        weights[j] = fabs(t) < 1e-12 ? 1.0 : w * sin(PI * t) / (PI * t);
-    }
-    for (int i = 0; i <= length; i++) {
-        double sum = 0;
-        for (int j = 0; j < 64; j++) {
-            int index = abs(i - origin - 31 + j);
-            if (index < (int) dimension_of(podcast_kernel_44100))
-                sum += weights[j] * kernel[index];
-        }
-        dst[i] = (FLOAT) sum;
-    }
-}
-
 static int
 fill_buffer_resample(lame_internal_flags * gfc,
                      sample_t * outbuf,
@@ -641,7 +613,7 @@ fill_buffer_resample(lame_internal_flags * gfc,
     fcn = 1.00 / resample_ratio;
     if (fcn > 1.00)
         fcn = 1.00;
-    filter_l = cfg->podcast_vhq ? PODCAST_FILTER_LENGTH : RESAMPLE_FILTER_LENGTH; /* must be odd */
+    filter_l = RESAMPLE_FILTER_LENGTH; /* must be odd */
     filter_l += intratio; /* unless resample_ratio=int, it must be even */
 
 
@@ -685,10 +657,6 @@ fill_buffer_resample(lame_internal_flags * gfc,
         for (j = 0; j <= 2 * bpc; j++) {
             FLOAT   sum = 0.;
             offset = (j - bpc) / (2. * bpc);
-            if (cfg->podcast_vhq) {
-                podcast_filter_phase(esv->blackfilt[j], filter_l, offset, cfg->samplerate_in);
-                continue;
-            }
             for (i = 0; i <= filter_l; i++)
                 sum += esv->blackfilt[j][i] = blackman(i - offset, fcn, filter_l);
             for (i = 0; i <= filter_l; i++)
