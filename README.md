@@ -67,7 +67,7 @@ At 44.1 and 48 kHz, FLAME keeps the input sample rate and runs its quantizer thr
 - **Treble detail.** For diffuse sounds such as cymbals, FLAME can preserve energy across a band even when it cannot represent every coefficient accurately. It uses sparse groups of four, temporal dithering and separate treatment for short blocks. At 64 and 80 kbps stereo this also applies to the side channel.
 - **High tuning for 44.1 kHz stereo.** At 64 and 80 kbps the preset concentrates diffuse treble energy on stronger coefficients, protects the midrange and gives extra weight to frequencies above 12 kHz, especially in the side channel. Requested low-pass cutoffs are 18.5 and 19 kHz respectively, with a 1 kHz transition. These cutoffs do not guarantee audible detail all the way to those frequencies.
 - **Optional neural weighting.** The source includes a multiscale convolutional model trained on podcast material, with separate predictions for stereo and reservoir allocation. The shared preset leaves neural weighting off.
-- **Decoder compatibility.** For low-bitrate stereo frames where a tiny final granule could trigger error concealment in mpg123, FLAME retries allocation with four bytes of headroom.
+- **Decoder compatibility.** For CBR frames where a tiny final granule could trigger error concealment in mpg123, FLAME retries allocation with four bytes of headroom.
 - **ARM acceleration.** NEON routines accelerate psychoacoustic analysis, transforms, quantization and the bit search. The universal macOS build also includes LAME’s Intel SIMD routines.
 - **Library controls.** The [public header](lame/include/lame.h) exposes tuning for high-frequency masking, near-mono side reduction, short-block thresholds, noise shaping and the CBR bit budget. The [quantizer source](lame/libmp3lame/flame_quant.h) describes the search and lookahead in detail.
 
@@ -98,18 +98,18 @@ ViSQOL Audio estimates perceived quality. CDPAM estimates perceptual distance. L
 
 | Target | Encoder | ViSQOL ↑ | CDPAM ×1,000 ↓ | LSD (dB) ↓ | Mag. NMR (dB) ↓ |
 |---:|:---|---:|---:|---:|---:|
-| 64 kbps | FLAME | 4.229 | 29.28 | 2.49 | -1.75 |
+| 64 kbps | FLAME | 4.215 | 30.86 | 2.61 | -1.60 |
 | 64 kbps | Stock LAME | 2.863 | 65.01 | 8.53 | 0.69 |
 | 64 kbps | Apple MP3 | 3.701 | 64.94 | 6.87 | 0.93 |
 | 64 kbps | Opus | 4.524 | 18.78 | 1.32 | -3.61 |
 | 64 kbps | HE-AAC | 4.425 | 44.44 | 1.99 | -1.63 |
-| 80 kbps | FLAME | 4.368 | 17.58 | 1.50 | -4.01 |
+| 80 kbps | FLAME | 4.363 | 18.00 | 1.55 | -3.87 |
 | 80 kbps | Stock LAME | 3.561 | 30.94 | 4.75 | -1.40 |
 | 80 kbps | Apple MP3 | 4.145 | 26.37 | 3.81 | -1.08 |
 | 80 kbps | Opus | 4.561 | 14.75 | 1.04 | -5.25 |
 | 80 kbps | HE-AAC | 4.442 | 40.15 | 1.34 | -2.92 |
 
-On the balanced set, FLAME’s combined estimate is **89 kbps** at 64 kbps and **107 kbps** at 80 kbps on the stock LAME scale.
+On the balanced set, FLAME’s combined estimate is **88 kbps** at 64 kbps and **105 kbps** at 80 kbps on the stock LAME scale.
 
 ### How often does FLAME score better than stock LAME?
 
@@ -117,14 +117,14 @@ Each cell counts the clips where FLAME scored strictly better at the same bitrat
 
 | Group | Target | Clips | ViSQOL | CDPAM | LSD | Mag. NMR |
 |:---|---:|---:|---:|---:|---:|---:|
-| Balanced | 64 kbps | 24 | 24 | 24 | 24 | 24 |
-| Balanced | 80 kbps | 24 | 24 | 23 | 24 | 24 |
+| Balanced | 64 kbps | 24 | 24 | 23 | 24 | 24 |
+| Balanced | 80 kbps | 24 | 24 | 22 | 24 | 24 |
 | WAV / FLAC library | 64 kbps | 133 | 133 | 92 | 133 | 133 |
-| WAV / FLAC library | 80 kbps | 133 | 133 | 121 | 132 | 133 |
+| WAV / FLAC library | 80 kbps | 133 | 133 | 116 | 132 | 133 |
 | Stereo width | 64 kbps | 9 | 9 | 5 | 9 | 9 |
 | Stereo width | 80 kbps | 9 | 9 | 8 | 9 | 9 |
-| Top 500 transcodes | 64 kbps | 105 | 105 | 83 | 105 | 104 |
-| Top 500 transcodes | 80 kbps | 105 | 105 | 96 | 105 | 105 |
+| Top 500 transcodes | 64 kbps | 105 | 105 | 88 | 105 | 104 |
+| Top 500 transcodes | 80 kbps | 105 | 105 | 91 | 105 | 105 |
 
 <!-- /results -->
 
@@ -154,11 +154,11 @@ FLAME, stock LAME and Opus include CLI startup and file I/O. Opus uses VBR at co
 
 | Target | FLAME | Stock LAME | Apple MP3 | Opus |
 |:---|---:|---:|---:|---:|
-| 64 kbps stereo | 216.7× | 185.6× | 289.8× | 164.8× |
-| 80 kbps stereo | 201.7× | 184.1× | 276.5× | 157.9× |
-| 128 kbps stereo | 176.4× | 109.2× | 284.6× | 142.3× |
-| 48 kbps mono | 324.1× | 332.6× | 386.6× | 138.1× |
-| 64 kbps mono | 316.4× | 292.2× | 334.5× | 266.0× |
+| 64 kbps stereo | 216.0× | 185.7× | 289.8× | 164.8× |
+| 80 kbps stereo | 201.6× | 185.2× | 276.5× | 157.9× |
+| 128 kbps stereo | 175.2× | 109.0× | 284.6× | 142.3× |
+| 48 kbps mono | 324.7× | 333.3× | 386.6× | 138.1× |
+| 64 kbps mono | 313.0× | 293.9× | 334.5× | 266.0× |
 
 <!-- /speed -->
 

@@ -14718,8 +14718,7 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
         /* mpg123 reads ahead while decoding Huffman codes. If a tiny final
            granule begins in the last few bytes of the physical frame, some
            decoders discard PCM even though the declared codes fit. */
-        if (cfg->vbr == vbr_off && cfg->channels_out == 2
-            && (cfg->avg_bitrate == 64 || cfg->avg_bitrate == 80) && available - bits < 32) {
+        if (cfg->vbr == vbr_off && available - bits < 32) {
             int last_granule_bits = 0;
             for (gr = cfg->mode_gr - 1; gr >= 0 && last_granule_bits == 0; --gr)
                 for (ch = cfg->channels_out - 1; ch >= 0 && last_granule_bits == 0; --ch) {

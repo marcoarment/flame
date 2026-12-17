@@ -1,6 +1,6 @@
 # Podcast encoder measurements
 
-The [interactive comparison](../../FLAME-COMPARISON.html) and all six README charts use the same measured data. The encoder source is FLAME commit `daaea6c`. The comparison uses the command-line preset, with no app-side tuning or experimental patches.
+The [interactive comparison](../../FLAME-COMPARISON.html) and all README charts use the same measured data. The comparison uses FLAME’s default command-line CBR settings (with `scfsi` and mixed blocks off by default for decoder compatibility), with no app-side tuning or experimental patches.
 
 ## Data
 

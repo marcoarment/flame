@@ -637,7 +637,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/fft.c b/libmp3lame/fft.c
 diff -ruN --exclude=.DS_Store a/libmp3lame/flame_quant.h b/libmp3lame/flame_quant.h
 --- a/libmp3lame/flame_quant.h	2026-12-17 16:55:32
 +++ b/libmp3lame/flame_quant.h	2026-12-17 16:55:33
-@@ -0,0 +1,14812 @@
+@@ -0,0 +1,14811 @@
 +/*
 + * flame_quant.h -- rate-distortion optimized CBR quantization with lookahead.
 + *
@@ -15358,8 +15358,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/flame_quant.h b/libmp3lame/flame_quan
 +        /* mpg123 reads ahead while decoding Huffman codes. If a tiny final
 +           granule begins in the last few bytes of the physical frame, some
 +           decoders discard PCM even though the declared codes fit. */
-+        if (cfg->vbr == vbr_off && cfg->channels_out == 2
-+            && (cfg->avg_bitrate == 64 || cfg->avg_bitrate == 80) && available - bits < 32) {
++        if (cfg->vbr == vbr_off && available - bits < 32) {
 +            int last_granule_bits = 0;
 +            for (gr = cfg->mode_gr - 1; gr >= 0 && last_granule_bits == 0; --gr)
 +                for (ch = cfg->channels_out - 1; ch >= 0 && last_granule_bits == 0; --ch) {

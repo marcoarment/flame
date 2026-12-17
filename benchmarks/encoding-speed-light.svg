@@ -22,46 +22,46 @@
 <text x="816.00" y="444.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">400×</text>
 <path stroke="#dde3ea" stroke-dasharray="4 4" d="M24 275.00H856"/>
 <text x="124.00" y="88.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">64 kbps stereo</text>
-<rect x="138" y="56" width="367.31" height="11" rx="3" fill="#dc7000"/>
-<text x="512.31" y="65.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">216.7×</text>
-<rect x="138" y="71" width="314.59" height="11" rx="3" fill="#58677b"/>
-<text x="459.59" y="80.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">185.6×</text>
+<rect x="138" y="56" width="366.12" height="11" rx="3" fill="#dc7000"/>
+<text x="511.12" y="65.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">216.0×</text>
+<rect x="138" y="71" width="314.76" height="11" rx="3" fill="#58677b"/>
+<text x="459.76" y="80.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">185.7×</text>
 <rect x="138" y="86" width="491.21" height="11" rx="3" fill="#007968"/>
 <text x="636.21" y="95.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">289.8×</text>
 <rect x="138" y="101" width="279.34" height="11" rx="3" fill="#1169c6"/>
 <text x="424.34" y="110.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">164.8×</text>
 <text x="124.00" y="162.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">80 kbps stereo</text>
-<rect x="138" y="130" width="341.88" height="11" rx="3" fill="#dc7000"/>
-<text x="486.88" y="139.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">201.7×</text>
-<rect x="138" y="145" width="312.05" height="11" rx="3" fill="#58677b"/>
-<text x="457.05" y="154.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">184.1×</text>
+<rect x="138" y="130" width="341.71" height="11" rx="3" fill="#dc7000"/>
+<text x="486.71" y="139.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">201.6×</text>
+<rect x="138" y="145" width="313.91" height="11" rx="3" fill="#58677b"/>
+<text x="458.91" y="154.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">185.2×</text>
 <rect x="138" y="160" width="468.67" height="11" rx="3" fill="#007968"/>
 <text x="613.67" y="169.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">276.5×</text>
 <rect x="138" y="175" width="267.64" height="11" rx="3" fill="#1169c6"/>
 <text x="412.64" y="184.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">157.9×</text>
 <text x="124.00" y="236.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">128 kbps stereo</text>
-<rect x="138" y="204" width="299.00" height="11" rx="3" fill="#dc7000"/>
-<text x="444.00" y="213.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">176.4×</text>
-<rect x="138" y="219" width="185.09" height="11" rx="3" fill="#58677b"/>
-<text x="330.09" y="228.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">109.2×</text>
+<rect x="138" y="204" width="296.96" height="11" rx="3" fill="#dc7000"/>
+<text x="441.96" y="213.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">175.2×</text>
+<rect x="138" y="219" width="184.75" height="11" rx="3" fill="#58677b"/>
+<text x="329.75" y="228.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">109.0×</text>
 <rect x="138" y="234" width="482.40" height="11" rx="3" fill="#007968"/>
 <text x="627.40" y="243.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">284.6×</text>
 <rect x="138" y="249" width="241.20" height="11" rx="3" fill="#1169c6"/>
 <text x="386.20" y="258.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">142.3×</text>
 <text x="124.00" y="322.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">48 kbps mono</text>
-<rect x="138" y="290" width="549.35" height="11" rx="3" fill="#dc7000"/>
-<text x="694.35" y="299.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">324.1×</text>
-<rect x="138" y="305" width="563.76" height="11" rx="3" fill="#58677b"/>
-<text x="708.76" y="314.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">332.6×</text>
+<rect x="138" y="290" width="550.37" height="11" rx="3" fill="#dc7000"/>
+<text x="695.37" y="299.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">324.7×</text>
+<rect x="138" y="305" width="564.94" height="11" rx="3" fill="#58677b"/>
+<text x="709.94" y="314.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">333.3×</text>
 <rect x="138" y="320" width="655.29" height="11" rx="3" fill="#007968"/>
 <text x="800.29" y="329.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">386.6×</text>
 <rect x="138" y="335" width="234.08" height="11" rx="3" fill="#1169c6"/>
 <text x="379.08" y="344.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">138.1×</text>
 <text x="124.00" y="396.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">64 kbps mono</text>
-<rect x="138" y="364" width="536.30" height="11" rx="3" fill="#dc7000"/>
-<text x="681.30" y="373.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">316.4×</text>
-<rect x="138" y="379" width="495.28" height="11" rx="3" fill="#58677b"/>
-<text x="640.28" y="388.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">292.2×</text>
+<rect x="138" y="364" width="530.53" height="11" rx="3" fill="#dc7000"/>
+<text x="675.53" y="373.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">313.0×</text>
+<rect x="138" y="379" width="498.16" height="11" rx="3" fill="#58677b"/>
+<text x="643.16" y="388.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">293.9×</text>
 <rect x="138" y="394" width="566.98" height="11" rx="3" fill="#007968"/>
 <text x="711.98" y="403.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">334.5×</text>
 <rect x="138" y="409" width="450.87" height="11" rx="3" fill="#1169c6"/>
