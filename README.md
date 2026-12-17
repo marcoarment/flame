@@ -1,12 +1,38 @@
 # FLAME
 
-FLAME is [Forecast](https://overcast.fm/forecast)’s version of the [LAME](https://lame.sourceforge.io/) MP3 encoder. It’s tuned for podcasts that spend most of their time on speech but also need to handle stereo music, introductions and sound effects at low constant bitrates. The output is standard MP3.
+FLAME is [Forecast](https://overcast.fm/forecast)’s modifications of the [LAME](https://lame.sourceforge.io/) MP3 encoder, optimized for podcasts. 
+
+FLAME achieves a significant leap in quality, especially in the 64–128 kbit/s range. The output is standard CBR MP3, playable by everything, everywhere.
 
 This repository contains the source for Forecast’s `libmp3lame.dylib`. FLAME’s modifications and most of this documentation were written by AI.
 
+### FLAME quality compared to LAME
+
+For each of the cross-codec measures (outlined in greater detail below), we estimate the bitrate at which stock LAME reaches the same mean score on the same material. The graph shows the median of those estimates:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/equivalent-bitrate-dark.svg">
+  <img alt="Estimated equivalent stock LAME bitrate by target bitrate on the balanced set" src="benchmarks/equivalent-bitrate-light.svg">
+</picture>
+
+[Download the interactive comparison](https://raw.githubusercontent.com/marcoarment/flame/main/FLAME-COMPARISON.html) and open it in a browser, or open [the file in this repository](FLAME-COMPARISON.html) locally.
+
+In short:
+
+* FLAME effectively matches LAME's 128k quality at 96k, and is extremely competitive even at 80k and 64k.
+* FLAME closes much of the gap between MP3 and the much more advanced [Opus](https://opus-codec.org/), while still generating standard MP3 files.
+
+The vast majority of major podcasts are encoded at 128k today.
+
+With FLAME, they can perceptually match their current quality at 96k, and most listeners wouldn't notice any difference at 80k. Speech podcasts without complex stereo music even encode well at 64k.
+
+And it's faster, too.
+
 ## Using FLAME
 
-With the command-line encoder built from this repository, encode a 64 kbps podcast with
+FLAME is the built-in encoder in [Forecast](https://overcast.fm/forecast) already.
+
+Or with the command-line encoder built from this repository, encode a 64 kbps podcast with
 
 ```sh
 lame/frontend/lame --cbr -b 64 input.wav output.mp3
@@ -45,9 +71,7 @@ At 44.1 and 48 kHz, FLAME keeps the input sample rate and runs its quantizer thr
 - **ARM acceleration.** NEON routines accelerate psychoacoustic analysis, transforms, quantization and the bit search. The universal macOS build also includes LAME’s Intel SIMD routines.
 - **Library controls.** The [public header](lame/include/lame.h) exposes tuning for high-frequency masking, near-mono side reduction, short-block thresholds, noise shaping and the CBR bit budget. The [quantizer source](lame/libmp3lame/flame_quant.h) describes the search and lookahead in detail.
 
-## Encoder comparison
-
-[Download the interactive comparison](https://raw.githubusercontent.com/marcoarment/flame/main/FLAME-COMPARISON.html) and open it in a browser, or open [the file in this repository](FLAME-COMPARISON.html) locally. The charts and tables work offline.
+## Detailed quality comparison
 
 The test covers **271 excerpts and 3,958 encodes**. The charts below use a balanced set of 24 uncompressed stereo excerpts, eight each of speech, music and speech over music. FLAME and stock LAME 4.1 beta 1 use joint stereo CBR at quality 2 and the original 44.1 or 48 kHz sample rate. Apple MP3 uses Compressor 6.0 with CBR and joint stereo enabled at the same sample rate. Opus 1.6.1 uses VBR at complexity 10. We tested these four encoders at all 14 standard MPEG-1 Layer III bitrates from 32 to 320 kbps. Apple HE-AAC v1 covers 32 through 80 kbps.
 
@@ -55,20 +79,11 @@ The page also reports three groups separately at **64 and 80 kbps**.
 
 | Group | Excerpts | What it measures |
 |:---|---:|:---|
-| WAV and FLAC library | 133 | One passage per source file, including many ATP and Top Four episodes |
-| Stereo width | 9 | Narrow, intermediate and wide stereo passages from a single 48 kHz mix |
+| WAV and FLAC library | 133 | One passage per source file |
+| Stereo width | 9 | Narrow, intermediate and wide stereo passages from a 48 kHz mix |
 | Top 500 podcasts | 105 | The additional loss from encoding an already compressed feed MP3 again |
 
 For the Top 500 group, the reference is decoded podcast audio. That test cannot measure any damage from the first compression. The results describe our collection, which includes material used during encoder development. They are objective estimates, and small differences may be inaudible.
-
-### How much bitrate would stock LAME need?
-
-For each of the four cross-codec measures, we estimate the bitrate at which stock LAME reaches the same mean score on the same material. The graph shows the median of those estimates, bounded by the tested range. Two encodes with the same estimate can sound different, particularly on music.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/equivalent-bitrate-dark.svg">
-  <img alt="Estimated equivalent stock LAME bitrate by target bitrate on the balanced set" src="benchmarks/equivalent-bitrate-light.svg">
-</picture>
 
 ### Cross-codec measurements
 
