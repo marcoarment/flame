@@ -129,17 +129,17 @@ HAAQI, wideband PESQ and waveform Bark NMR compare FLAME, stock LAME and Apple M
 
 Speed is measured in multiples of real time on the same Apple M6. Higher is faster. Each figure is the median of five runs after a warm-up. The stereo test combines all three 44.1 kHz reels into one 253-second file. The mono test uses the 92-second speech reel.
 
-FLAME and stock LAME include CLI startup and file I/O. Apple MP3 uses Compressor 6.0’s per-file processing time, which excludes batch submission, queueing and preflight.
+FLAME, stock LAME and Opus include CLI startup and file I/O. Opus uses VBR at complexity 10. The MP3 encoders use CBR. Apple MP3 uses Compressor 6.0’s per-file processing time, which excludes batch submission, queueing and preflight.
 
 <!-- speed -->
 
-| Target | FLAME | Stock LAME | Apple MP3 |
-|:---|---:|---:|---:|
-| 64 kbps stereo | 144.6× | 182.2× | 289.8× |
-| 80 kbps stereo | 136.6× | 180.0× | 276.5× |
-| 128 kbps stereo | 122.8× | 106.1× | 284.6× |
-| 48 kbps mono | 208.9× | 325.6× | 386.6× |
-| 64 kbps mono | 202.7× | 289.0× | 334.5× |
+| Target | FLAME | Stock LAME | Apple MP3 | Opus |
+|:---|---:|---:|---:|---:|
+| 64 kbps stereo | 144.6× | 182.2× | 289.8× | 164.8× |
+| 80 kbps stereo | 136.6× | 180.0× | 276.5× | 157.9× |
+| 128 kbps stereo | 122.8× | 106.1× | 284.6× | 142.3× |
+| 48 kbps mono | 208.9× | 325.6× | 386.6× | 138.1× |
+| 64 kbps mono | 202.7× | 289.0× | 334.5× | 266.0× |
 
 <!-- /speed -->
 

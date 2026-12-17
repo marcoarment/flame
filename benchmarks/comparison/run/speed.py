@@ -1,4 +1,4 @@
-"""Measure stock LAME, FLAME and Apple MP3 on identical PCM inputs."""
+"""Measure stock LAME, FLAME, Apple MP3 and Opus VBR on identical PCM inputs."""
 
 import argparse
 import csv
@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import wave
 from collections import Counter
@@ -91,6 +92,45 @@ def apple_times(folder, app):
     return measured
 
 
+def opus_times(folder, duration, writer):
+    outputs = []
+    for run in range(6):
+        for mode, rate in JOBS if run % 2 == 0 else JOBS[::-1]:
+            dest = folder / f"opus-{mode}-{rate}-{run}.opus"
+            cmd = [
+                "opusenc",
+                "--vbr",
+                "--comp",
+                "10",
+                "--bitrate",
+                str(rate),
+                "--quiet",
+                folder / f"{mode}.wav",
+                dest,
+            ]
+            start = time.monotonic()
+            subprocess.run(cmd, check=True)
+            elapsed = time.monotonic() - start
+            writer.writerow(
+                ["opus", mode, rate, run, round(elapsed, 6), duration[mode]]
+            )
+            outputs.append((mode, dest))
+
+    # VBR has no fixed frame bitrate. Check decoded length and channels
+    # at the input sample rate after completing all timed runs.
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "decoded.wav"
+        for mode, dest in outputs:
+            subprocess.run(
+                ["opusdec", "--quiet", "--rate", "44100", dest, wav], check=True
+            )
+            with wave.open(str(wav), "rb") as decoded:
+                assert decoded.getframerate() == 44100, dest
+                assert decoded.getnchannels() == (1 if mode == "mono" else 2), dest
+                assert decoded.getnframes() == round(duration[mode] * 44100), dest
+            wav.unlink()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="New working directory under Movies")
@@ -139,6 +179,7 @@ def main():
                         [codec, mode, rate, run, round(elapsed, 6), duration[mode]]
                     )
                     f.flush()
+        opus_times(folder, duration, w)
     # Keep validation outside the timed runs. LAME may otherwise select
     # a lower sample rate automatically at these bitrates.
     codecs = ["flame", "stock"] if args.cli_only else ["flame", "stock", "compressor"]

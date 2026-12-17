@@ -30,6 +30,7 @@ GROUPS = {
 FULL = ("all", "speech", "music", "mixed")
 CROSS = ("visqol", "cdpam", "lsd", "mag_nmr")
 MP3_CODECS = ("flame", "stock", "compressor")
+SPEED_CODECS = (*MP3_CODECS, "opus")
 MP3 = ("haaqi", "pesq", "wf_nmr")
 LOWER = ("cdpam", "lsd", "mag_nmr", "wf_nmr", "lsd_hi", "lsd_mid", "hole_8_16")
 METRICS = {
@@ -211,7 +212,7 @@ def publish(data):
     readme = ROOT / "README.md"
     text = readme.read_text()
     rows = ["| " + " | ".join(row) + " |" for row in data["speed"]]
-    rows.insert(1, "|:---|---:|---:|---:|")
+    rows.insert(1, "|:---|" + "---:|" * len(SPEED_CODECS))
     for name, body in [("results", tables(data)), ("speed", "\n".join(rows))]:
         text = replace(
             text, "<!-- " + name + " -->", "<!-- /" + name + " -->", "\n" + body + "\n"
@@ -372,17 +373,17 @@ def speed():
         mode, rate = row["channels"], int(row["kbps"])
         codec, run = row["codec"], int(row["iteration"])
         elapsed, seconds = float(row["seconds"]), float(row["audio_seconds"])
-        assert (mode, rate) in targets and codec in MP3_CODECS
+        assert (mode, rate) in targets and codec in SPEED_CODECS
         assert seconds == (253 if mode == "stereo" else 92)
         assert math.isfinite(elapsed) and elapsed > 0
         group = groups[mode, rate, codec]
         assert run not in group
         group[run] = seconds / elapsed
 
-    rows = [["Target", *[CODECS[c] for c in MP3_CODECS]]]
+    rows = [["Target", *[CODECS[c] for c in SPEED_CODECS]]]
     for mode, rate in targets:
         cells = [f"{rate} kbps {mode}"]
-        for codec in MP3_CODECS:
+        for codec in SPEED_CODECS:
             runs = groups[mode, rate, codec]
             assert set(runs) == set(range(6)), (mode, rate, codec)
             median = statistics.median(runs[i] for i in range(1, 6))

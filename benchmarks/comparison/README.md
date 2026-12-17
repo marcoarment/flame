@@ -96,11 +96,13 @@ python3 "$SCRIPTS/export.py"
 
 ### Encoding speed
 
-We timed all three MP3 encoders on one Apple M6 under macOS 27.2.1. The test uses a continuous 253-second stereo file assembled from the speech, music and mixed PCM16 reels, plus a 92-second mono speech file. Both run at 44.1 kHz. For each target we divide the duration by the elapsed wall time for the entire file, then take the median of five measured passes following a warm-up. These workloads are independent of the selected quality test group.
+We timed all three MP3 encoders and Opus on one Apple M6 under macOS 27.2.1. The test uses a continuous 253-second stereo file assembled from the speech, music and mixed PCM16 reels, plus a 92-second mono speech file. Both run at 44.1 kHz. For each target we divide the duration by the elapsed wall time for the entire file, then take the median of five measured passes following a warm-up. These workloads are independent of the selected quality test group.
 
-FLAME and stock LAME use the same quality-2 CBR builds as the quality tests. Both CLIs explicitly request 44.1 kHz to prevent automatic downsampling. We time the CLI from launch through exit. Compressor 6.0 uses the same MP3 preset with the channel layout set to match the input. Its service log gives the start and end of each output’s `_processRequest` to the millisecond. This includes file processing and excludes queueing, preflight and polling. Each output is checked for the expected bitrate, sample rate, channel count and duration. Allow additional time for submitting a Compressor batch.
+FLAME and stock LAME use the same quality-2 CBR builds as the quality tests. Both CLIs explicitly request 44.1 kHz to prevent automatic downsampling. Opus uses the same `opusenc --vbr --comp 10` settings as the quality tests, with `--bitrate` set to each target. We time all three CLIs from launch through exit, including file I/O. Opus uses a variable bitrate, so its actual file size depends on the audio.
 
-To repeat the measurements, quit the Compressor GUI, place the four WAVs in `speed/` under the names in [speed.py](run/speed.py) and run on an idle Mac with the two CLI builds in the working directory.
+Compressor 6.0 uses the same MP3 preset with the channel layout set to match the input. Its service log gives the start and end of each output’s `_processRequest` to the millisecond. This includes file processing and excludes queueing, preflight and polling. After timing, we check each MP3 for the expected bitrate, sample rate, channel count and duration. We decode each Opus file at 44.1 kHz with `opusdec` and check its channel count and exact sample count. Allow additional time for submitting a Compressor batch.
+
+To repeat the measurements, quit the Compressor GUI, place the four WAVs in `speed/` under the names in [speed.py](run/speed.py) and run on an idle Mac with the two LAME builds in the working directory and `opusenc` and `opusdec` on the path.
 
 ```sh
 OUT="$HOME/Movies/FLAME-speed-$(date +%Y%m%d-%H%M%S)"
