@@ -14779,15 +14779,15 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
             l3_side->tt[gr][ch] = f->tt[gr][ch];
             st->sumPart2 += f->tt[gr][ch].quant.part2_length;
             st->sumShort += (f->tt[gr][ch].granule.block_type == SHORT_TYPE);
-            if (!st->p.scfsi)
-                iteration_finish_one(gfc, gr, ch);
         }
-    if (st->p.scfsi) {
-        /* the search has decided what is shared; mark it for the bitstream */
+    {
+        /* the search has decided what is shared (nothing unless "scfsi" is on); mark it for
+           the bitstream. LAME's own finalization is not used: its scfsi_calc would share
+           scalefactors regardless of the option. */
         for (ch = 0; ch < cfg->channels_out; ch++) {
             int     cl, b;
             for (cl = 0; cl < 4; cl++) {
-                l3_side->scfsi[ch][cl] = (f->share[ch] >> cl) & 1;
+                l3_side->scfsi[ch][cl] = st->p.scfsi ? (f->share[ch] >> cl) & 1 : 0;
                 if (l3_side->scfsi[ch][cl])
                     for (b = scfsi_band[cl]; b < scfsi_band[cl + 1]; b++)
                         l3_side->tt[1][ch].quant.scalefac[b] = SCALEFAC_SCFSI;

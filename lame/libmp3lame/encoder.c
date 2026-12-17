@@ -1,7 +1,7 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-13 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-13, and 2026-12-17 for FLAME
  * (https://github.com/marcoarment/flame): a frame held in FLAME's lookahead
- * queue is not written yet. See CHANGES.patch.
+ * queue is not written yet; mixed_block_flag is set only on short blocks. See CHANGES.patch.
  */
 /*
  *      LAME MP3 encoding engine
@@ -317,8 +317,10 @@ run_psymodel(lame_internal_flags * gfc, const sample_t *const inbuf[2],
         for (ch = 0; ch < cfg->channels_out; ch++) {
             gr_info *const cod_info = &gfc->l3_side.tt[gr][ch];
             cod_info->granule.block_type = blocktype[ch];
+            /* mixed blocks are short blocks with long-window low subbands; on start and stop
+               blocks the flag would ask decoders for windows the MDCT did not use */
             cod_info->granule.mixed_block_flag =
-                (cfg->version == 1 && cfg->flame.mixed_blocks > 0 && blocktype[ch] != NORM_TYPE) ? 1 : 0;
+                (cfg->version == 1 && cfg->flame.mixed_blocks > 0 && blocktype[ch] == SHORT_TYPE) ? 1 : 0;
         }
     }
 }

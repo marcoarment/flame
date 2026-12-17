@@ -1,5 +1,5 @@
 /*
- * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, and 2026-12-12 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, 2026-12-12, and 2026-12-17 for FLAME
  * (https://github.com/marcoarment/flame): declarations of the FLAME
  * quantizer option (lame_set_flame_option) and of the tuning options
  * hf_masking_cap, near_mono_side_reduction, short_threshold_lrm,
@@ -685,6 +685,9 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *   "rdoq"        1 = post-realize exact-Huffman line-level RDOQ (default 1)
  *   "sf_polish"   post-solve exact-Huffman band scalefactor polish passes (default 1)
  *   "scfsi"       1 = the second granule may reuse the scalefactors of the first
+ *                 (default 0: decoders that resume mid-stream can misapply them)
+ *   "mixed_blocks" 1 = MPEG-1 short blocks with long-window low subbands (default 0:
+ *                 Chrome's decoder renders them as full-scale bursts)
  *   "reset_frame" the frame with this index (0 = off) starts with an empty
  *                 bit reservoir, so the stream can be cut in front of it
  *   "verbose"

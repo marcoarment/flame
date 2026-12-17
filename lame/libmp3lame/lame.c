@@ -1,6 +1,6 @@
 /* -*- mode: C; mode: fold -*- */
 /*
- * Modified on 2026-12-04, 2026-12-05, 2026-12-11, 2026-12-12 and 2026-12-16 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, 2026-12-11, 2026-12-12, 2026-12-16 and 2026-12-17 for FLAME
  * (https://github.com/marcoarment/flame): defaults and setup of the options
  * added to lame.h; the flush also pushes out the frames still in FLAME's
  * queue. See CHANGES.patch.
@@ -662,7 +662,8 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
     FLAME_DEFAULT(short_rdoq, 1);
     FLAME_DEFAULT(scfsi_polish, 1);
     FLAME_DEFAULT(start_stop_fold, 1);
-    FLAME_DEFAULT(mixed_blocks, 1);
+    /* Off: Chrome's MP3 decoder renders mixed short blocks as full-scale bursts. */
+    FLAME_DEFAULT(mixed_blocks, 0);
     FLAME_DEFAULT(side_kappa, 0.0);
     FLAME_DEFAULT(mask_tonal, 8.0);
     FLAME_DEFAULT(w3_scale, -1.0);
@@ -3039,7 +3040,9 @@ lame_init_old(lame_global_flags * gfp)
     gfp->flame.gdown = 10;
     gfp->flame.gup = 4;
     gfp->flame.iters = 5;
-    gfp->flame.scfsi = 1;
+    /* Off: a decoder resuming mid-stream (after a seek) can skip the first granule and then
+       apply stale scalefactors to the second, producing bursts well above full scale. */
+    gfp->flame.scfsi = 0;
     gfp->noise_shaping_amp = -1;
 
     gfp->scale = 1;

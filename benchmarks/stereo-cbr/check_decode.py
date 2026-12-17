@@ -43,7 +43,7 @@ def main():
         for seed in (0, 1, 8, 15):
             write_fixture(wav, seed)
             for rate in (64, 80):
-                subprocess.run([args.encoder, '--silent', '--flame', '--cbr', '-b', str(rate),
+                subprocess.run([args.encoder, '--silent', '--cbr', '-b', str(rate),
                                 str(wav), str(mp3)], check=True)
                 result = subprocess.run([args.decoder, '-s', str(mp3)], stdout=subprocess.DEVNULL,
                                         stderr=subprocess.PIPE, check=True)
