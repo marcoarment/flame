@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="480" viewBox="0 0 880 480" role="img">
+<title>Encoding speed in multiples of real time on Apple M6</title>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect width="880" height="480" fill="#ffffff" rx="10"/>
+<rect x="24" y="19" width="16" height="10" rx="2.5" fill="#dc7000"/>
+<text x="48.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">FLAME</text>
+<rect x="184" y="19" width="16" height="10" rx="2.5" fill="#58677b"/>
+<text x="208.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
+<rect x="344" y="19" width="16" height="10" rx="2.5" fill="#007968"/>
+<text x="368.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
+<rect x="504" y="19" width="16" height="10" rx="2.5" fill="#1169c6"/>
+<text x="528.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Opus</text>
+<path stroke="#dde3ea" d="M138.00 50V426.00"/>
+<text x="138.00" y="444.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">0×</text>
+<path stroke="#dde3ea" d="M307.50 50V426.00"/>
+<text x="307.50" y="444.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">100×</text>
+<path stroke="#dde3ea" d="M477.00 50V426.00"/>
+<text x="477.00" y="444.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">200×</text>
+<path stroke="#dde3ea" d="M646.50 50V426.00"/>
+<text x="646.50" y="444.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">300×</text>
+<path stroke="#dde3ea" d="M816.00 50V426.00"/>
+<text x="816.00" y="444.00" fill="#536273" font-size="12" font-weight="400" text-anchor="middle">400×</text>
+<path stroke="#dde3ea" stroke-dasharray="4 4" d="M24 275.00H856"/>
+<text x="124.00" y="88.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">64 kbps stereo</text>
+<rect x="138" y="56" width="367.31" height="11" rx="3" fill="#dc7000"/>
+<text x="512.31" y="65.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">216.7×</text>
+<rect x="138" y="71" width="314.59" height="11" rx="3" fill="#58677b"/>
+<text x="459.59" y="80.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">185.6×</text>
+<rect x="138" y="86" width="491.21" height="11" rx="3" fill="#007968"/>
+<text x="636.21" y="95.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">289.8×</text>
+<rect x="138" y="101" width="279.34" height="11" rx="3" fill="#1169c6"/>
+<text x="424.34" y="110.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">164.8×</text>
+<text x="124.00" y="162.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">80 kbps stereo</text>
+<rect x="138" y="130" width="341.88" height="11" rx="3" fill="#dc7000"/>
+<text x="486.88" y="139.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">201.7×</text>
+<rect x="138" y="145" width="312.05" height="11" rx="3" fill="#58677b"/>
+<text x="457.05" y="154.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">184.1×</text>
+<rect x="138" y="160" width="468.67" height="11" rx="3" fill="#007968"/>
+<text x="613.67" y="169.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">276.5×</text>
+<rect x="138" y="175" width="267.64" height="11" rx="3" fill="#1169c6"/>
+<text x="412.64" y="184.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">157.9×</text>
+<text x="124.00" y="236.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">128 kbps stereo</text>
+<rect x="138" y="204" width="299.00" height="11" rx="3" fill="#dc7000"/>
+<text x="444.00" y="213.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">176.4×</text>
+<rect x="138" y="219" width="185.09" height="11" rx="3" fill="#58677b"/>
+<text x="330.09" y="228.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">109.2×</text>
+<rect x="138" y="234" width="482.40" height="11" rx="3" fill="#007968"/>
+<text x="627.40" y="243.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">284.6×</text>
+<rect x="138" y="249" width="241.20" height="11" rx="3" fill="#1169c6"/>
+<text x="386.20" y="258.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">142.3×</text>
+<text x="124.00" y="322.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">48 kbps mono</text>
+<rect x="138" y="290" width="549.35" height="11" rx="3" fill="#dc7000"/>
+<text x="694.35" y="299.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">324.1×</text>
+<rect x="138" y="305" width="563.76" height="11" rx="3" fill="#58677b"/>
+<text x="708.76" y="314.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">332.6×</text>
+<rect x="138" y="320" width="655.29" height="11" rx="3" fill="#007968"/>
+<text x="800.29" y="329.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">386.6×</text>
+<rect x="138" y="335" width="234.08" height="11" rx="3" fill="#1169c6"/>
+<text x="379.08" y="344.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">138.1×</text>
+<text x="124.00" y="396.50" fill="#182331" font-size="13" font-weight="600" text-anchor="end">64 kbps mono</text>
+<rect x="138" y="364" width="536.30" height="11" rx="3" fill="#dc7000"/>
+<text x="681.30" y="373.50" fill="#182331" font-size="11.5" font-weight="600" text-anchor="start">316.4×</text>
+<rect x="138" y="379" width="495.28" height="11" rx="3" fill="#58677b"/>
+<text x="640.28" y="388.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">292.2×</text>
+<rect x="138" y="394" width="566.98" height="11" rx="3" fill="#007968"/>
+<text x="711.98" y="403.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">334.5×</text>
+<rect x="138" y="409" width="450.87" height="11" rx="3" fill="#1169c6"/>
+<text x="595.87" y="418.50" fill="#536273" font-size="11.5" font-weight="400" text-anchor="start">266.0×</text>
+<text x="22.00" y="468.00" fill="#536273" font-size="12" font-weight="400" text-anchor="start">Multiples of real time on Apple M6  ·  Median of 5 runs after warm-up  ·  Longer bars are faster</text>
+</svg>

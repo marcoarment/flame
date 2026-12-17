@@ -209,6 +209,8 @@ def publish(data):
         ]:
             out = HERE.parent / (name + ("-dark" if dark else "-light") + ".svg")
             out.write_text(svg(data["groups"]["all"], keys, dark))
+        out = HERE.parent / ("encoding-speed" + ("-dark" if dark else "-light") + ".svg")
+        out.write_text(speed_svg(data["speed"], dark))
     readme = ROOT / "README.md"
     text = readme.read_text()
     rows = ["| " + " | ".join(row) + " |" for row in data["speed"]]
@@ -322,6 +324,110 @@ def svg(series, keys, dark):
         height - 11,
         "Target bitrate in kbps  ·  24 stereo clips  ·  Higher on each plot is better"
         + ("  ·  HE-AAC through 80 kbps" if not mp else ""),
+        12,
+    )
+    parts.append("</svg>")
+    return "\n".join(parts) + "\n"
+
+
+def speed_svg(rows, dark):
+    bg, fg, muted, line = (
+        ("#0d1117", "#f0f4f8", "#aebac9", "#303946")
+        if dark
+        else ("#ffffff", "#182331", "#536273", "#dde3ea")
+    )
+    colors = dict(
+        zip(
+            CODECS,
+            ("#ff9500", "#aebacd", "#42d5b3", "#50b3ff", "#d2a3ff")
+            if dark
+            else ("#dc7000", "#58677b", "#007968", "#1169c6", "#893fc0"),
+        )
+    )
+    entries = [
+        (row[0], [float(cell.rstrip("×")) for cell in row[1:]]) for row in rows[1:]
+    ]
+    max_val = max(v for _, vals in entries for v in vals)
+    step = 100 if max_val > 250 else 50
+    hi = math.ceil(max_val / step) * step
+    ticks = list(range(0, hi + 1, step))
+
+    width = 880
+    x0, x1 = 138, 816
+    bar_h, bar_gap = 11, 4
+    group_h = len(SPEED_CODECS) * bar_h + (len(SPEED_CODECS) - 1) * bar_gap
+    group_gap = 18
+    split_extra = 12
+    top = 56
+
+    ys = []
+    cur_y = top
+    divider_y = None
+    for idx, (name, _) in enumerate(entries):
+        if idx > 0 and "mono" in name and "stereo" in entries[idx - 1][0]:
+            divider_y = cur_y - group_gap / 2 + split_extra / 2
+            cur_y += split_extra
+        ys.append(cur_y)
+        cur_y += group_h + group_gap
+    y_bot = ys[-1] + group_h + 6
+    height = int(y_bot + 54)
+
+    def x(v):
+        return x0 + (x1 - x0) * (v / hi)
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+        "<title>Encoding speed in multiples of real time on Apple M6</title>",
+        "<style>text{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-variant-numeric:tabular-nums}</style>",
+        f'<rect width="{width}" height="{height}" fill="{bg}" rx="10"/>',
+    ]
+
+    def label(lx, ly, text, size=12, color=muted, weight=400, anchor="start"):
+        parts.append(
+            f'<text x="{lx:.2f}" y="{ly:.2f}" fill="{color}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}">{escape(text)}</text>'
+        )
+
+    for i, c in enumerate(SPEED_CODECS):
+        lx = 24 + 160 * i
+        parts.append(
+            f'<rect x="{lx}" y="19" width="16" height="10" rx="2.5" fill="{colors[c]}"/>'
+        )
+        label(lx + 24, 29, CODECS[c], 14, fg, 600)
+
+    for v in ticks:
+        gx = x(v)
+        parts.append(
+            f'<path stroke="{line}" d="M{gx:.2f} {top - 6}V{y_bot:.2f}"/>'
+        )
+        label(gx, y_bot + 18, f"{v}×", 12, muted, 400, "middle")
+
+    if divider_y is not None:
+        parts.append(
+            f'<path stroke="{line}" stroke-dasharray="4 4" d="M24 {divider_y:.2f}H{width - 24}"/>'
+        )
+
+    for (name, vals), gy in zip(entries, ys):
+        label(x0 - 14, gy + group_h / 2 + 4.5, name, 13, fg, 600, "end")
+        for j, (c, v) in enumerate(zip(SPEED_CODECS, vals)):
+            by = gy + j * (bar_h + bar_gap)
+            bw = max(2.0, x(v) - x0)
+            parts.append(
+                f'<rect x="{x0}" y="{by}" width="{bw:.2f}" height="{bar_h}" rx="3" fill="{colors[c]}"/>'
+            )
+            label(
+                x0 + bw + 7,
+                by + bar_h - 1.5,
+                f"{v:.1f}×",
+                11.5,
+                fg if c == "flame" else muted,
+                600 if c == "flame" else 400,
+                "start",
+            )
+
+    label(
+        22,
+        height - 12,
+        "Multiples of real time on Apple M6  ·  Median of 5 runs after warm-up  ·  Longer bars are faster",
         12,
     )
     parts.append("</svg>")

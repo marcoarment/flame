@@ -130,6 +130,11 @@ Speed is measured in multiples of real time on the same Apple M6. Higher is fast
 
 FLAME, stock LAME and Opus include CLI startup and file I/O. Opus uses VBR at complexity 10. The MP3 encoders use CBR. Apple MP3 uses Compressor 6.0’s per-file processing time, which excludes batch submission, queueing and preflight.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/encoding-speed-dark.svg">
+  <img alt="Encoding speed in multiples of real time for FLAME, stock LAME, Apple MP3 and Opus" src="benchmarks/encoding-speed-light.svg">
+</picture>
+
 <!-- speed -->
 
 | Target | FLAME | Stock LAME | Apple MP3 | Opus |

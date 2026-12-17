@@ -44,6 +44,7 @@ button span{opacity:.78;margin-left:5px}
 .key button{border:0;padding:2px 0;min-height:28px;background:none;color:var(--ink);display:flex;align-items:center;gap:6px}
 .key button[aria-pressed=false]{opacity:.52;text-decoration:line-through}
 .key svg{width:23px;height:10px}
+.speed-wrap{margin:12px 0 18px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 26px}
 .panel{min-width:0;position:relative}
 .wide{grid-column:1/-1}
@@ -122,6 +123,8 @@ footer{font-size:13px;color:var(--sub);padding-top:20px;margin-top:22px;border-t
 <section>
 <h2>Encoding speed</h2>
 <p class="note">Multiples of real time on an Apple M6. Higher is faster. The stereo test combines all three reels into one 253-second file. Mono uses 92 seconds of speech. These results stay the same for every quality test group.</p>
+<div class="key" id="speedkey"></div>
+<div id="speedchart" class="panel wide speed-wrap"></div>
 <div class="scroll"><table id="speed" aria-label="Encoding speed"></table></div>
 <p class="note">Median of five runs after a warm-up. FLAME, stock LAME and Opus include command-line startup and file I/O. Opus uses VBR at complexity 10. The MP3 encoders use CBR. Apple MP3 uses Compressor 6.0’s processing time, excluding submission, queueing and preflight.</p>
 </section>
@@ -174,8 +177,71 @@ const dash = {flame:"", stock:"4 4", compressor:"", opus:"", heaac:"2 4"};
 const disabled = new Set();
 const selection = {cross:"eq", mp:"haaqi"};
 const mpCodes = data.mp3;
+const speedCodes = [...mpCodes, "opus"];
 $("speed").innerHTML = '<thead><tr>'+data.speed[0].map(v=>'<th scope="col">'+v+'</th>').join("")+'</tr></thead><tbody>'+
   data.speed.slice(1).map(([name,...cells])=>'<tr><th scope="row">'+name+'</th>'+cells.map(v=>'<td>'+v+'</td>').join("")+'</tr>').join("")+'</tbody>';
+function renderSpeed() {
+  const host = $("speedchart");
+  host.replaceChildren();
+  const W = Math.max(300, Math.round(host.clientWidth));
+  const compact = W < 520;
+  const rows = data.speed.slice(1).map(([name, ...cells]) => [name, cells.map(v => parseFloat(v))]);
+  const maxVal = Math.max(...rows.flatMap(([, vals]) => vals));
+  const step = maxVal > 250 ? 100 : 50;
+  const hi = Math.ceil(maxVal / step) * step;
+  const xTicks = [];
+  for (let v = 0; v <= hi; v += step) xTicks.push(v);
+  const L = compact ? 106 : 132, R = W - (compact ? 48 : 58);
+  const barH = 11, barGap = 4;
+  const groupH = speedCodes.length * barH + (speedCodes.length - 1) * barGap;
+  const groupGap = 18, splitExtra = 12, T = 10;
+  const ys = [];
+  let curY = T, dividerY = null;
+  rows.forEach(([name], i) => {
+    if (i > 0 && name.includes("mono") && rows[i - 1][0].includes("stereo")) {
+      dividerY = curY - groupGap / 2 + splitExtra / 2;
+      curY += splitExtra;
+    }
+    ys.push(curY);
+    curY += groupH + groupGap;
+  });
+  const B = ys.at(-1) + groupH + 6, H = B + 26;
+  const x = v => L + (R - L) * (v / hi);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("class", "chart");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Horizontal bar chart of encoding speeds in multiples of real time");
+  host.appendChild(svg);
+  function draw(tag, a, text) {
+    const el = document.createElementNS(svg.namespaceURI, tag);
+    for (const [k, v] of Object.entries(a)) el.setAttribute(k, v);
+    if (text != null) el.textContent = text;
+    svg.appendChild(el);
+    return el;
+  }
+  for (const v of xTicks) {
+    draw("line", {x1: x(v), y1: T - 4, x2: x(v), y2: B, class: "line"});
+    draw("text", {x: x(v), y: B + 16, "text-anchor": "middle"}, v + "×");
+  }
+  if (dividerY != null) {
+    draw("line", {x1: 0, y1: dividerY, x2: W, y2: dividerY, class: "line", "stroke-dasharray": "4 4"});
+  }
+  rows.forEach(([name, vals], i) => {
+    const gy = ys[i];
+    draw("text", {x: L - 12, y: gy + groupH / 2 + 4, "text-anchor": "end", style: "fill:var(--ink);font-weight:600;font-size:" + (compact ? 11 : 12.5) + "px"}, name);
+    vals.forEach((v, j) => {
+      const c = speedCodes[j];
+      const by = gy + j * (barH + barGap);
+      const bw = Math.max(2, x(v) - L);
+      draw("rect", {x: L, y: by, width: bw.toFixed(2), height: barH, rx: 3, fill: "var(--" + c + ")"});
+      draw("text", {
+        x: (L + bw + 6).toFixed(2), y: by + barH - 1.5, "text-anchor": "start",
+        style: c === "flame" ? "fill:var(--ink);font-weight:600" : ""
+      }, v.toFixed(1) + "×");
+    });
+  });
+}
 const context = {
   all:"Eight speech clips, eight music clips and eight clips with speech over music. Each clip has equal weight.",
   speech:"Eight speech-only excerpts, including near-mono dialogue stored in stereo.",
@@ -370,9 +436,13 @@ for(const g of Object.keys(labels)){
 }
 legend("legend",Object.keys(codecs),true);
 legend("mpkey",mpCodes,false);
+$("speedkey").innerHTML = speedCodes.map(c =>
+  '<button type="button" disabled style="cursor:default"><svg aria-hidden="true" style="width:16px;height:10px"><rect width="16" height="10" rx="2.5" fill="var(--'+c+')"/></svg>'+codecs[c]+'</button>'
+).join("");
 selectGroup(group);
+renderSpeed();
 let frame;
-window.addEventListener("resize",()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(renderPlots)});
+window.addEventListener("resize",()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{renderPlots();renderSpeed()})});
 </script>
 </body>
 </html>
