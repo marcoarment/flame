@@ -1,8 +1,8 @@
 /*
- * Modified on 2026-12-04 and 2026-12-05 for FLAME
+ * Modified on 2026-12-04, 2026-12-05, and 2026-12-16 for FLAME
  * (https://github.com/marcoarment/flame): near_mono_side_reduction in
- * reduce_side(); the high-frequency masking cap in calc_xmin(). See
- * CHANGES.patch.
+ * reduce_side(); the high-frequency masking cap in calc_xmin(); fast
+ * thread-safe log2/exp2 in athAdjust(). See CHANGES.patch.
  */
 /*
  *      quantize_pvt source file
@@ -595,6 +595,41 @@ reduce_side(int targ_bits[2], FLOAT ms_ener_ratio, int mean_bits, int max_bits, 
  *  Robert Hegemann 2001-04-27
  */
 
+static inline float
+qp_fast_log2f(float x)
+{
+    union { float f; uint32_t u; } v;
+    int     e;
+    float   m, r;
+    v.f = x;
+    e = (int) ((v.u >> 23) & 0xFFu) - 127;
+    v.u = (v.u & 0x007FFFFFu) | 0x3F800000u;
+    m = v.f;
+    r = (m - 1.0f) / (m + 1.0f);
+    {
+        float const r2 = r * r;
+        float const l2 = 2.8853900818f * r * (1.0f + r2 * (0.33333333f + r2 * (0.20000000f + r2 * 0.14285714f)));
+        return (float) e + l2;
+    }
+}
+
+static inline float
+qp_fast_exp2f(float x)
+{
+    union { float f; uint32_t u; } v;
+    int     k;
+    float   f, p;
+    if (x < -126.0f)
+        return 0.0f;
+    if (x > 127.0f)
+        x = 127.0f;
+    k = (int) floorf(x);
+    f = x - (float) k;
+    p = 1.0f + f * (0.69314718f + f * (0.24022651f + f * (0.05550411f + f * (0.00961813f + f * 0.00133336f))));
+    v.u = (uint32_t) (k + 127) << 23;
+    return p * v.f;
+}
+
 FLOAT
 athAdjust(FLOAT a, FLOAT x, FLOAT athFloor, float ATHfixpoint)
 {
@@ -602,18 +637,18 @@ athAdjust(FLOAT a, FLOAT x, FLOAT athFloor, float ATHfixpoint)
      */
     FLOAT const o = 90.30873362f;
     FLOAT const p = (ATHfixpoint < 1.f) ? 94.82444863f : ATHfixpoint;
-    FLOAT   u = FAST_LOG10_X(x, 10.0f);
+    FLOAT   u = qp_fast_log2f(x) * 3.0102999566f;
     FLOAT const v = a * a;
     FLOAT   w = 0.0f;
     u -= athFloor;      /* undo scaling */
     if (v > 1E-20f)
-        w = 1.f + FAST_LOG10_X(v, 10.0f / o);
+        w = 1.f + qp_fast_log2f(v) * (3.0102999566f / o);
     if (w < 0)
         w = 0.f;
     u *= w;
     u += athFloor + o - p; /* redo scaling */
 
-    return powf(10.f, 0.1f * u);
+    return qp_fast_exp2f(0.3321928095f * u);
 }
 
 

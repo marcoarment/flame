@@ -135,11 +135,11 @@ FLAME, stock LAME and Opus include CLI startup and file I/O. Opus uses VBR at co
 
 | Target | FLAME | Stock LAME | Apple MP3 | Opus |
 |:---|---:|---:|---:|---:|
-| 64 kbps stereo | 144.6× | 182.2× | 289.8× | 164.8× |
-| 80 kbps stereo | 136.6× | 180.0× | 276.5× | 157.9× |
-| 128 kbps stereo | 122.8× | 106.1× | 284.6× | 142.3× |
-| 48 kbps mono | 208.9× | 325.6× | 386.6× | 138.1× |
-| 64 kbps mono | 202.7× | 289.0× | 334.5× | 266.0× |
+| 64 kbps stereo | 216.7× | 185.6× | 289.8× | 164.8× |
+| 80 kbps stereo | 201.7× | 184.1× | 276.5× | 157.9× |
+| 128 kbps stereo | 176.4× | 109.2× | 284.6× | 142.3× |
+| 48 kbps mono | 324.1× | 332.6× | 386.6× | 138.1× |
+| 64 kbps mono | 316.4× | 292.2× | 334.5× | 266.0× |
 
 <!-- /speed -->
 

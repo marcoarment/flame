@@ -1,7 +1,8 @@
 /*
- * Modified on 2026-12-11 for FLAME
+ * Modified on 2026-12-11 and 2026-12-16 for FLAME
  * (https://github.com/marcoarment/flame): ARM NEON vectorization of the
- * split-radix FHT inner stages. See CHANGES.patch.
+ * split-radix FHT inner stages and paired fft_long() butterflies. See
+ * CHANGES.patch.
  */
 /*
 ** FFT and FHT routines
@@ -336,6 +337,27 @@ fft_long(lame_internal_flags const *const gfc,
     int     jj = BLKSIZE / 8 - 1;
     x += BLKSIZE / 2;
 
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+    do {
+        float32x2_t a, b, c, d, f0, f1, f2, f3, r0, r1, r2, r3;
+        i = rv_tbl[jj];
+        x -= 4;
+        a = vmul_f32(vld1_f32(w + i), vld1_f32(s + i));
+        b = vmul_f32(vld1_f32(w + i + 0x200), vld1_f32(s + i + 0x200));
+        c = vmul_f32(vld1_f32(w + i + 0x100), vld1_f32(s + i + 0x100));
+        d = vmul_f32(vld1_f32(w + i + 0x300), vld1_f32(s + i + 0x300));
+        f0 = vadd_f32(a, b);
+        f1 = vsub_f32(a, b);
+        f2 = vadd_f32(c, d);
+        f3 = vsub_f32(c, d);
+        r0 = vadd_f32(f0, f2); /* [x0, y0] */
+        r1 = vadd_f32(f1, f3); /* [x1, y1] */
+        r2 = vsub_f32(f0, f2); /* [x2, y2] */
+        r3 = vsub_f32(f1, f3); /* [x3, y3] */
+        vst1q_f32(x, vcombine_f32(vzip1_f32(r0, r1), vzip1_f32(r2, r3)));
+        vst1q_f32(x + BLKSIZE / 2, vcombine_f32(vzip2_f32(r0, r1), vzip2_f32(r2, r3)));
+    } while (--jj >= 0);
+#else
     do {
         i = rv_tbl[jj];
         x -= 4;
@@ -344,6 +366,7 @@ fft_long(lame_internal_flags const *const gfc,
         butterfly4(x + BLKSIZE / 2, w[i + 0x001] * s[i + 0x001], w[i + 0x201] * s[i + 0x201],
                    w[i + 0x101] * s[i + 0x101], w[i + 0x301] * s[i + 0x301]);
     } while (--jj >= 0);
+#endif
 
     gfc->fft_fht(x, BLKSIZE / 2); /* fht() takes half the length */
 }

@@ -1,4 +1,10 @@
 /*
+ * Modified on 2026-12-16 for FLAME
+ * (https://github.com/marcoarment/flame): fast multi-byte putbits path and
+ * 64-bit buffered Huffman bit writing in Huffmancode() and
+ * huffman_coder_count1(). See CHANGES.patch.
+ */
+/*
  *      MP3 bitstream Output interface for LAME
  *
  *      Copyright (c) 1999-2000 Mark Taylor
@@ -155,10 +161,43 @@ inline static void
 putbits_check(lame_internal_flags * gfc, int val, int j, int check_header)
 {
     EncStateVar_t const *const esv = &gfc->sv_enc;
-    Bit_stream_struc *bs;
-    bs = &gfc->bs;
+    Bit_stream_struc *bs = &gfc->bs;
+    int     bit_idx = bs->buf_bit_idx;
 
     assert(j < MAX_LENGTH - 2);
+
+    if (j <= 0)
+        return;
+
+    if (j <= bit_idx) {
+        bit_idx -= j;
+        bs->buf_bit_idx = bit_idx;
+        bs->buf[bs->buf_byte_idx] |= (unsigned int) val << bit_idx;
+        bs->totbit += j;
+        return;
+    }
+
+    /* Fast multi-byte path when no header boundary falls inside these j bits (>99% of calls) */
+    if (!check_header || bs->totbit + j < esv->header[esv->w_ptr].write_timing) {
+        unsigned int const uval = (unsigned int) val;
+        int     idx = bs->buf_byte_idx;
+        unsigned char *const buf = bs->buf;
+        int     rem = j;
+        bs->totbit += j;
+        if (bit_idx > 0) {
+            rem -= bit_idx;
+            buf[idx] |= (unsigned char) (uval >> rem);
+        }
+        while (rem > 8) {
+            rem -= 8;
+            buf[++idx] = (unsigned char) (uval >> rem);
+        }
+        bit_idx = 8 - rem;
+        buf[++idx] = (unsigned char) (uval << bit_idx);
+        bs->buf_byte_idx = idx;
+        bs->buf_bit_idx = bit_idx;
+        return;
+    }
 
     while (j > 0) {
         int     k;
@@ -195,6 +234,49 @@ inline static void
 putbits2(lame_internal_flags * gfc, int val, int j)
 {
     putbits_check(gfc, val, j, 1);
+}
+
+/* Fast 1..32-bit writer using a single header-timing check when no header boundary is crossed */
+inline static void
+putbits_u32(lame_internal_flags * gfc, uint32_t uval, int j)
+{
+    EncStateVar_t const *const esv = &gfc->sv_enc;
+    Bit_stream_struc *const bs = &gfc->bs;
+    if (j <= 0)
+        return;
+    if (bs->totbit + j < esv->header[esv->w_ptr].write_timing) {
+        int     bit_idx = bs->buf_bit_idx;
+        int     idx = bs->buf_byte_idx;
+        unsigned char *const buf = bs->buf;
+        int     rem = j;
+        bs->totbit += j;
+        if (rem <= bit_idx) {
+            bit_idx -= rem;
+            buf[idx] |= (unsigned char) (uval << bit_idx);
+            bs->buf_bit_idx = bit_idx;
+            return;
+        }
+        if (bit_idx > 0) {
+            rem -= bit_idx;
+            buf[idx] |= (unsigned char) (uval >> rem);
+        }
+        while (rem > 8) {
+            rem -= 8;
+            buf[++idx] = (unsigned char) (uval >> rem);
+        }
+        bit_idx = 8 - rem;
+        buf[++idx] = (unsigned char) (uval << bit_idx);
+        bs->buf_byte_idx = idx;
+        bs->buf_bit_idx = bit_idx;
+        return;
+    }
+    if (j > 16) {
+        putbits2(gfc, (int) (uval >> 16), j - 16);
+        putbits2(gfc, (int) (uval & 0xFFFFu), 16);
+    }
+    else {
+        putbits2(gfc, (int) uval, j);
+    }
 }
 
 /*write j bits into the bit stream, ignoring frame headers */
@@ -477,7 +559,8 @@ huffman_coder_count1(lame_internal_flags * gfc, gr_info const *gi)
 {
     /* Write count1 area */
     struct huffcodetab const *const h = &ht[gi->huffman.count1table_select + 32];
-    int     i, bits = 0;
+    int     i, bits = 0, nacc = 0;
+    uint64_t acc = 0;
 
     int const *ix = &gi->quant.l3_enc[gi->huffman.big_values];
     FLOAT const *xr = &gi->granule.xr[gi->huffman.big_values];
@@ -485,7 +568,7 @@ huffman_coder_count1(lame_internal_flags * gfc, gr_info const *gi)
 
     for (i = (gi->huffman.count1 - gi->huffman.big_values) / 4; i > 0; --i) {
         int     huffbits = 0;
-        int     p = 0, v;
+        int     p = 0, v, len;
 
         v = ix[0];
         if (v) {
@@ -524,9 +607,18 @@ huffman_coder_count1(lame_internal_flags * gfc, gr_info const *gi)
 
         ix += 4;
         xr += 4;
-        putbits2(gfc, huffbits + h->table[p], h->hlen[p]);
-        bits += h->hlen[p];
+        len = (int) h->hlen[p];
+        acc = (acc << len) | (uint32_t) (huffbits + h->table[p]);
+        nacc += len;
+        bits += len;
+        if (nacc >= 32) {
+            nacc -= 32;
+            putbits_u32(gfc, (uint32_t) (acc >> nacc), 32);
+            acc &= (1ULL << nacc) - 1ULL;
+        }
     }
+    if (nacc > 0)
+        putbits_u32(gfc, (uint32_t) acc, nacc);
     return bits;
 }
 
@@ -542,7 +634,8 @@ Huffmancode(lame_internal_flags * const gfc, const unsigned int table_select,
     const unsigned int tableindex = resolve_huffman_table(table_select);
     struct huffcodetab const *const h = &ht[tableindex];
     unsigned int const linbits = h->xlen;
-    int     i, bits = 0;
+    int     i, bits = 0, nacc = 0;
+    uint64_t acc = 0;
 
     assert(tableindex < 32u);
     if (!tableindex)
@@ -602,10 +695,28 @@ Huffmancode(lame_internal_flags * const gfc, const unsigned int table_select,
         assert(cbits <= MAX_LENGTH);
         assert(xbits <= MAX_LENGTH);
 
-        putbits2(gfc, h->table[x1], cbits);
-        putbits2(gfc, (int)ext, xbits);
+        if (cbits > 0) {
+            acc = (acc << cbits) | (uint32_t) h->table[x1];
+            nacc += cbits;
+            if (nacc >= 32) {
+                nacc -= 32;
+                putbits_u32(gfc, (uint32_t) (acc >> nacc), 32);
+                acc &= (1ULL << nacc) - 1ULL;
+            }
+        }
+        if (xbits > 0) {
+            acc = (acc << xbits) | (uint32_t) ext;
+            nacc += xbits;
+            if (nacc >= 32) {
+                nacc -= 32;
+                putbits_u32(gfc, (uint32_t) (acc >> nacc), 32);
+                acc &= (1ULL << nacc) - 1ULL;
+            }
+        }
         bits += cbits + xbits;
     }
+    if (nacc > 0)
+        putbits_u32(gfc, (uint32_t) acc, nacc);
     return bits;
 }
 
