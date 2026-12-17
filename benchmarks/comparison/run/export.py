@@ -78,8 +78,10 @@ def samples():
                 if source.startswith("topfour")
                 else "WAV/FLAC"
             )
+        elif folder == "stereo_width":
+            source = "Stereo width"
         else:
-            source = m.get("show", "Needle Drops")
+            source = m["show"]
         yield [
             m["name"],
             m["category"] if folder == "clips" else folder,

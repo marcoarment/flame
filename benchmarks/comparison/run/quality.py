@@ -136,7 +136,7 @@ def evaluate(task):
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("visqol", "spectral"):
         raise SystemExit(
-            "usage: quality.py {visqol,spectral} [clips needle library feeds]"
+            "usage: quality.py {visqol,spectral} [clips stereo_width library feeds]"
         )
     folder = sys.argv[2:]
     jobs = list(tasks(folder))

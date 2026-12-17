@@ -7,7 +7,7 @@ The [interactive comparison](../../FLAME-COMPARISON.html) and all six README cha
 - [scores.csv](scores.csv) contains one record per clip, rate and encoder. A blank is an unavailable or inapplicable result. For example, non-MP3 records have no PESQ score.
 - [means.csv](means.csv) contains the plotted values, with one arithmetic mean per group, bitrate and encoder. Each excerpt has equal weight. The balanced group pools speech, music and mixed clips only. The equivalent-bitrate column is derived from those means.
 - [samples.csv](samples.csv) gives the sample rates, lengths and SHA-256 digests of the reference WAV files. `pre` and `dur` count samples per channel. `extract_start`, when present, is the first sample of the extracted file in the longer recording, including preroll.
-- [timing.csv](timing.csv) includes warm-ups as iteration zero. The summary uses the median of five subsequent measurements per workload, with the workload order reversed on alternate passes.
+- [timing.csv](timing.csv) includes warm-ups as iteration zero. The summary uses the median of five subsequent measurements per encoder, channel count and bitrate. The script reverses the requested job order on alternate passes. Compressor can reorder jobs, so its first actual encode for each target is the warm-up.
 
 Run `python3 benchmarks/comparison/build.py` from the repository root to regenerate the tables, interactive data and SVGs from the CSVs. This step uses only the Python standard library.
 
@@ -15,12 +15,12 @@ Run `python3 benchmarks/comparison/build.py` from the repository root to regener
 
 | Group | Source | Scored audio per excerpt | Rates | Encodes |
 |:---|:---|---:|:---|---:|
-| Balanced | 8 speech, 8 music, 8 speech with music | 11.5–12 s | 32–320 | 1,824 |
-| Library | 133 WAV and FLAC recordings | 8 s | 64, 80 | 1,596 |
-| Needle Drops | 9 passages from one stereo mix | 12 s | 64, 80 | 108 |
-| Feed transcodes | 105 Top 500 feed MP3s | 8 s | 64, 80 | 1,260 |
+| Balanced | 8 speech, 8 music, 8 speech with music | 11.5–12 s | 32–320 | 1,488 |
+| Library | 133 WAV and FLAC recordings | 8 s | 64, 80 | 1,330 |
+| Stereo width | 9 passages from one stereo mix | 12 s | 64, 80 | 90 |
+| Feed transcodes | 105 Top 500 feed MP3s | 8 s | 64, 80 | 1,050 |
 
-The balanced and Needle Drops excerpts are stereo PCM16 with two seconds of preroll and one second of tail. [Needle Drops positions](../needle-drops/excerpts.json) sample different stereo widths in each third of the episode. Those nine excerpts share a single source.
+The balanced and stereo width excerpts are stereo PCM16 with two seconds of preroll and one second of tail. The [stereo width test](../stereo-width/excerpts.json) samples narrow, intermediate and wide passages in each third of the recording. Those nine excerpts share a single source.
 
 The library test uses one excerpt per file from a collection dominated by ATP and Top Four. The feed sample starts with 484 available MP3s from a Top 500 snapshot. We excluded 169 IDs found in the encoder lab’s training and evaluation lists, sorted the remaining IDs, and took every third entry starting with the second. The manifest gives the numeric feed identifiers from that snapshot. The list is a sample of the collection, with no guarantee of independence from all material used in development.
 
@@ -34,7 +34,7 @@ FLAME and stock LAME used the same configuration and compiler flags, the input s
 
 We checked frame headers, lengths and mpg123 diagnostics for all 2,490 MP3 files. The files include encoder delay and final padding. We measure actual file bitrate as eight times the complete encoded size divided by the untrimmed input duration in milliseconds. Compressor writes a 4,096-byte ID3 tag. This adds about 2.2 kbps to a 15-second file and 3.0 kbps to an 11-second file. It affects the file bitrate table only.
 
-Opus uses complexity 10 with either hard CBR or VBR. Apple HE-AAC v1 uses Core Audio’s `aach` encoder with `-s 1 -q 127`, through 80 kbps.
+Opus uses unconstrained VBR at complexity 10. Apple HE-AAC v1 uses Core Audio’s `aach` encoder with `-s 1 -q 127`, through 80 kbps.
 
 We cross-correlate the downmixes within ±4,500 samples, cut the scored interval and fit a single least-squares gain across both channels. We evaluate the resulting stereo PCM at the source sample rate except where a model requires resampling.
 
@@ -64,7 +64,7 @@ SCRIPTS="$REPO/benchmarks/comparison/run"
 mkdir results
 ```
 
-The input directories are `clips`, `needle`, `library` and `feeds`. Each contains WAV files and a `meta.json` array with `name` (WAV stem), `category`, `sr`, `pre` and `dur` fields. For the latter two, `python3 "$SCRIPTS/excerpts.py" library feeds` builds the inputs from the WAV and FLAC collection in `~/wavs` and `~/flacs` and the selected numeric MP3s in `raw/`.
+The input directories are `clips`, `stereo_width`, `library` and `feeds`. Each contains WAV files and a `meta.json` array with `name` (WAV stem), `category`, `sr`, `pre` and `dur` fields. The [stereo width runner](../stereo-width/README.md) extracts the nine passages and writes `stereo_width/meta.json` under its lab directory. For the library and feed groups, `python3 "$SCRIPTS/excerpts.py" library feeds` builds the inputs from the WAV and FLAC collection in `~/wavs` and `~/flacs` and the selected numeric MP3s in `raw/`.
 
 ### Apple Compressor
 
@@ -94,4 +94,18 @@ python3 "$SCRIPTS/distance.py" > results/distance.jsonl
 python3 "$SCRIPTS/export.py"
 ```
 
-To repeat speed measurements, place the four 44.1 kHz benchmark reels in `speed/` under the names in [speed.py](run/speed.py) and run that script separately while the machine is idle. To publish a new run, review and copy the resulting scores, samples and timing CSVs into this directory and run [build.py](build.py).
+### Encoding speed
+
+We timed all three MP3 encoders on one Apple M6 under macOS 27.2.1. The test uses a continuous 253-second stereo file assembled from the speech, music and mixed PCM16 reels, plus a 92-second mono speech file. Both run at 44.1 kHz. For each target we divide the duration by the elapsed wall time for the entire file, then take the median of five measured passes following a warm-up. These workloads are independent of the selected quality test group.
+
+FLAME and stock LAME use the same quality-2 CBR builds as the quality tests. Both CLIs explicitly request 44.1 kHz to prevent automatic downsampling. We time the CLI from launch through exit. Compressor 6.0 uses the same MP3 preset with the channel layout set to match the input. Its service log gives the start and end of each output’s `_processRequest` to the millisecond. This includes file processing and excludes queueing, preflight and polling. Each output is checked for the expected bitrate, sample rate, channel count and duration. Allow additional time for submitting a Compressor batch.
+
+To repeat the measurements, quit the Compressor GUI, place the four WAVs in `speed/` under the names in [speed.py](run/speed.py) and run on an idle Mac with the two CLI builds in the working directory.
+
+```sh
+OUT="$HOME/Movies/FLAME-speed-$(date +%Y%m%d-%H%M%S)"
+python3 "$SCRIPTS/speed.py" "$OUT"
+cp "$OUT/timing.csv" .
+```
+
+To publish a new run, review and copy the scores, samples and timing CSVs into this directory and run [build.py](build.py).

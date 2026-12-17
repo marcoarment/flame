@@ -15,8 +15,7 @@ CODECS = {
     "flame": "FLAME",
     "stock": "Stock LAME",
     "compressor": "Apple MP3",
-    "opus_cbr": "Opus CBR",
-    "opus": "Opus VBR",
+    "opus": "Opus",
     "heaac": "HE-AAC",
 }
 GROUPS = {
@@ -25,7 +24,7 @@ GROUPS = {
     "music": "Music",
     "mixed": "Speech + music",
     "library": "WAV / FLAC library",
-    "needle": "Needle Drops",
+    "stereo_width": "Stereo width",
     "feeds": "Top 500 transcodes",
 }
 FULL = ("all", "speech", "music", "mixed")
@@ -159,6 +158,7 @@ def aggregate():
         labels=GROUPS,
         codecs=CODECS,
         mp3=MP3_CODECS,
+        speed=speed(),
         rates=RATES,
         metrics=METRICS,
         lower=LOWER,
@@ -210,7 +210,9 @@ def publish(data):
             out.write_text(svg(data["groups"]["all"], keys, dark))
     readme = ROOT / "README.md"
     text = readme.read_text()
-    for name, body in [("results", tables(data)), ("speed", speed())]:
+    rows = ["| " + " | ".join(row) + " |" for row in data["speed"]]
+    rows.insert(1, "|:---|---:|---:|---:|")
+    for name, body in [("results", tables(data)), ("speed", "\n".join(rows))]:
         text = replace(
             text, "<!-- " + name + " -->", "<!-- /" + name + " -->", "\n" + body + "\n"
         )
@@ -223,16 +225,15 @@ def svg(series, keys, dark):
         if dark
         else ("#ffffff", "#182331", "#536273", "#dde3ea")
     )
-    opus = "#50b3ff" if dark else "#1169c6"
     colors = dict(
         zip(
             CODECS,
-            ("#ff9500", "#aebacd", "#42d5b3", opus, opus, "#d2a3ff")
+            ("#ff9500", "#aebacd", "#42d5b3", "#50b3ff", "#d2a3ff")
             if dark
-            else ("#dc7000", "#58677b", "#007968", opus, opus, "#893fc0"),
+            else ("#dc7000", "#58677b", "#007968", "#1169c6", "#893fc0"),
         )
     )
-    styles = dict(zip(CODECS, ("", "4 4", "", "8 3", "", "2 4")))
+    styles = dict(zip(CODECS, ("", "4 4", "", "", "2 4")))
     mp = keys == MP3
     eq = keys == ["eq"]
     cols = 1 if eq else 2
@@ -259,7 +260,7 @@ def svg(series, keys, dark):
         )
 
     for i, c in enumerate(codes):
-        x = 24 + 144 * i
+        x = 24 + 160 * i
         path(c, [(x, 24), (x + 24, 24)])
         label(x + 32, 29, CODECS[c], 14, fg, 600)
     for j, k in enumerate(keys):
@@ -353,7 +354,7 @@ def tables(data):
         "| Group | Target | Clips | ViSQOL | CDPAM | LSD | Mag. NMR |",
         "|:---|---:|---:|---:|---:|---:|---:|",
     ]
-    for g in ("all", "library", "needle", "feeds"):
+    for g in ("all", "library", "stereo_width", "feeds"):
         for b in (64, 80):
             cells = [str(data["paired"][g][b]["flame"][k][0]) for k in CROSS]
             lines.append(
@@ -365,30 +366,29 @@ def tables(data):
 
 
 def speed():
-    groups = defaultdict(list)
+    targets = [("stereo", b) for b in (64, 80, 128)] + [("mono", b) for b in (48, 64)]
+    groups = defaultdict(dict)
     for row in csv.DictReader((HERE / "timing.csv").open()):
-        if int(row["iteration"]) > 0:
-            groups[row["workload"], int(row["kbps"])].append(
-                float(row["audio_seconds"]) / float(row["seconds"])
-            )
-    lines = ["| Target | Speech | Music | Mixed |", "|:---|---:|---:|---:|"]
-    for k in [64, 80, 128]:
-        vals = [
-            statistics.median(groups[w, k]) for w in ["sph_92s", "mus_46s", "mix_115s"]
-        ]
-        lines.append(
-            f"| {k} kbps stereo | " + " | ".join(f"{n:.1f}×" for n in vals) + " |"
-        )
-    lines += [
-        "",
-        "Mono speech ran at "
-        + " and ".join(
-            f"{statistics.median(groups['mono_92s', k]):.1f}× at {k} kbps"
-            for k in [48, 64]
-        )
-        + ".",
-    ]
-    return "\n".join(lines)
+        mode, rate = row["channels"], int(row["kbps"])
+        codec, run = row["codec"], int(row["iteration"])
+        elapsed, seconds = float(row["seconds"]), float(row["audio_seconds"])
+        assert (mode, rate) in targets and codec in MP3_CODECS
+        assert seconds == (253 if mode == "stereo" else 92)
+        assert math.isfinite(elapsed) and elapsed > 0
+        group = groups[mode, rate, codec]
+        assert run not in group
+        group[run] = seconds / elapsed
+
+    rows = [["Target", *[CODECS[c] for c in MP3_CODECS]]]
+    for mode, rate in targets:
+        cells = [f"{rate} kbps {mode}"]
+        for codec in MP3_CODECS:
+            runs = groups[mode, rate, codec]
+            assert set(runs) == set(range(6)), (mode, rate, codec)
+            median = statistics.median(runs[i] for i in range(1, 6))
+            cells.append(f"{median:.1f}×")
+        rows.append(cells)
+    return rows
 
 
 if __name__ == "__main__":

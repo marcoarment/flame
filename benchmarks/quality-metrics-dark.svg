@@ -4,16 +4,14 @@
 <rect width="880" height="548" fill="#0d1117" rx="10"/>
 <polyline fill="none" stroke="#ff9500" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="24.00,24.00 48.00,24.00"/>
 <text x="56.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">FLAME</text>
-<polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="168.00,24.00 192.00,24.00"/>
-<text x="200.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
-<polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="312.00,24.00 336.00,24.00"/>
-<text x="344.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="456.00,24.00 480.00,24.00"/>
-<text x="488.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Opus CBR</text>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="600.00,24.00 624.00,24.00"/>
-<text x="632.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Opus VBR</text>
-<polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="744.00,24.00 768.00,24.00"/>
-<text x="776.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">HE-AAC</text>
+<polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="184.00,24.00 208.00,24.00"/>
+<text x="216.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
+<polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="344.00,24.00 368.00,24.00"/>
+<text x="376.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
+<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="504.00,24.00 528.00,24.00"/>
+<text x="536.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Opus</text>
+<polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="664.00,24.00 688.00,24.00"/>
+<text x="696.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">HE-AAC</text>
 <text x="22.00" y="60.00" fill="#f0f4f8" font-size="16" font-weight="600" text-anchor="start">ViSQOL Audio</text>
 <text x="420.00" y="60.00" fill="#aebac9" font-size="13" font-weight="500" text-anchor="end">MOS-LQO ↑</text>
 <path stroke="#303946" d="M64 250.00H408"/>
@@ -35,7 +33,6 @@
 <text x="408.00" y="271.00" fill="#aebac9" font-size="12" font-weight="400" text-anchor="middle">320</text>
 <polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="64.00,143.57 97.34,117.41 124.58,119.26 147.61,109.44 167.55,108.73 200.89,108.02"/>
 <polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,117.84 97.34,114.90 124.58,109.60 147.61,106.88 167.55,104.63 200.89,103.10 228.13,101.85 251.16,101.00 271.11,99.91 304.45,98.43 331.68,98.21 354.71,98.14 374.66,98.05 408.00,97.96"/>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="64.00,118.35 97.34,114.72 124.58,110.93 147.61,107.33 167.55,104.53 200.89,103.21 228.13,102.49 251.16,101.30 271.11,99.23 304.45,98.40 331.68,98.19 354.71,98.16 374.66,98.03 408.00,97.96"/>
 <polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,198.58 97.34,187.80 124.58,177.18 147.61,165.07 167.55,138.57 200.89,120.28 228.13,111.30 251.16,107.28 271.11,104.94 304.45,101.83 331.68,102.13 354.71,100.33 374.66,98.60 408.00,97.43"/>
 <polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="64.00,213.71 97.34,209.87 124.58,206.58 147.61,184.77 167.55,173.14 200.89,144.37 228.13,120.61 251.16,114.76 271.11,107.68 304.45,105.41 331.68,102.94 354.71,101.70 374.66,100.74 408.00,99.66"/>
 <polyline fill="none" stroke="#ff9500" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="64.00,172.98 97.34,153.12 124.58,139.46 147.61,126.00 167.55,116.78 200.89,111.08 228.13,109.98 251.16,107.54 271.11,105.88 304.45,104.37 331.68,101.63 354.71,100.14 374.66,99.48 408.00,98.32"/>
@@ -72,7 +69,6 @@
 <text x="840.00" y="271.00" fill="#aebac9" font-size="12" font-weight="400" text-anchor="middle">320</text>
 <polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="496.00,120.91 529.34,115.33 556.58,117.16 579.61,112.26 599.55,109.44 632.89,107.08"/>
 <polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,106.14 529.34,102.01 556.58,99.61 579.61,96.88 599.55,95.33 632.89,93.12 660.13,91.75 683.16,90.30 703.11,89.30 736.45,88.58 763.68,87.76 786.71,87.23 806.66,86.86 840.00,86.34"/>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="496.00,110.21 529.34,103.34 556.58,100.31 579.61,98.68 599.55,97.24 632.89,93.36 660.13,91.41 683.16,89.99 703.11,89.76 736.45,88.69 763.68,87.82 786.71,87.22 806.66,86.90 840.00,86.44"/>
 <polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,214.82 529.34,193.49 556.58,174.19 579.61,155.83 599.55,120.72 632.89,99.50 660.13,96.06 683.16,94.79 703.11,93.24 736.45,90.19 763.68,89.44 786.71,88.15 806.66,87.94 840.00,87.56"/>
 <polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="496.00,224.19 529.34,213.54 556.58,209.89 579.61,157.32 599.55,120.76 632.89,102.02 660.13,95.52 683.16,93.61 703.11,92.76 736.45,90.67 763.68,88.97 786.71,87.76 806.66,87.05 840.00,86.44"/>
 <polyline fill="none" stroke="#ff9500" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="496.00,176.37 529.34,148.01 556.58,126.66 579.61,114.71 599.55,101.11 632.89,94.67 660.13,93.72 683.16,91.44 703.11,89.73 736.45,87.10 763.68,86.43 786.71,86.14 806.66,85.92 840.00,85.53"/>
@@ -111,7 +107,6 @@
 <text x="408.00" y="503.00" fill="#aebac9" font-size="12" font-weight="400" text-anchor="middle">320</text>
 <polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="64.00,348.48 97.34,344.54 124.58,340.86 147.61,337.56 167.55,333.41 200.89,328.02"/>
 <polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,334.46 97.34,332.02 124.58,330.15 147.61,328.98 167.55,327.86 200.89,325.57 228.13,324.25 251.16,323.21 271.11,322.39 304.45,321.36 331.68,320.59 354.71,320.03 374.66,319.58 408.00,318.82"/>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="64.00,335.82 97.34,333.16 124.58,331.13 147.61,329.76 167.55,328.82 200.89,326.00 228.13,324.44 251.16,323.25 271.11,322.54 304.45,321.57 331.68,320.84 354.71,320.22 374.66,319.73 408.00,318.99"/>
 <polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,452.68 97.34,436.11 124.58,420.38 147.61,404.00 167.55,373.66 200.89,348.39 228.13,335.16 251.16,329.72 271.11,326.65 304.45,323.30 331.68,323.04 354.71,322.18 374.66,320.94 408.00,319.82"/>
 <polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="64.00,452.80 97.34,434.38 124.58,420.80 147.61,400.41 167.55,387.37 200.89,356.20 228.13,335.70 251.16,328.12 271.11,325.80 304.45,322.93 331.68,320.63 354.71,319.62 374.66,318.92 408.00,318.41"/>
 <polyline fill="none" stroke="#ff9500" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="64.00,415.91 97.34,387.54 124.58,365.88 147.61,346.16 167.55,337.56 200.89,329.34 228.13,325.53 251.16,323.59 271.11,322.12 304.45,320.09 331.68,319.01 354.71,318.44 374.66,318.06 408.00,317.62"/>
@@ -150,7 +145,6 @@
 <text x="840.00" y="503.00" fill="#aebac9" font-size="12" font-weight="400" text-anchor="middle">320</text>
 <polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="496.00,452.46 529.34,446.50 556.58,442.75 579.61,437.94 599.55,434.03 632.89,428.70"/>
 <polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,444.31 529.34,439.43 556.58,434.17 579.61,430.14 599.55,425.87 632.89,419.11 660.13,412.76 683.16,406.43 703.11,399.95 736.45,389.79 763.68,379.74 786.71,370.36 806.66,361.82 840.00,347.39"/>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="496.00,446.49 529.34,441.42 556.58,436.22 579.61,431.97 599.55,428.37 632.89,419.77 660.13,411.82 683.16,404.73 703.11,399.65 736.45,389.79 763.68,380.19 786.71,371.10 806.66,363.63 840.00,350.17"/>
 <polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="496.00,461.71 529.34,458.29 556.58,454.97 579.61,451.63 599.55,444.58 632.89,436.28 660.13,428.95 683.16,422.78 703.11,417.29 736.45,407.15 763.68,404.46 786.71,399.65 806.66,392.19 840.00,382.06"/>
 <polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="496.00,460.55 529.34,455.83 556.58,451.99 579.61,447.50 599.55,443.60 632.89,434.99 660.13,426.97 683.16,421.66 703.11,418.01 736.45,408.20 763.68,396.55 786.71,386.08 806.66,375.32 840.00,364.90"/>
 <polyline fill="none" stroke="#ff9500" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="496.00,454.59 529.34,448.50 556.58,442.70 579.61,436.87 599.55,433.52 632.89,424.19 660.13,413.86 683.16,406.18 703.11,399.21 736.45,386.53 763.68,373.73 786.71,361.90 806.66,350.79 840.00,332.18"/>

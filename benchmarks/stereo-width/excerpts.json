@@ -1,7 +1,7 @@
 [
   {
-    "name": "needle_1_narrow",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_1_narrow",
+    "source": "stereo-mix.wav",
     "start_seconds": 633,
     "category": "narrow",
     "sr": 48000,
@@ -11,8 +11,8 @@
     "split": "screen"
   },
   {
-    "name": "needle_1_middle",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_1_middle",
+    "source": "stereo-mix.wav",
     "start_seconds": 468,
     "category": "middle",
     "sr": 48000,
@@ -22,8 +22,8 @@
     "split": "screen"
   },
   {
-    "name": "needle_1_wide",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_1_wide",
+    "source": "stereo-mix.wav",
     "start_seconds": 543,
     "category": "wide",
     "sr": 48000,
@@ -33,8 +33,8 @@
     "split": "screen"
   },
   {
-    "name": "needle_2_narrow",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_2_narrow",
+    "source": "stereo-mix.wav",
     "start_seconds": 1323,
     "category": "narrow",
     "sr": 48000,
@@ -44,8 +44,8 @@
     "split": "screen"
   },
   {
-    "name": "needle_2_middle",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_2_middle",
+    "source": "stereo-mix.wav",
     "start_seconds": 1533,
     "category": "middle",
     "sr": 48000,
@@ -55,8 +55,8 @@
     "split": "screen"
   },
   {
-    "name": "needle_2_wide",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_2_wide",
+    "source": "stereo-mix.wav",
     "start_seconds": 888,
     "category": "wide",
     "sr": 48000,
@@ -66,8 +66,8 @@
     "split": "screen"
   },
   {
-    "name": "needle_3_narrow",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_3_narrow",
+    "source": "stereo-mix.wav",
     "start_seconds": 2088,
     "category": "narrow",
     "sr": 48000,
@@ -77,8 +77,8 @@
     "split": "validation"
   },
   {
-    "name": "needle_3_middle",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_3_middle",
+    "source": "stereo-mix.wav",
     "start_seconds": 2058,
     "category": "middle",
     "sr": 48000,
@@ -88,8 +88,8 @@
     "split": "validation"
   },
   {
-    "name": "needle_3_wide",
-    "source": "251 - Needle Drops Part 1 (261007)_Stereo Mix (Web Levels) Colin DeVarney.wav",
+    "name": "stereo_width_3_wide",
+    "source": "stereo-mix.wav",
     "start_seconds": 2028,
     "category": "wide",
     "sr": 48000,

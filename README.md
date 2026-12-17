@@ -50,14 +50,14 @@ The preset keeps 44.1 and 48 kHz sources at their input rate and enables the FLA
 
 [Download the interactive comparison](https://raw.githubusercontent.com/marcoarment/flame/main/FLAME-COMPARISON.html) and open it in a browser, or open [the file in this repository](FLAME-COMPARISON.html) locally. The charts and tables work offline.
 
-The test covers **271 excerpts and 4,788 encodes**. The charts below use a balanced set of 24 uncompressed stereo excerpts, eight each of speech, music and speech over music. FLAME and stock LAME 4.1 beta 1 use joint stereo CBR at quality 2 and the original 44.1 or 48 kHz sample rate. Apple MP3 uses Compressor 6.0 with CBR and joint stereo enabled at the same sample rate. Opus 1.6.1 runs at complexity 10 in both hard CBR and VBR. We tested these five settings at all 14 standard MPEG-1 Layer III bitrates from 32 to 320 kbps. Apple HE-AAC v1 covers 32 through 80 kbps.
+The test covers **271 excerpts and 3,958 encodes**. The charts below use a balanced set of 24 uncompressed stereo excerpts, eight each of speech, music and speech over music. FLAME and stock LAME 4.1 beta 1 use joint stereo CBR at quality 2 and the original 44.1 or 48 kHz sample rate. Apple MP3 uses Compressor 6.0 with CBR and joint stereo enabled at the same sample rate. Opus 1.6.1 uses VBR at complexity 10. We tested these four encoders at all 14 standard MPEG-1 Layer III bitrates from 32 to 320 kbps. Apple HE-AAC v1 covers 32 through 80 kbps.
 
 The page also reports three groups separately at **64 and 80 kbps**.
 
 | Group | Excerpts | What it measures |
 |:---|---:|:---|
 | WAV and FLAC library | 133 | One passage per source file, including many ATP and Top Four episodes |
-| Needle Drops | 9 | Narrow, intermediate and wide stereo passages from a single 48 kHz mix |
+| Stereo width | 9 | Narrow, intermediate and wide stereo passages from a single 48 kHz mix |
 | Top 500 podcasts | 105 | The additional loss from encoding an already compressed feed MP3 again |
 
 For the Top 500 group, the reference is decoded podcast audio. That test cannot measure any damage from the first compression. The results describe our collection, which includes material used during encoder development. They are objective estimates, and small differences may be inaudible.
@@ -87,14 +87,12 @@ ViSQOL Audio estimates perceived quality. CDPAM estimates perceptual distance. L
 | 64 kbps | FLAME | 4.229 | 29.28 | 2.49 | -1.75 |
 | 64 kbps | Stock LAME | 2.863 | 65.01 | 8.53 | 0.69 |
 | 64 kbps | Apple MP3 | 3.701 | 64.94 | 6.87 | 0.93 |
-| 64 kbps | Opus CBR | 4.526 | 22.26 | 1.43 | -3.00 |
-| 64 kbps | Opus VBR | 4.524 | 18.78 | 1.32 | -3.61 |
+| 64 kbps | Opus | 4.524 | 18.78 | 1.32 | -3.61 |
 | 64 kbps | HE-AAC | 4.425 | 44.44 | 1.99 | -1.63 |
 | 80 kbps | FLAME | 4.368 | 17.58 | 1.50 | -4.01 |
 | 80 kbps | Stock LAME | 3.561 | 30.94 | 4.75 | -1.40 |
 | 80 kbps | Apple MP3 | 4.145 | 26.37 | 3.81 | -1.08 |
-| 80 kbps | Opus CBR | 4.558 | 15.20 | 1.09 | -5.08 |
-| 80 kbps | Opus VBR | 4.561 | 14.75 | 1.04 | -5.25 |
+| 80 kbps | Opus | 4.561 | 14.75 | 1.04 | -5.25 |
 | 80 kbps | HE-AAC | 4.442 | 40.15 | 1.34 | -2.92 |
 
 On the balanced set, FLAME’s combined estimate is **89 kbps** at 64 kbps and **107 kbps** at 80 kbps on the stock LAME scale.
@@ -109,8 +107,8 @@ Each cell counts the clips where FLAME scored strictly better at the same bitrat
 | Balanced | 80 kbps | 24 | 24 | 23 | 24 | 24 |
 | WAV / FLAC library | 64 kbps | 133 | 133 | 92 | 133 | 133 |
 | WAV / FLAC library | 80 kbps | 133 | 133 | 121 | 132 | 133 |
-| Needle Drops | 64 kbps | 9 | 9 | 5 | 9 | 9 |
-| Needle Drops | 80 kbps | 9 | 9 | 8 | 9 | 9 |
+| Stereo width | 64 kbps | 9 | 9 | 5 | 9 | 9 |
+| Stereo width | 80 kbps | 9 | 9 | 8 | 9 | 9 |
 | Top 500 transcodes | 64 kbps | 105 | 105 | 83 | 105 | 104 |
 | Top 500 transcodes | 80 kbps | 105 | 105 | 96 | 105 | 105 |
 
@@ -129,17 +127,19 @@ HAAQI, wideband PESQ and waveform Bark NMR compare FLAME, stock LAME and Apple M
 
 ## Encoding speed
 
-Single-process throughput on an Apple M5 Max, in multiples of real time. Each number is the median of five CLI runs after a warm-up, including file I/O. The inputs are 44.1 kHz PCM. The speech, music and mixed reels last 92, 46 and 115 seconds.
+Speed is measured in multiples of real time on the same Apple M6. Higher is faster. Each figure is the median of five runs after a warm-up. The stereo test combines all three 44.1 kHz reels into one 253-second file. The mono test uses the 92-second speech reel.
+
+FLAME and stock LAME include CLI startup and file I/O. Apple MP3 uses Compressor 6.0’s per-file processing time, which excludes batch submission, queueing and preflight.
 
 <!-- speed -->
 
-| Target | Speech | Music | Mixed |
+| Target | FLAME | Stock LAME | Apple MP3 |
 |:---|---:|---:|---:|
-| 64 kbps stereo | 149.1× | 127.6× | 140.2× |
-| 80 kbps stereo | 139.7× | 116.6× | 130.4× |
-| 128 kbps stereo | 119.9× | 113.0× | 117.4× |
-
-Mono speech ran at 202.7× at 48 kbps and 197.4× at 64 kbps.
+| 64 kbps stereo | 144.6× | 182.2× | 289.8× |
+| 80 kbps stereo | 136.6× | 180.0× | 276.5× |
+| 128 kbps stereo | 122.8× | 106.1× | 284.6× |
+| 48 kbps mono | 208.9× | 325.6× | 386.6× |
+| 64 kbps mono | 202.7× | 289.0× | 334.5× |
 
 <!-- /speed -->
 

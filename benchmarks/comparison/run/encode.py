@@ -8,10 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import soundfile as sf
+from mp3_frames import RATES, validate_mp3
 
-RATES = (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
 MP3 = ("flame", "stock", "compressor")
-CODECS = (*MP3, "opus", "opus_cbr", "heaac")
+CODECS = (*MP3, "opus", "heaac")
 
 
 def tasks(folders):
@@ -19,7 +19,7 @@ def tasks(folders):
     codecs = selected.split(",") if selected else CODECS
     if set(codecs) - set(CODECS) or len(set(codecs)) != len(codecs):
         raise ValueError(f"Invalid COMPARISON_CODECS: {selected}")
-    for folder in ("clips", "needle", "library", "feeds"):
+    for folder in ("clips", "stereo_width", "library", "feeds"):
         if folders and folder not in folders:
             continue
         records = json.loads(Path(folder, "meta.json").read_text())
@@ -83,7 +83,7 @@ def encode(task):
     else:
         args = [
             "opusenc",
-            "--hard-cbr" if codec == "opus_cbr" else "--vbr",
+            "--vbr",
             "--comp",
             "10",
             "--bitrate",
@@ -95,28 +95,7 @@ def encode(task):
     if codec in MP3:
         info = sf.info(dest)
         assert info.samplerate == m["sr"] and info.channels == 2
-        data = dest.read_bytes()
-        offset = 0
-        if data.startswith(b"ID3"):
-            # Compressor writes a leading ID3v2 tag with a synchsafe size.
-            assert data[3] in (2, 3, 4) and not data[5] & 16, dest
-            for byte in data[6:10]:
-                assert byte < 128, dest
-                offset = offset * 128 + byte
-            offset += 10
-        assert offset < len(data), dest
-        frames = 0
-        while offset < len(data):
-            header = int.from_bytes(data[offset : offset + 4], "big")
-            assert header >> 17 == 0x7FFD and (header >> 6) & 3 != 3, dest
-            assert (header >> 12) & 15 == RATES.index(rate) + 1, dest
-            assert (header >> 10) & 3 == (44100, 48000).index(m["sr"]), dest
-            offset += 144000 * rate // m["sr"] + ((header >> 9) & 1)
-            frames += 1
-        assert offset == len(data), dest
-        # The complete file should contain only a few extra frames for
-        # encoder delay and padding, even without a gapless playback tag.
-        assert 0 <= frames * 1152 - sf.info(src).frames < 4 * 1152, dest
+        validate_mp3(dest, rate, m["sr"], 2, sf.info(src).frames)
     return dest
 
 

@@ -8,17 +8,23 @@ import subprocess
 import time
 from pathlib import Path
 
+from mp3_frames import RATES
+
 HERE = Path(__file__).resolve().parent
 APP = "/Applications/Compressor.app/Contents/MacOS/Compressor"
-RATES = (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
 
 
-def preset(folder, sr, rate):
+def preset(folder, sr, rate, mono=False):
     if sr not in (44100, 48000):
         raise ValueError(f"Unsupported sample rate: {sr}")
     name = f"MP3-{sr}-{rate}"
+    if mono:
+        name += "-mono"
     dest = folder / (name + ".compressorsetting")
     xml = (HERE / "MP3.compressorsetting").read_text()
+    if mono:
+        xml = xml.replace(" 2 16 44100 N 6619138 N", " 1 16 44100 N 6553601 N")
+        xml = xml.replace("<UseJointStere>yes", "<UseJointStere>no")
     xml = xml.replace("Custom%20MP3", name).replace("44100", str(sr))
     dest.write_text(xml.replace("<StereoBitrate>64<", f"<StereoBitrate>{rate}<"))
     return dest

@@ -4,16 +4,14 @@
 <rect width="880" height="368" fill="#0d1117" rx="10"/>
 <polyline fill="none" stroke="#ff9500" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="24.00,24.00 48.00,24.00"/>
 <text x="56.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">FLAME</text>
-<polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="168.00,24.00 192.00,24.00"/>
-<text x="200.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
-<polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="312.00,24.00 336.00,24.00"/>
-<text x="344.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="456.00,24.00 480.00,24.00"/>
-<text x="488.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Opus CBR</text>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="600.00,24.00 624.00,24.00"/>
-<text x="632.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Opus VBR</text>
-<polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="744.00,24.00 768.00,24.00"/>
-<text x="776.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">HE-AAC</text>
+<polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="184.00,24.00 208.00,24.00"/>
+<text x="216.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
+<polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="344.00,24.00 368.00,24.00"/>
+<text x="376.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
+<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="504.00,24.00 528.00,24.00"/>
+<text x="536.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">Opus</text>
+<polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="664.00,24.00 688.00,24.00"/>
+<text x="696.00" y="29.00" fill="#f0f4f8" font-size="14" font-weight="600" text-anchor="start">HE-AAC</text>
 <text x="22.00" y="60.00" fill="#f0f4f8" font-size="16" font-weight="600" text-anchor="start">Equivalent stock LAME bitrate</text>
 <text x="854.00" y="60.00" fill="#aebac9" font-size="13" font-weight="500" text-anchor="end">kbps ↑</text>
 <path stroke="#303946" d="M64 308.00H842"/>
@@ -48,7 +46,6 @@
 <text x="842.00" y="329.00" fill="#aebac9" font-size="12" font-weight="400" text-anchor="middle">320</text>
 <polyline fill="none" stroke="#d2a3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4" points="64.00,229.16 139.40,221.08 201.00,220.17 253.08,214.22 298.20,206.60 373.60,195.27"/>
 <polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,210.79 139.40,205.99 201.00,201.06 253.08,196.46 298.20,191.65 373.60,174.76 435.20,162.13 487.28,148.85 532.40,138.74 607.80,127.23 669.40,115.67 721.49,102.89 766.60,92.08 842.00,85.00"/>
-<polyline fill="none" stroke="#50b3ff" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 3" points="64.00,214.27 139.40,207.94 201.00,202.99 253.08,199.52 298.20,196.00 373.60,177.39 435.20,159.92 487.28,145.95 532.40,140.90 607.80,127.88 669.40,116.32 721.49,103.58 766.60,92.83 842.00,85.07"/>
 <polyline fill="none" stroke="#42d5b3" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="64.00,297.96 139.40,275.48 201.00,263.38 253.08,254.84 298.20,235.98 373.60,212.48 435.20,201.79 487.28,189.81 532.40,175.26 607.80,148.83 669.40,142.85 721.49,131.49 766.60,124.98 842.00,115.34"/>
 <polyline fill="none" stroke="#aebacd" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="64.00,308.00 139.40,286.39 201.00,268.73 253.08,253.80 298.20,240.87 373.60,219.26 435.20,201.60 487.28,186.67 532.40,173.74 607.80,152.13 669.40,134.47 721.49,119.54 766.60,106.61 842.00,85.00"/>
 <polyline fill="none" stroke="#ff9500" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="64.00,262.14 139.40,245.66 201.00,232.09 253.08,217.06 298.20,209.40 373.60,191.40 435.20,174.77 487.28,158.57 532.40,144.09 607.80,123.33 669.40,105.80 721.49,85.51 766.60,85.00 842.00,85.00"/>

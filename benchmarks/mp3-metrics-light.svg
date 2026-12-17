@@ -4,10 +4,10 @@
 <rect width="880" height="548" fill="#ffffff" rx="10"/>
 <polyline fill="none" stroke="#dc7000" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" points="24.00,24.00 48.00,24.00"/>
 <text x="56.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">FLAME</text>
-<polyline fill="none" stroke="#58677b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="168.00,24.00 192.00,24.00"/>
-<text x="200.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
-<polyline fill="none" stroke="#007968" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="312.00,24.00 336.00,24.00"/>
-<text x="344.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
+<polyline fill="none" stroke="#58677b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4" points="184.00,24.00 208.00,24.00"/>
+<text x="216.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Stock LAME</text>
+<polyline fill="none" stroke="#007968" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="344.00,24.00 368.00,24.00"/>
+<text x="376.00" y="29.00" fill="#182331" font-size="14" font-weight="600" text-anchor="start">Apple MP3</text>
 <text x="22.00" y="60.00" fill="#182331" font-size="16" font-weight="600" text-anchor="start">HAAQI</text>
 <text x="420.00" y="60.00" fill="#536273" font-size="13" font-weight="500" text-anchor="end">index ↑</text>
 <path stroke="#dde3ea" d="M64 250.00H408"/>
