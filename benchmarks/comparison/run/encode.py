@@ -49,7 +49,7 @@ def encode(task):
             )
     elif codec in MP3:
         prefix = (
-            ["lame/frontend/lame", "--flame"]
+            ["lame/frontend/lame"]
             if codec == "flame"
             else ["stock/frontend/lame"]
         )

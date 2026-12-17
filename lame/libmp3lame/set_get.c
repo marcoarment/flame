@@ -3337,10 +3337,6 @@ lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
     flame_params_t *p;
     if (!is_lame_global_flags_valid(gfp) || !name)
         return -1;
-    if (!strcmp(name, "podcast")) {
-        gfp->flame_podcast = value != 0;
-        return 0;
-    }
     p = &gfp->flame;
 #define FLAME_OPT(n, type) if (!strcmp(name, #n)) { p->n = (type) value; gfp->flame_option_set.n = 1; return 0; }
     FLAME_OPT(enabled, int)

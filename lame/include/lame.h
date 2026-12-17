@@ -650,7 +650,8 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  * FLAME: rate-distortion optimized CBR quantization with lookahead.
  * Options are set by name, before lame_init_params(). Returns 0, or -1 if
  * the name is not known. MPEG-1 sample rates and CBR only; ignored otherwise.
- *   "enabled"     1 = on
+ *   "enabled"     1 = on (default for CBR at 44.1/48 kHz up to 160 kbps/ch;
+ *                 0 = disable FLAME and use stock LAME CBR)
  *   "lookahead"   frames of lookahead (output is delayed by this many frames)
  *   "p", "p_hi", "alpha", "alpha_band", "tilt"   distortion measure
  *                 (p_hi > 0 sets the unmasked x > 1 exponent for all frames;
@@ -688,7 +689,6 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *                 bit reservoir, so the stream can be cut in front of it
  *   "verbose"
  */
-/* "podcast" = 1 selects the bitrate/channel preset during lame_init_params. */
 #define LAME_FLAME_LOOKAHEAD_FRAMES 48
 int CDECL lame_set_flame_option(lame_global_flags *, const char *name, double value);
 int CDECL lame_set_short_threshold_lrm(lame_global_flags *, float);

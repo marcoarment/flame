@@ -28,7 +28,7 @@ For both large groups we cycled between positions at 5 seconds, 37% and 67% of f
 
 ## Measurement
 
-FLAME and stock LAME used the same configuration and compiler flags, the input sample rate, joint stereo and quality 2. The FLAME build uses `--flame`. Stock is the upstream source obtained by reversing [CHANGES.patch](../../CHANGES.patch). We disabled the MP3 info tag on both builds.
+FLAME and stock LAME used the same configuration and compiler flags, the input sample rate, joint stereo and quality 2. Stock is the upstream source obtained by reversing [CHANGES.patch](../../CHANGES.patch). We disabled the MP3 info tag on both builds.
 
 **Apple MP3** is the output of Apple Compressor 6.0. We used the [exported preset](run/MP3.compressorsetting) with VBR off, joint stereo enabled, smart encoding adjustments on and the subsonic filter enabled. We set the bitrate and sample rate explicitly for each job. Of the 271 source WAVs, 238 use 44.1 kHz and 33 use 48 kHz. The encoder determines the stereo mode of each frame. We could not verify a Fraunhofer implementation.
 

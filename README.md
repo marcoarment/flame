@@ -9,10 +9,10 @@ This repository contains the source for Forecast’s `libmp3lame.dylib`. FLAME�
 With the command-line encoder built from this repository, encode a 64 kbps podcast with
 
 ```sh
-lame/frontend/lame --flame --cbr -b 64 input.wav output.mp3
+lame/frontend/lame --cbr -b 64 input.wav output.mp3
 ```
 
-In an application, use the shared podcast preset before calling `lame_init_params()`. For example, these settings encode stereo PCM at 44.1 kHz.
+FLAME is enabled by default for CBR encoding—no extra flags or library calls are needed. For example, these settings encode stereo PCM at 44.1 kHz.
 
 ```c
 lame_t enc = lame_init();
@@ -21,17 +21,16 @@ lame_set_num_channels(enc, 2);
 lame_set_mode(enc, JOINT_STEREO);
 lame_set_VBR(enc, vbr_off);
 lame_set_brate(enc, 64);
-lame_set_flame_option(enc, "podcast", 1);
 lame_init_params(enc);
 ```
 
-The CLI, library and Forecast share the same preset. It selects settings from the bitrate, output channel count and sample rate. Explicit settings take precedence, including zero-valued overrides. Forecast separately handles tags, progress and reservoir resets when joining independently encoded segments.
+The CLI, library and Forecast share the same CBR defaults, selected from the bitrate, output channel count and sample rate during `lame_init_params()`. Explicit settings take precedence, including zero-valued overrides. Forecast separately handles tags, progress and reservoir resets when joining independently encoded segments.
 
-The preset keeps 44.1 and 48 kHz sources at their input rate and enables the FLAME quantizer through 160 kbps per output channel. At 32 kHz or above that bitrate per channel it uses the fallback CBR loop. The lower-level `"enabled"` option also loads the shared defaults at supported rates and allows explicit quantizer activation at 32 kHz. Without opting into FLAME, callers keep LAME’s standard defaults.
+At 44.1 and 48 kHz, FLAME keeps the input sample rate and runs its quantizer through 160 kbps per output channel. At 32 kHz or above that bitrate per channel it uses the fallback CBR loop (the `"enabled"` option allows explicit quantizer activation at 32 kHz, or setting `"enabled"` to `0` disables FLAME and restores LAME’s standard CBR defaults). VBR and ABR modes are unchanged.
 
 ## What FLAME changes in LAME
 
-- **A shared CBR preset.** `--flame` and `lame_set_flame_option()` configure the encoder during initialization. Preset defaults cover frequency cutoffs, masking, transient detection, joint stereo, noise shaping and the reservoir.
+- **Default CBR tuning.** `lame_init_params()` applies FLAME’s CBR defaults automatically for `vbr_off`, covering frequency cutoffs, masking, transient detection, joint stereo, noise shaping and the reservoir.
 - **Rate–distortion optimization.** The quantizer estimates the bit cost and audible error of multiple ways to encode each frequency band. It searches global gain, scalefactors, rounding, subblock gains and other coding choices together, sharing a bit budget across channels and both granules of the frame.
 - **48 frames of lookahead.** A dynamic program estimates how much each byte in the MP3 bit reservoir will help later frames. This lets the encoder save bits during easy passages for difficult sounds such as the start of a theme song.
 - **Exact Huffman costs.** The encoder checks the cost of changing individual coefficients, pairs and groups of four. It can complete sparse `count1` groups, trim trailing zeros, reconsider region boundaries and refine short blocks.

@@ -639,7 +639,6 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
         ENCODER_DEFAULT(quant_comp, 3);
     if (per_channel <= 64) {
         int const high_profile = rate == 44100 && stereo && (bitrate == 64 || bitrate == 80)
-            && (!gfp->flame_option_set.enabled || gfp->flame.enabled)
             && (!gfp->flame_option_set.stereo_air || gfp->flame.stereo_air);
         if (high_profile) {
             ENCODER_DEFAULT(lowpassfreq, bitrate == 64 ? 18500 : 19000);
@@ -652,7 +651,7 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
         ENCODER_DEFAULT(hf_masking_cap_freq, 3000);
         ENCODER_DEFAULT(attackthre, per_channel < 56 ? 15 : per_channel < 64 ? 8 : 6);
     }
-    if (per_channel > 160 || (gfp->flame_option_set.enabled && !gfp->flame.enabled))
+    if (per_channel > 160)
         return;
     ENCODER_DEFAULT(hf_masking_cap_db, per_channel <= 64 ? -12 : -9);
     ENCODER_DEFAULT(msfix, 0);
@@ -911,7 +910,7 @@ init_params(lame_global_flags * gfp)
         if (!cfg->free_format) /* for non Free Format find the nearest allowed bitrate */
             gfp->brate = FindNearestBitrate(gfp->brate, cfg->version, gfp->samplerate_out);
     }
-    if (cfg->vbr == vbr_off && (gfp->flame_podcast || gfp->flame.enabled))
+    if (cfg->vbr == vbr_off && (!gfp->flame_option_set.enabled || gfp->flame.enabled))
         apply_podcast_defaults(gfp, cfg->channels_out);
 
     /* A free format bitrate above MAX_FREE_FORMAT_KBPS is encoded at that limit.

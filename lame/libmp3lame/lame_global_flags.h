@@ -209,7 +209,6 @@ struct lame_global_struct {
     int     near_mono_side_reduction;
     int     cbr_keep_bit_budget;
     flame_params_t flame;
-    int flame_podcast;
     flame_params_t flame_option_set; /* explicit per-instance overrides, including zero */
     struct {
         unsigned cbr_keep_bit_budget : 1;

@@ -155,7 +155,7 @@ def main():
                     cmd = (
                         ["stock/frontend/lame"]
                         if codec == "stock"
-                        else ["lame/frontend/lame", "--flame"]
+                        else ["lame/frontend/lame"]
                     )
                     dest = folder / f"{codec}-{mode}-{rate}-{run}.mp3"
                     cmd += [
