@@ -34,6 +34,9 @@
 #include "vbrquantize.h"
 #include "quantize_pvt.h"
 #include "vector/lame_intrin.h"
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+# include <arm_neon.h>
+#endif
 
 
 
@@ -253,6 +256,39 @@ calc_sfb_noise_x34(const FLOAT * xr, const FLOAT * xr34, unsigned int bw, uint8_
 #if defined( HAVE_SSE2_INTRINSICS )
     if (impl >= VECTOR_IMPL_SSE2 && bw >= CALC_SFB_NOISE_VECTOR_MIN) {
         return calc_sfb_noise_x34_sse2(xr, xr34, bw, sfpow, sfpow34, adj43, pow43);
+    }
+#elif (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+    if (bw >= 4) {
+        float32x4_t const vsf34 = vdupq_n_f32(sfpow34);
+        float32x4_t const vsf = vdupq_n_f32(sfpow);
+        float32x4_t vacc = vdupq_n_f32(0.0f);
+        unsigned int i = bw >> 2u;
+        unsigned int const rem = bw & 3u;
+        while (i-- > 0) {
+            float32x4_t const vx = vmulq_f32(vld1q_f32(xr34), vsf34);
+            int32x4_t const vl = vcvtq_s32_f32(vx);
+            float32x4_t const vadj = {
+                adj43[vgetq_lane_s32(vl, 0)], adj43[vgetq_lane_s32(vl, 1)],
+                adj43[vgetq_lane_s32(vl, 2)], adj43[vgetq_lane_s32(vl, 3)]
+            };
+            int32x4_t const vq = vcvtq_s32_f32(vaddq_f32(vx, vadj));
+            float32x4_t const vp43 = {
+                pow43[vgetq_lane_s32(vq, 0)], pow43[vgetq_lane_s32(vq, 1)],
+                pow43[vgetq_lane_s32(vq, 2)], pow43[vgetq_lane_s32(vq, 3)]
+            };
+            float32x4_t const vd = vfmsq_f32(vabsq_f32(vld1q_f32(xr)), vsf, vp43);
+            vacc = vfmaq_f32(vacc, vd, vd);
+            xr += 4;
+            xr34 += 4;
+        }
+        xfsf = vaddvq_f32(vacc);
+        for (unsigned int r = 0; r < rem; r++) {
+            FLOAT const xv = sfpow34 * xr34[r];
+            int const qv = (int) (xv + adj43[(int) xv]);
+            FLOAT const dv = fabsf(xr[r]) - sfpow * pow43[qv];
+            xfsf += dv * dv;
+        }
+        return xfsf;
     }
 #endif
 #endif
@@ -717,43 +753,62 @@ set_subblock_gain(gr_info * cod_info, const int mingain_s[3], int sf[])
 	  ol_sf -= ifqstep*pretab[sfb];
 */
 static void
-set_scalefacs(gr_info * cod_info, const int *vbrsfmin, int sf[], const uint8_t * max_range)
+set_scalefacs(gr_info * restrict cod_info, const int * restrict vbrsfmin,
+              int * restrict sf, const uint8_t * restrict max_range)
 {
     const int ifqstep = (cod_info->quant.scalefac_scale == 0) ? 2 : 4;
     const int ifqstepShift = (cod_info->quant.scalefac_scale == 0) ? 1 : 2;
-    int    *const scalefac = cod_info->quant.scalefac;
+    int    *restrict const scalefac = cod_info->quant.scalefac;
     int const sfbmax = cod_info->granule.sfbmax;
     int     sfb;
     int const *const sbg = cod_info->quant.subblock_gain;
     int const *const window = cod_info->granule.window;
     int const preflag = cod_info->quant.preflag;
+    int const gg = cod_info->quant.global_gain;
 
     if (preflag) {
         for (sfb = 11; sfb < sfbmax; ++sfb) {
             sf[sfb] += pretab[sfb] * ifqstep;
         }
     }
-    for (sfb = 0; sfb < sfbmax; ++sfb) {
-        int const gain = cod_info->quant.global_gain - (sbg[window[sfb]] * 8)
-            - ((preflag ? pretab[sfb] : 0) * ifqstep);
-
-        if (sf[sfb] < 0) {
+    if (cod_info->granule.block_type != SHORT_TYPE) {
+        int const pre_mul = preflag ? ifqstep : 0;
+        for (sfb = 0; sfb < sfbmax; ++sfb) {
+            int const gain = gg - pretab[sfb] * pre_mul;
+            int const sv = sf[sfb];
             int const m = gain - vbrsfmin[sfb];
-            /* ifqstep*scalefac >= -sf[sfb], so round UP */
-            scalefac[sfb] = (ifqstep - 1 - sf[sfb]) >> ifqstepShift;
-
-            if (scalefac[sfb] > max_range[sfb]) {
-                scalefac[sfb] = max_range[sfb];
-            }
-            if (scalefac[sfb] > 0 && (scalefac[sfb] << ifqstepShift) > m) {
-                scalefac[sfb] = m >> ifqstepShift;
-            }
-        }
-        else {
-            scalefac[sfb] = 0;
+            int const mr = (int) max_range[sfb];
+            int     sc = (ifqstep - 1 - sv) >> ifqstepShift;
+            if (sc > mr)
+                sc = mr;
+            if (sc > 0 && (sc << ifqstepShift) > m)
+                sc = m >> ifqstepShift;
+            scalefac[sfb] = (sv < 0) ? sc : 0;
         }
     }
-    for (; sfb < SFBMAX; ++sfb) {
+    else {
+        for (sfb = 0; sfb < sfbmax; ++sfb) {
+            int const gain = gg - (sbg[window[sfb]] * 8)
+                - ((preflag ? pretab[sfb] : 0) * ifqstep);
+
+            if (sf[sfb] < 0) {
+                int const m = gain - vbrsfmin[sfb];
+                /* ifqstep*scalefac >= -sf[sfb], so round UP */
+                scalefac[sfb] = (ifqstep - 1 - sf[sfb]) >> ifqstepShift;
+
+                if (scalefac[sfb] > max_range[sfb]) {
+                    scalefac[sfb] = max_range[sfb];
+                }
+                if (scalefac[sfb] > 0 && (scalefac[sfb] << ifqstepShift) > m) {
+                    scalefac[sfb] = m >> ifqstepShift;
+                }
+            }
+            else {
+                scalefac[sfb] = 0;
+            }
+        }
+    }
+    for (sfb = sfbmax; sfb < SFBMAX; ++sfb) {
         scalefac[sfb] = 0; /* sfb21 */
     }
 }

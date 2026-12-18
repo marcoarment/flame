@@ -42,6 +42,9 @@
 #include "reservoir.h"
 #include "lame-analysis.h"
 #include <float.h>
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+# include <arm_neon.h>
+#endif
 
 
 #define NSATHSCALE 100  /* Assuming dynamic range=96dB, this value should be 92 */
@@ -867,6 +870,25 @@ calc_noise_core_c(const gr_info * const cod_info, int *startline, int l, FLOAT s
     const int *const ix = cod_info->quant.l3_enc;
 
     if (j > cod_info->huffman.count1) {
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+        const FLOAT *const xr = cod_info->granule.xr;
+        float32x4_t a0 = vdupq_n_f32(0.0f), a1 = vdupq_n_f32(0.0f);
+        while (l >= 4) {
+            float32x4_t x0 = vld1q_f32(xr + j);
+            float32x4_t x1 = vld1q_f32(xr + j + 4);
+            a0 = vfmaq_f32(a0, x0, x0);
+            a1 = vfmaq_f32(a1, x1, x1);
+            j += 8;
+            l -= 4;
+        }
+        while (l >= 2) {
+            float32x4_t x0 = vld1q_f32(xr + j);
+            a0 = vfmaq_f32(a0, x0, x0);
+            j += 4;
+            l -= 2;
+        }
+        noise = vaddvq_f32(vaddq_f32(a0, a1));
+#endif
         while (l--) {
             FLOAT   temp;
             temp = cod_info->granule.xr[j];
@@ -881,6 +903,36 @@ calc_noise_core_c(const gr_info * const cod_info, int *startline, int l, FLOAT s
         FLOAT   ix01[2];
         ix01[0] = 0;
         ix01[1] = step;
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+        {
+            const FLOAT *const xr = cod_info->granule.xr;
+            float32x4_t const vstep = vdupq_n_f32(step);
+            float32x4_t const v0 = vdupq_n_f32(0.0f);
+            int32x4_t const v1 = vdupq_n_s32(1);
+            float32x4_t a0 = vdupq_n_f32(0.0f), a1 = vdupq_n_f32(0.0f);
+            while (l >= 4) {
+                float32x4_t x0 = vabsq_f32(vld1q_f32(xr + j));
+                float32x4_t x1 = vabsq_f32(vld1q_f32(xr + j + 4));
+                float32x4_t q0 = vbslq_f32(vceqq_s32(vld1q_s32(ix + j), v1), vstep, v0);
+                float32x4_t q1 = vbslq_f32(vceqq_s32(vld1q_s32(ix + j + 4), v1), vstep, v0);
+                float32x4_t d0 = vsubq_f32(x0, q0);
+                float32x4_t d1 = vsubq_f32(x1, q1);
+                a0 = vfmaq_f32(a0, d0, d0);
+                a1 = vfmaq_f32(a1, d1, d1);
+                j += 8;
+                l -= 4;
+            }
+            while (l >= 2) {
+                float32x4_t x0 = vabsq_f32(vld1q_f32(xr + j));
+                float32x4_t q0 = vbslq_f32(vceqq_s32(vld1q_s32(ix + j), v1), vstep, v0);
+                float32x4_t d0 = vsubq_f32(x0, q0);
+                a0 = vfmaq_f32(a0, d0, d0);
+                j += 4;
+                l -= 2;
+            }
+            noise = vaddvq_f32(vaddq_f32(a0, a1));
+        }
+#endif
         while (l--) {
             FLOAT   temp;
             temp = fabs(cod_info->granule.xr[j]) - ix01[ix[j]];
@@ -892,6 +944,21 @@ calc_noise_core_c(const gr_info * const cod_info, int *startline, int l, FLOAT s
         }
     }
     else {
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+        {
+            const FLOAT *const xr = cod_info->granule.xr;
+            float32x4_t const vstep = vdupq_n_f32(step);
+            float32x4_t a0 = vdupq_n_f32(0.0f);
+            while (l >= 2) {
+                float32x4_t p43 = { pow43[ix[j]], pow43[ix[j + 1]], pow43[ix[j + 2]], pow43[ix[j + 3]] };
+                float32x4_t d0 = vfmsq_f32(vabsq_f32(vld1q_f32(xr + j)), vstep, p43);
+                a0 = vfmaq_f32(a0, d0, d0);
+                j += 4;
+                l -= 2;
+            }
+            noise = vaddvq_f32(a0);
+        }
+#endif
         while (l--) {
             FLOAT   temp;
             temp = fabs(cod_info->granule.xr[j]) - pow43[ix[j]] * step;

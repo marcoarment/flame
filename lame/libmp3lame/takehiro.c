@@ -33,6 +33,18 @@
 #include "util.h"
 #include "quantize_pvt.h"
 #include "tables.h"
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+# include <arm_neon.h>
+static inline uint8x16_t
+takehiro_pack16_u8(const int *p)
+{
+    uint16x8_t const lo = vcombine_u16(vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(p))),
+                                       vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(p + 4))));
+    uint16x8_t const hi = vcombine_u16(vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(p + 8))),
+                                       vmovn_u32(vreinterpretq_u32_s32(vld1q_s32(p + 12))));
+    return vcombine_u8(vmovn_u16(lo), vmovn_u16(hi));
+}
+#endif
 
 #if defined( HAVE_SSE2_INTRINSICS ) || defined( HAVE_NEON_INTRINSICS )
 #include "vector/lame_intrin.h"
@@ -146,11 +158,26 @@ static void
 quantize_lines_xrpow_01(unsigned int l, FLOAT istep, const FLOAT * xr, int *ix)
 {
     const FLOAT compareval0 = (1.0f - 0.4054f) / istep;
-    unsigned int i;
+    unsigned int i = 0;
 
     assert(l > 0);
     assert(l % 2 == 0);
-    for (i = 0; i < l; i += 2) {
+#if defined(__ARM_NEON) && defined(__aarch64__)
+    {
+        float32x4_t const vcmp = vdupq_n_f32(compareval0);
+        for (; i + 8 <= l; i += 8) {
+            uint32x4_t const m0 = vcgeq_f32(vld1q_f32(xr + i), vcmp);
+            uint32x4_t const m1 = vcgeq_f32(vld1q_f32(xr + i + 4), vcmp);
+            vst1q_s32(ix + i, vnegq_s32(vreinterpretq_s32_u32(m0)));
+            vst1q_s32(ix + i + 4, vnegq_s32(vreinterpretq_s32_u32(m1)));
+        }
+        for (; i + 4 <= l; i += 4) {
+            uint32x4_t const m0 = vcgeq_f32(vld1q_f32(xr + i), vcmp);
+            vst1q_s32(ix + i, vnegq_s32(vreinterpretq_s32_u32(m0)));
+        }
+    }
+#endif
+    for (; i < l; i += 2) {
         FLOAT const xr_0 = xr[i+0];
         FLOAT const xr_1 = xr[i+1];
         int const ix_0 = (compareval0 > xr_0) ? 0 : 1;
@@ -321,11 +348,69 @@ quantize_lines_xrpow(unsigned int l, FLOAT istep, const FLOAT * xr, int *ix)
  * it is off by default and may be retired, so it is left entirely alone and a
  * hack build keeps its own scalar path.
  */
+#if defined(__ARM_NEON) && defined(__aarch64__) && !TAKEHIRO_IEEE754_HACK
+static void
+quantize_lines_xrpow_neon(unsigned int l, FLOAT istep, const FLOAT * xr, int *ix)
+{
+    static const uint8_t dup_idx[16] = { 0, 0, 0, 0, 4, 4, 4, 4, 8, 8, 8, 8, 12, 12, 12, 12 };
+    static const uint8_t add_idx[16] = { 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3 };
+    uint8x16x4_t const t_adj = vld1q_u8_x4((const uint8_t *) adj43);
+    uint8x16_t const vdup_i = vld1q_u8(dup_idx);
+    uint8x16_t const vadd_i = vld1q_u8(add_idx);
+    float32x4_t const vistep = vdupq_n_f32(istep);
+    float32x4_t const vhalf = vdupq_n_f32(0.5f);
+    float32x4_t const vc72 = vdupq_n_f32(-1.0f / 72.0f);
+    uint32x4_t const v15 = vdupq_n_u32(15u);
+    unsigned int i = 0;
+
+    for (; i + 8 <= l; i += 8) {
+        float32x4_t const x0 = vmulq_f32(vld1q_f32(xr + i), vistep);
+        float32x4_t const x1 = vmulq_f32(vld1q_f32(xr + i + 4), vistep);
+        uint32x4_t const r0 = vcvtq_u32_f32(x0);
+        uint32x4_t const r1 = vcvtq_u32_f32(x1);
+        uint32x4_t const gt0 = vcgtq_u32(r0, v15);
+        uint32x4_t const gt1 = vcgtq_u32(r1, v15);
+        uint8x16_t const bi0 = vorrq_u8(vqtbl1q_u8(vreinterpretq_u8_u32(vshlq_n_u32(vminq_u32(r0, v15), 2)), vdup_i), vadd_i);
+        uint8x16_t const bi1 = vorrq_u8(vqtbl1q_u8(vreinterpretq_u8_u32(vshlq_n_u32(vminq_u32(r1, v15), 2)), vdup_i), vadd_i);
+        float32x4_t const t0 = vreinterpretq_f32_u8(vqtbl4q_u8(t_adj, bi0));
+        float32x4_t const t1 = vreinterpretq_f32_u8(vqtbl4q_u8(t_adj, bi1));
+        float32x4_t const rf0 = vaddq_f32(vcvtq_f32_u32(r0), vhalf);
+        float32x4_t const rf1 = vaddq_f32(vcvtq_f32_u32(r1), vhalf);
+        float32x4_t const a0 = vbslq_f32(gt0, vfmaq_f32(vhalf, vc72, vrecpeq_f32(rf0)), t0);
+        float32x4_t const a1 = vbslq_f32(gt1, vfmaq_f32(vhalf, vc72, vrecpeq_f32(rf1)), t1);
+        vst1q_s32(ix + i,     vcvtq_s32_f32(vaddq_f32(x0, a0)));
+        vst1q_s32(ix + i + 4, vcvtq_s32_f32(vaddq_f32(x1, a1)));
+    }
+    for (; i + 4 <= l; i += 4) {
+        float32x4_t const x0 = vmulq_f32(vld1q_f32(xr + i), vistep);
+        uint32x4_t const r0 = vcvtq_u32_f32(x0);
+        uint32x4_t const gt0 = vcgtq_u32(r0, v15);
+        uint8x16_t const bi0 = vorrq_u8(vqtbl1q_u8(vreinterpretq_u8_u32(vshlq_n_u32(vminq_u32(r0, v15), 2)), vdup_i), vadd_i);
+        float32x4_t const t0 = vreinterpretq_f32_u8(vqtbl4q_u8(t_adj, bi0));
+        float32x4_t const rf0 = vaddq_f32(vcvtq_f32_u32(r0), vhalf);
+        float32x4_t const a0 = vbslq_f32(gt0, vfmaq_f32(vhalf, vc72, vrecpeq_f32(rf0)), t0);
+        vst1q_s32(ix + i, vcvtq_s32_f32(vaddq_f32(x0, a0)));
+    }
+    if (i < l) {
+        FLOAT const x0 = xr[i] * istep;
+        FLOAT const x1 = xr[i + 1] * istep;
+        ix[i]     = (int) (x0 + adj43[(int) x0]);
+        ix[i + 1] = (int) (x1 + adj43[(int) x1]);
+    }
+}
+#endif
+
 static void
 quantize_lines_xrpow_v(unsigned int l, FLOAT istep, const FLOAT * xr, int *ix,
                        LAME_UNUSED vector_impl_t impl)
 {
 #if !TAKEHIRO_IEEE754_HACK
+#if defined(__ARM_NEON) && defined(__aarch64__)
+    if (l >= QUANTIZE_LINES_VECTOR_MIN) {
+        quantize_lines_xrpow_neon(l, istep, xr, ix);
+        return;
+    }
+#endif
 #if defined( HAVE_AVX512_INTRINSICS )
     if (impl >= VECTOR_IMPL_AVX512 && l >= QUANTIZE_LINES_VECTOR_MIN_AVX512) {
         quantize_lines_xrpow_avx512(l, istep, xr, ix, adj43);
@@ -631,11 +716,53 @@ count_bit_noESC_from2(const int *ix, const int *end, int max, unsigned int *s,
     uint32_t const* table = (t1 == 2) ? &table23[0] : &table56[0];
     unsigned int sum = 0, sum2;
 
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+    if (end - ix >= 32) {
+        uint8x16_t vt0, vt1;
+        uint16x8_t s0 = vdupq_n_u16(0), s1 = vdupq_n_u16(0);
+        if (xlen == 4) {
+            vt0 = vld1q_u8(ht[t1].hlen);
+            vt1 = vld1q_u8(ht[t1 + 1].hlen);
+            for (; ix + 32 <= end; ix += 32) {
+                uint8x16_t const b0 = takehiro_pack16_u8(ix);
+                uint8x16_t const b1 = takehiro_pack16_u8(ix + 16);
+                uint8x16_t const x0 = vuzp1q_u8(b0, b1);
+                uint8x16_t const x1 = vuzp2q_u8(b0, b1);
+                uint8x16_t const idx = vorrq_u8(vshlq_n_u8(x0, 2), x1);
+                s0 = vpadalq_u8(s0, vqtbl1q_u8(vt0, idx));
+                s1 = vpadalq_u8(s1, vqtbl1q_u8(vt1, idx));
+            }
+        }
+        else {
+            uint8_t tmp0[16] = { 0 }, tmp1[16] = { 0 };
+            memcpy(tmp0, ht[t1].hlen, 9);
+            memcpy(tmp1, ht[t1 + 1].hlen, 9);
+            vt0 = vld1q_u8(tmp0);
+            vt1 = vld1q_u8(tmp1);
+            for (; ix + 32 <= end; ix += 32) {
+                uint8x16_t const b0 = takehiro_pack16_u8(ix);
+                uint8x16_t const b1 = takehiro_pack16_u8(ix + 16);
+                uint8x16_t const x0 = vuzp1q_u8(b0, b1);
+                uint8x16_t const x1 = vuzp2q_u8(b0, b1);
+                uint8x16_t const idx = vaddq_u8(vaddq_u8(x0, vaddq_u8(x0, x0)), x1);
+                s0 = vpadalq_u8(s0, vqtbl1q_u8(vt0, idx));
+                s1 = vpadalq_u8(s1, vqtbl1q_u8(vt1, idx));
+            }
+        }
+        sum = ((unsigned int) vaddlvq_u16(s0) << 16u) | (unsigned int) vaddlvq_u16(s1);
+    }
+    while (ix < end) {
+        unsigned int const x0 = *ix++;
+        unsigned int const x1 = *ix++;
+        sum += table[ x0 * xlen + x1 ];
+    }
+#else
     do {
         unsigned int const x0 = *ix++;
         unsigned int const x1 = *ix++;
         sum += table[ x0 * xlen + x1 ];
     } while (ix < end);
+#endif
 
     sum2 = sum & 0xffffu;
     sum >>= 16u;
@@ -673,6 +800,57 @@ count_bit_noESC_from3(const int *ix, const int *end, int max, unsigned int * s,
         sum1 = sums[0];
         sum2 = sums[1];
         sum3 = sums[2];
+    }
+    else
+#elif (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+    if (end - ix >= 32 && (xlen == 8 || xlen == 6)) {
+        uint16x8_t s0 = vdupq_n_u16(0), s1 = vdupq_n_u16(0), s2 = vdupq_n_u16(0);
+        if (xlen == 8) {
+            uint8x16x4_t const ta = vld1q_u8_x4(hlen1);
+            uint8x16x4_t const tb = vld1q_u8_x4(hlen2);
+            uint8x16x4_t const tc = vld1q_u8_x4(hlen3);
+            for (; ix + 32 <= end; ix += 32) {
+                uint8x16_t const b0 = takehiro_pack16_u8(ix);
+                uint8x16_t const b1 = takehiro_pack16_u8(ix + 16);
+                uint8x16_t const x0 = vuzp1q_u8(b0, b1);
+                uint8x16_t const x1 = vuzp2q_u8(b0, b1);
+                uint8x16_t const idx = vorrq_u8(vshlq_n_u8(x0, 3), x1);
+                s0 = vpadalq_u8(s0, vqtbl4q_u8(ta, idx));
+                s1 = vpadalq_u8(s1, vqtbl4q_u8(tb, idx));
+                s2 = vpadalq_u8(s2, vqtbl4q_u8(tc, idx));
+            }
+        }
+        else {
+            uint8_t tmp1[48] = { 0 }, tmp2[48] = { 0 }, tmp3[48] = { 0 };
+            memcpy(tmp1, hlen1, 36);
+            memcpy(tmp2, hlen2, 36);
+            memcpy(tmp3, hlen3, 36);
+            uint8x16x3_t const ta = vld1q_u8_x3(tmp1);
+            uint8x16x3_t const tb = vld1q_u8_x3(tmp2);
+            uint8x16x3_t const tc = vld1q_u8_x3(tmp3);
+            uint8x16_t const v6 = vdupq_n_u8(6);
+            for (; ix + 32 <= end; ix += 32) {
+                uint8x16_t const b0 = takehiro_pack16_u8(ix);
+                uint8x16_t const b1 = takehiro_pack16_u8(ix + 16);
+                uint8x16_t const x0 = vuzp1q_u8(b0, b1);
+                uint8x16_t const x1 = vuzp2q_u8(b0, b1);
+                uint8x16_t const idx = vmlaq_u8(x1, x0, v6);
+                s0 = vpadalq_u8(s0, vqtbl3q_u8(ta, idx));
+                s1 = vpadalq_u8(s1, vqtbl3q_u8(tb, idx));
+                s2 = vpadalq_u8(s2, vqtbl3q_u8(tc, idx));
+            }
+        }
+        sum1 = vaddlvq_u16(s0);
+        sum2 = vaddlvq_u16(s1);
+        sum3 = vaddlvq_u16(s2);
+        while (ix < end) {
+            unsigned int const x0 = *ix++;
+            unsigned int const x1 = *ix++;
+            unsigned int const x = x0 * xlen + x1;
+            sum1 += hlen1[x];
+            sum2 += hlen2[x];
+            sum3 += hlen3[x];
+        }
     }
     else
 #endif
@@ -955,8 +1133,25 @@ count_bits(lame_internal_flags const *const gfc,
                 j += width;
             }
             else {
-                int     k;
-                for (k = j, j += width; k < j; ++k) {
+                int     k = j;
+                int const j_end = j + width;
+                j = j_end;
+#if defined(__ARM_NEON) && defined(__aarch64__)
+                {
+                    float32x4_t const vrf = vdupq_n_f32(roundfac);
+                    for (; k + 8 <= j_end; k += 8) {
+                        uint32x4_t const m0 = vcgeq_f32(vld1q_f32(xr + k), vrf);
+                        uint32x4_t const m1 = vcgeq_f32(vld1q_f32(xr + k + 4), vrf);
+                        vst1q_s32(ix + k,     vandq_s32(vld1q_s32(ix + k),     vreinterpretq_s32_u32(m0)));
+                        vst1q_s32(ix + k + 4, vandq_s32(vld1q_s32(ix + k + 4), vreinterpretq_s32_u32(m1)));
+                    }
+                    for (; k + 4 <= j_end; k += 4) {
+                        uint32x4_t const m0 = vcgeq_f32(vld1q_f32(xr + k), vrf);
+                        vst1q_s32(ix + k, vandq_s32(vld1q_s32(ix + k), vreinterpretq_s32_u32(m0)));
+                    }
+                }
+#endif
+                for (; k < j_end; ++k) {
                     ix[k] = (xr[k] >= roundfac) ? ix[k] : 0;
                 }
             }

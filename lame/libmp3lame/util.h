@@ -683,6 +683,7 @@ extern  "C" {
 ***********************************************************************/
     void    freegfc(lame_internal_flags * const gfc);
     void    flame_free(lame_internal_flags * gfc);
+    void    flame_parallel_for(lame_internal_flags * gfc, size_t n, void *ctx, void (*fn)(void *, size_t));
     int     flame_pending(const lame_internal_flags * gfc);
     void    free_init_state(lame_internal_flags * const gfc);
     void    free_id3tag(lame_internal_flags * const gfc);

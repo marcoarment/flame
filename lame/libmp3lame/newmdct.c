@@ -432,10 +432,12 @@ enum {
 /*
  *      new IDCT routine written by Takehiro TOMINAGA
  */
+#ifndef MDCT_NEON
 static const int order[] = {
     0, 1, 16, 17, 8, 9, 24, 25, 4, 5, 20, 21, 12, 13, 28, 29,
     2, 3, 18, 19, 10, 11, 26, 27, 6, 7, 22, 23, 14, 15, 30, 31
 };
+#endif
 
 
 /* returns sum_j=0^31 a[j]*cos(PI*j*(k+1/2)/32), 0<=k<32 */
@@ -467,8 +469,9 @@ mdct_load_rev4(const sample_t *p)
 #endif
 
 inline static void
-window_subband(const sample_t * x1, FLOAT a[SBLIMIT])
+window_subband(const sample_t * x1, FLOAT out[SBLIMIT])
 {
+    FLOAT   a[SBLIMIT];
     FLOAT const *wp = enwindow + 10;
     const sample_t *x2 = &x1[238 - 14 - 286];
 
@@ -924,6 +927,23 @@ window_subband(const sample_t * x1, FLOAT a[SBLIMIT])
         a[2] -= xr;
     }
 
+    /* Store subband samples in contiguous logical band order (eliminates bit-reversed gathers in mdct_sub48). */
+#ifdef MDCT_NEON
+    vst1q_f32(out + 0,  vcombine_f32(vld1_f32(a + 0),  vld1_f32(a + 16)));
+    vst1q_f32(out + 4,  vcombine_f32(vld1_f32(a + 8),  vld1_f32(a + 24)));
+    vst1q_f32(out + 8,  vcombine_f32(vld1_f32(a + 4),  vld1_f32(a + 20)));
+    vst1q_f32(out + 12, vcombine_f32(vld1_f32(a + 12), vld1_f32(a + 28)));
+    vst1q_f32(out + 16, vcombine_f32(vld1_f32(a + 2),  vld1_f32(a + 18)));
+    vst1q_f32(out + 20, vcombine_f32(vld1_f32(a + 10), vld1_f32(a + 26)));
+    vst1q_f32(out + 24, vcombine_f32(vld1_f32(a + 6),  vld1_f32(a + 22)));
+    vst1q_f32(out + 28, vcombine_f32(vld1_f32(a + 14), vld1_f32(a + 30)));
+#else
+    {
+        int     bi;
+        for (bi = 0; bi < SBLIMIT; bi++)
+            out[bi] = a[order[bi]];
+    }
+#endif
 }
 
 
@@ -1157,24 +1177,69 @@ mdct_long_4(FLOAT * out0, FLOAT * out1, FLOAT * out2, FLOAT * out3, const float3
 }
 #endif
 
-void
-mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
+#if defined(MDCT_NEON) && defined(__aarch64__)
+static inline void
+mdct_short_4(FLOAT * out0, FLOAT * out1, FLOAT * out2, FLOAT * out3, const float32x4_t in[18])
+{
+    FLOAT const w0 = win[SHORT_TYPE][0];
+    FLOAT const w1 = win[SHORT_TYPE][1];
+    FLOAT const w2 = win[SHORT_TYPE][2];
+    FLOAT const k1 = 2.069978111953089e-11f;
+    FLOAT const k2 = 1.907525191737280e-11f;
+    FLOAT const k3 = (FLOAT) (0.86602540378443870761 * 1.907525191737281e-11);
+    FLOAT const k4 = (FLOAT) (0.5 * 1.907525191737281e-11);
+    int     l;
+    for (l = 0; l < 3; l++) {
+        float32x4_t const x0 = in[l + 0],  x1 = in[l + 3],  x2 = in[l + 6];
+        float32x4_t const x3 = in[l + 9],  x4 = in[l + 12], x5 = in[l + 15];
+        float32x4_t ts0 = vsubq_f32(vmulq_n_f32(x2, w0), x5);
+        float32x4_t tc0 = vsubq_f32(vmulq_n_f32(x0, w2), x3);
+        float32x4_t tc1 = vaddq_f32(ts0, tc0);
+        float32x4_t tc2 = vsubq_f32(ts0, tc0);
+        ts0 = vfmaq_n_f32(x2, x5, w0);
+        tc0 = vfmaq_n_f32(x0, x3, w2);
+        float32x4_t ts1 = vaddq_f32(ts0, tc0);
+        float32x4_t ts2 = vsubq_f32(tc0, ts0);
+        tc0 = vmulq_n_f32(vsubq_f32(vmulq_n_f32(x1, w1), x4), k1);
+        ts0 = vmulq_n_f32(vfmaq_n_f32(x1, x4, w1), k1);
+        float32x4_t const y0 = vfmaq_n_f32(tc0, tc1, k2);
+        float32x4_t const y5 = vfmsq_n_f32(ts0, ts1, k2);
+        tc2 = vmulq_n_f32(tc2, k3);
+        ts1 = vfmaq_n_f32(ts0, ts1, k4);
+        float32x4_t const y1 = vsubq_f32(tc2, ts1);
+        float32x4_t const y2 = vaddq_f32(tc2, ts1);
+        tc1 = vsubq_f32(vmulq_n_f32(tc1, k4), tc0);
+        ts2 = vmulq_n_f32(ts2, k3);
+        float32x4_t const y3 = vaddq_f32(tc1, ts2);
+        float32x4_t const y4 = vsubq_f32(tc1, ts2);
+        out0[l + 0]  = vgetq_lane_f32(y0, 0); out1[l + 0]  = vgetq_lane_f32(y0, 1);
+        out2[l + 0]  = vgetq_lane_f32(y0, 2); out3[l + 0]  = vgetq_lane_f32(y0, 3);
+        out0[l + 3]  = vgetq_lane_f32(y1, 0); out1[l + 3]  = vgetq_lane_f32(y1, 1);
+        out2[l + 3]  = vgetq_lane_f32(y1, 2); out3[l + 3]  = vgetq_lane_f32(y1, 3);
+        out0[l + 6]  = vgetq_lane_f32(y2, 0); out1[l + 6]  = vgetq_lane_f32(y2, 1);
+        out2[l + 6]  = vgetq_lane_f32(y2, 2); out3[l + 6]  = vgetq_lane_f32(y2, 3);
+        out0[l + 9]  = vgetq_lane_f32(y3, 0); out1[l + 9]  = vgetq_lane_f32(y3, 1);
+        out2[l + 9]  = vgetq_lane_f32(y3, 2); out3[l + 9]  = vgetq_lane_f32(y3, 3);
+        out0[l + 12] = vgetq_lane_f32(y4, 0); out1[l + 12] = vgetq_lane_f32(y4, 1);
+        out2[l + 12] = vgetq_lane_f32(y4, 2); out3[l + 12] = vgetq_lane_f32(y4, 3);
+        out0[l + 15] = vgetq_lane_f32(y5, 0); out1[l + 15] = vgetq_lane_f32(y5, 1);
+        out2[l + 15] = vgetq_lane_f32(y5, 2); out3[l + 15] = vgetq_lane_f32(y5, 3);
+    }
+}
+#endif
+
+static void
+mdct_sub48_ch(lame_internal_flags * gfc, int ch, const sample_t * w_ch)
 {
     SessionConfig_t const *const cfg = &gfc->cfg;
     EncStateVar_t *const esv = &gfc->sv_enc;
-    int     gr, k, ch;
-    const sample_t *wk;
+    int     gr, k;
+    const sample_t *wk = w_ch + SUBBAND_LOOKBACK;
     FLOAT const *const tantab_l = win[SHORT_TYPE] + TANTAB_L_OFFSET;
     FLOAT const *const ca = win[SHORT_TYPE] + CA_OFFSET;
     FLOAT const *const cs = win[SHORT_TYPE] + CS_OFFSET;
 
-#ifdef MDCT_NEON
-    if (!enw_t_ready)
-        init_enw_t();
-#endif
-    wk = w0 + SUBBAND_LOOKBACK;
-    /* thinking cache performance, ch->gr loop is better than gr->ch loop */
-    for (ch = 0; ch < cfg->channels_out; ch++) {
+    {
         for (gr = 0; gr < cfg->mode_gr; gr++) {
             int     band;
             gr_info *const gi = &(gfc->l3_side.tt[gr][ch]);
@@ -1189,9 +1254,20 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                 /*
                  * Compensate for inversion in the analysis filter
                  */
+#ifdef MDCT_NEON
+                {
+                    uint32x4_t const vneg = { 0u, 0x80000000u, 0u, 0x80000000u };
+                    FLOAT  *const p = samp - SBLIMIT;
+                    for (band = 0; band < SBLIMIT; band += 4) {
+                        vst1q_f32(p + band, vreinterpretq_f32_u32(
+                            veorq_u32(vreinterpretq_u32_f32(vld1q_f32(p + band)), vneg)));
+                    }
+                }
+#else
                 for (band = 1; band < SBLIMIT; band += 2) {
                     samp[band - SBLIMIT] *= -1;
                 }
+#endif
             }
 
             /*
@@ -1206,7 +1282,6 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                 float32x4_t const vca0 = vld1q_f32(ca), vca1 = vld1q_f32(ca + 4);
                 float32x4_t const vcs0 = vld1q_f32(cs), vcs1 = vld1q_f32(cs + 4);
                 for (band = 0; band < SBLIMIT; band += 4, mdct_enc += 4 * SUBBAND_SAMPLES) {
-                    int const o0 = order[band], o1 = order[band + 1], o2 = order[band + 2], o3 = order[band + 3];
                     FLOAT const af0 = esv->amp_filter[band], af1 = esv->amp_filter[band + 1];
                     FLOAT const af2 = esv->amp_filter[band + 2], af3 = esv->amp_filter[band + 3];
                     if (af0 < 1e-12 && af1 < 1e-12 && af2 < 1e-12 && af3 < 1e-12) {
@@ -1217,25 +1292,22 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                         int const any_att = (af0 < 1.0 && af0 >= 1e-12) || (af1 < 1.0 && af1 >= 1e-12)
                                          || (af2 < 1.0 && af2 >= 1e-12) || (af3 < 1.0 && af3 >= 1e-12);
                         if (any_att) {
-                            if (af0 < 1.0 && af0 >= 1e-12)
-                                for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o0] *= af0;
-                            if (af1 < 1.0 && af1 >= 1e-12)
-                                for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o1] *= af1;
-                            if (af2 < 1.0 && af2 >= 1e-12)
-                                for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o2] *= af2;
-                            if (af3 < 1.0 && af3 >= 1e-12)
-                                for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o3] *= af3;
+                            float32x4_t const vaf = {
+                                (af0 < 1.0f && af0 >= 1e-12f) ? af0 : 1.0f,
+                                (af1 < 1.0f && af1 >= 1e-12f) ? af1 : 1.0f,
+                                (af2 < 1.0f && af2 >= 1e-12f) ? af2 : 1.0f,
+                                (af3 < 1.0f && af3 >= 1e-12f) ? af3 : 1.0f
+                            };
+                            for (k = 0; k < SUBBAND_SAMPLES; k++)
+                                vst1q_f32(sb1_base + k * SBLIMIT + band,
+                                          vmulq_f32(vld1q_f32(sb1_base + k * SBLIMIT + band), vaf));
                         }
                         for (k = -NL / 4; k < 0; k++) {
-                            int const r_a = (k + 9) * SBLIMIT, r_b = (8 - k) * SBLIMIT;
-                            float   b1a[4] = { sb1_base[r_a + o0], sb1_base[r_a + o1], sb1_base[r_a + o2], sb1_base[r_a + o3] };
-                            float   b1b[4] = { sb1_base[r_b + o0], sb1_base[r_b + o1], sb1_base[r_b + o2], sb1_base[r_b + o3] };
-                            float   b0a[4] = { sb0_base[r_a + o0], sb0_base[r_a + o1], sb0_base[r_a + o2], sb0_base[r_a + o3] };
-                            float   b0b[4] = { sb0_base[r_b + o0], sb0_base[r_b + o1], sb0_base[r_b + o2], sb0_base[r_b + o3] };
-                            float32x4_t const va = vfmaq_n_f32(vmulq_n_f32(vld1q_f32(b1a), win[type][k + 27]),
-                                                               vld1q_f32(b1b), win[type][k + 36]);
-                            float32x4_t const vb = vfmsq_n_f32(vmulq_n_f32(vld1q_f32(b0a), win[type][k + 9]),
-                                                               vld1q_f32(b0b), win[type][k + 18]);
+                            int const r_a = (k + 9) * SBLIMIT + band, r_b = (8 - k) * SBLIMIT + band;
+                            float32x4_t const va = vfmaq_n_f32(vmulq_n_f32(vld1q_f32(sb1_base + r_a), win[type][k + 27]),
+                                                               vld1q_f32(sb1_base + r_b), win[type][k + 36]);
+                            float32x4_t const vb = vfmsq_n_f32(vmulq_n_f32(vld1q_f32(sb0_base + r_a), win[type][k + 9]),
+                                                               vld1q_f32(sb0_base + r_b), win[type][k + 18]);
                             FLOAT const tn = tantab_l[k + 9];
                             work[k + 9] = vfmsq_n_f32(va, vb, tn);
                             work[k + 18] = vfmaq_n_f32(vb, va, tn);
@@ -1272,12 +1344,65 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                     }
                 }
             }
+            else if (!gi->granule.mixed_block_flag && gi->granule.block_type == SHORT_TYPE) {
+                FLOAT const *const sb0_base = esv->sb_sample[ch][gr][0];
+                FLOAT  *const sb1_base = esv->sb_sample[ch][1 - gr][0];
+                for (band = 0; band < SBLIMIT; band += 4, mdct_enc += 4 * SUBBAND_SAMPLES) {
+                    FLOAT const af0 = esv->amp_filter[band], af1 = esv->amp_filter[band + 1];
+                    FLOAT const af2 = esv->amp_filter[band + 2], af3 = esv->amp_filter[band + 3];
+                    if (af0 < 1e-12 && af1 < 1e-12 && af2 < 1e-12 && af3 < 1e-12) {
+                        memset(mdct_enc, 0, 4 * SUBBAND_SAMPLES * sizeof(FLOAT));
+                    }
+                    else {
+                        float32x4_t work[SUBBAND_SAMPLES];
+                        int const any_att = (af0 < 1.0 && af0 >= 1e-12) || (af1 < 1.0 && af1 >= 1e-12)
+                                         || (af2 < 1.0 && af2 >= 1e-12) || (af3 < 1.0 && af3 >= 1e-12);
+                        if (any_att) {
+                            float32x4_t const vaf = {
+                                (af0 < 1.0f && af0 >= 1e-12f) ? af0 : 1.0f,
+                                (af1 < 1.0f && af1 >= 1e-12f) ? af1 : 1.0f,
+                                (af2 < 1.0f && af2 >= 1e-12f) ? af2 : 1.0f,
+                                (af3 < 1.0f && af3 >= 1e-12f) ? af3 : 1.0f
+                            };
+                            for (k = 0; k < SUBBAND_SAMPLES; k++)
+                                vst1q_f32(sb1_base + k * SBLIMIT + band,
+                                          vmulq_f32(vld1q_f32(sb1_base + k * SBLIMIT + band), vaf));
+                        }
+                        for (k = -NS / 4; k < 0; k++) {
+                            FLOAT const w = win[SHORT_TYPE][k + 3];
+                            int const r0a = (9 + k) * SBLIMIT + band,  r0b = (8 - k) * SBLIMIT + band;
+                            int const r0c = (14 - k) * SBLIMIT + band, r0d = (15 + k) * SBLIMIT + band;
+                            int const r1a = (2 - k) * SBLIMIT + band,  r1b = (3 + k) * SBLIMIT + band;
+                            float32x4_t const v0a = vld1q_f32(sb0_base + r0a);
+                            float32x4_t const v0b = vld1q_f32(sb0_base + r0b);
+                            float32x4_t const v0c = vld1q_f32(sb0_base + r0c);
+                            float32x4_t const v0d = vld1q_f32(sb0_base + r0d);
+                            float32x4_t const v1a = vld1q_f32(sb1_base + r1a);
+                            float32x4_t const v1b = vld1q_f32(sb1_base + r1b);
+                            float32x4_t const v1c = vld1q_f32(sb1_base + r0b);
+                            float32x4_t const v1d = vld1q_f32(sb1_base + r0a);
+                            work[k * 3 + 9]  = vsubq_f32(vmulq_n_f32(v0a, w), v0b);
+                            work[k * 3 + 18] = vfmaq_n_f32(v0d, v0c, w);
+                            work[k * 3 + 10] = vsubq_f32(vmulq_n_f32(v0d, w), v0c);
+                            work[k * 3 + 19] = vfmaq_n_f32(v1b, v1a, w);
+                            work[k * 3 + 11] = vsubq_f32(vmulq_n_f32(v1b, w), v1a);
+                            work[k * 3 + 20] = vfmaq_n_f32(v1d, v1c, w);
+                        }
+                        mdct_short_4(mdct_enc, mdct_enc + SUBBAND_SAMPLES,
+                                     mdct_enc + 2 * SUBBAND_SAMPLES, mdct_enc + 3 * SUBBAND_SAMPLES, work);
+                        if (af0 < 1e-12) memset(mdct_enc, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
+                        if (af1 < 1e-12) memset(mdct_enc + SUBBAND_SAMPLES, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
+                        if (af2 < 1e-12) memset(mdct_enc + 2 * SUBBAND_SAMPLES, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
+                        if (af3 < 1e-12) memset(mdct_enc + 3 * SUBBAND_SAMPLES, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
+                    }
+                }
+            }
             else
 #endif
             for (band = 0; band < SBLIMIT; band++, mdct_enc += SUBBAND_SAMPLES) {
                 int     type = gi->granule.block_type;
-                FLOAT const *const band0 = esv->sb_sample[ch][gr][0] + order[band];
-                FLOAT  *const band1 = esv->sb_sample[ch][1 - gr][0] + order[band];
+                FLOAT const *const band0 = esv->sb_sample[ch][gr][0] + band;
+                FLOAT  *const band1 = esv->sb_sample[ch][1 - gr][0] + band;
                 if (gi->granule.mixed_block_flag && band < 2)
                     type = NORM_TYPE;
                 if (esv->amp_filter[band] < 1e-12) {
@@ -1350,9 +1475,40 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                 }
             }
         }
-        wk = w1 + SUBBAND_LOOKBACK;
         if (cfg->mode_gr == 1) {
             memcpy(esv->sb_sample[ch][0], esv->sb_sample[ch][1], sizeof(esv->sb_sample[ch][0]));
         }
+    }
+}
+
+typedef struct {
+    lame_internal_flags *gfc;
+    const sample_t *w[2];
+} mdct_par_ctx;
+
+static void
+mdct_sub48_ch_worker(void *vctx, size_t idx)
+{
+    mdct_par_ctx *const ctx = (mdct_par_ctx *) vctx;
+    mdct_sub48_ch(ctx->gfc, (int) idx, ctx->w[idx]);
+}
+
+void
+mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
+{
+    SessionConfig_t const *const cfg = &gfc->cfg;
+#ifdef MDCT_NEON
+    if (!enw_t_ready)
+        init_enw_t();
+#endif
+    if (cfg->channels_out == 2) {
+        mdct_par_ctx ctx;
+        ctx.gfc = gfc;
+        ctx.w[0] = w0;
+        ctx.w[1] = w1;
+        flame_parallel_for(gfc, 2, &ctx, mdct_sub48_ch_worker);
+    }
+    else {
+        mdct_sub48_ch(gfc, 0, w0);
     }
 }
