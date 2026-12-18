@@ -180,11 +180,11 @@ freegfc(lame_internal_flags * const gfc)
 
     flame_free(gfc);
 
-    for (i = 0; i <= 2 * BPC; i++)
-        if (gfc->sv_enc.blackfilt[i] != NULL) {
-            free(gfc->sv_enc.blackfilt[i]);
+    if (gfc->sv_enc.blackfilt[0] != NULL) {
+        free(gfc->sv_enc.blackfilt[0]);
+        for (i = 0; i <= 2 * BPC; i++)
             gfc->sv_enc.blackfilt[i] = NULL;
-        }
+    }
     if (gfc->sv_enc.inbuf_old[0]) {
         free(gfc->sv_enc.inbuf_old[0]);
         gfc->sv_enc.inbuf_old[0] = NULL;
@@ -623,17 +623,12 @@ fill_buffer_resample(lame_internal_flags * gfc,
     BLACKSIZE = filter_l + 1; /* size of data needed for FIR */
 
     if (gfc->fill_buffer_resample_init == 0) {
+        int const row_stride = (BLACKSIZE + 3) & ~3; /* 16-byte aligned rows for SIMD */
+        sample_t *const filt_slab = lame_calloc(sample_t, (size_t) (2 * bpc + 1) * (size_t) row_stride);
         esv->inbuf_old[0] = lame_calloc(sample_t, BLACKSIZE);
         esv->inbuf_old[1] = lame_calloc(sample_t, BLACKSIZE);
-        for (i = 0; i <= 2 * bpc; ++i)
-            esv->blackfilt[i] = lame_calloc(sample_t, BLACKSIZE);
 
-        alloc_failed = (esv->inbuf_old[0] == NULL || esv->inbuf_old[1] == NULL);
-        for (i = 0; i <= 2 * bpc; ++i) {
-            if (esv->blackfilt[i] == NULL) {
-                alloc_failed = 1;
-            }
-        }
+        alloc_failed = (esv->inbuf_old[0] == NULL || esv->inbuf_old[1] == NULL || filt_slab == NULL);
         if (alloc_failed) {
             if (esv->inbuf_old[0]) {
                 free(esv->inbuf_old[0]);
@@ -643,15 +638,14 @@ fill_buffer_resample(lame_internal_flags * gfc,
                 free(esv->inbuf_old[1]);
                 esv->inbuf_old[1] = 0;
             }
-            for (i = 0; i <= 2 * bpc; ++i) {
-                if (esv->blackfilt[i]) {
-                    free(esv->blackfilt[i]);
-                    esv->blackfilt[i] = 0;
-                }
+            if (filt_slab) {
+                free(filt_slab);
             }
             ERRORF(gfc, "Error: can't allocate resample buffers\n");
             return -1;
         }
+        for (i = 0; i <= 2 * bpc; ++i)
+            esv->blackfilt[i] = filt_slab + (size_t) i * (size_t) row_stride;
 
         esv->itime[0] = 0;
         esv->itime[1] = 0;
