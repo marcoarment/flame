@@ -55,6 +55,168 @@
 #include <arm_neon.h>
 #define FQ_NEON 1
 #endif
+#if (defined(__APPLE__) || defined(__linux__)) && !defined(FLAME_NO_THREADS)
+#include <pthread.h>
+#include <stdatomic.h>
+#define FQ_PARALLEL 1
+#define FQ_NWORKERS 3
+typedef struct fq_pool fq_pool;
+typedef struct {
+    fq_pool *pool;
+    int     id;
+} fq_worker_arg;
+struct fq_pool {
+    pthread_t thr[FQ_NWORKERS];
+    fq_worker_arg warg[FQ_NWORKERS];
+    pthread_mutex_t mu;
+    pthread_cond_t cv;
+    int     started;
+    char    pad0[64];
+    _Atomic uint64_t gen;
+    void    (*fn)(void *, size_t);
+    void   *ctx;
+    size_t  n_tasks;
+    _Atomic int stop;
+    char    pad1[64];
+    _Atomic int done;
+    char    pad2[64];
+    _Atomic int sleeping;
+};
+static void *
+fq_pool_worker(void *arg)
+{
+    fq_worker_arg *const wa = (fq_worker_arg *) arg;
+    fq_pool *const pool = wa->pool;
+    int const id = wa->id;
+    uint64_t seen = 0;
+    for (;;) {
+        uint64_t g;
+        int spins = 0;
+        while ((g = atomic_load_explicit(&pool->gen, memory_order_acquire)) == seen) {
+            if (atomic_load_explicit(&pool->stop, memory_order_acquire))
+                return NULL;
+            if (spins < 500000) {
+#if defined(__aarch64__)
+                __asm__ volatile("yield" ::: "memory");
+#elif defined(__x86_64__)
+                __asm__ volatile("pause" ::: "memory");
+#endif
+                spins++;
+            }
+            else {
+                pthread_mutex_lock(&pool->mu);
+                atomic_fetch_add_explicit(&pool->sleeping, 1, memory_order_seq_cst);
+                while ((g = atomic_load_explicit(&pool->gen, memory_order_seq_cst)) == seen
+                       && !atomic_load_explicit(&pool->stop, memory_order_acquire))
+                    pthread_cond_wait(&pool->cv, &pool->mu);
+                atomic_fetch_sub_explicit(&pool->sleeping, 1, memory_order_relaxed);
+                pthread_mutex_unlock(&pool->mu);
+                break;
+            }
+        }
+        if (atomic_load_explicit(&pool->stop, memory_order_acquire))
+            return NULL;
+        seen = g;
+        if ((size_t) id < pool->n_tasks)
+            pool->fn(pool->ctx, (size_t) id);
+        atomic_fetch_add_explicit(&pool->done, 1, memory_order_release);
+    }
+}
+static void
+fq_pool_init(fq_pool * pool)
+{
+    int i;
+    pthread_mutex_init(&pool->mu, NULL);
+    pthread_cond_init(&pool->cv, NULL);
+    atomic_init(&pool->gen, 0);
+    atomic_init(&pool->done, 0);
+    atomic_init(&pool->sleeping, 0);
+    atomic_init(&pool->stop, 0);
+    pool->fn = NULL;
+    pool->ctx = NULL;
+    pool->n_tasks = 0;
+    pool->started = 1;
+    for (i = 0; i < FQ_NWORKERS; i++) {
+        pool->warg[i].pool = pool;
+        pool->warg[i].id = i + 1;
+        if (pthread_create(&pool->thr[i], NULL, fq_pool_worker, &pool->warg[i]) != 0) {
+            int j;
+            atomic_store_explicit(&pool->stop, 1, memory_order_seq_cst);
+            pthread_mutex_lock(&pool->mu);
+            pthread_cond_broadcast(&pool->cv);
+            pthread_mutex_unlock(&pool->mu);
+            for (j = 0; j < i; j++)
+                pthread_join(pool->thr[j], NULL);
+            pthread_cond_destroy(&pool->cv);
+            pthread_mutex_destroy(&pool->mu);
+            pool->started = -1;
+            return;
+        }
+    }
+}
+static void
+fq_pool_destroy(fq_pool * pool)
+{
+    if (pool->started == 1) {
+        int i;
+        atomic_store_explicit(&pool->stop, 1, memory_order_seq_cst);
+        pthread_mutex_lock(&pool->mu);
+        pthread_cond_broadcast(&pool->cv);
+        pthread_mutex_unlock(&pool->mu);
+        for (i = 0; i < FQ_NWORKERS; i++)
+            pthread_join(pool->thr[i], NULL);
+        pthread_cond_destroy(&pool->cv);
+        pthread_mutex_destroy(&pool->mu);
+        pool->started = 0;
+    }
+}
+static inline void
+fq_parallel_for(fq_pool * pool, size_t n, void *ctx, void (*fn)(void *, size_t))
+{
+    if (n <= 1) {
+        if (n == 1)
+            fn(ctx, 0);
+        return;
+    }
+    if (pool->started == 0)
+        fq_pool_init(pool);
+    if (pool->started != 1) {
+        size_t i;
+        for (i = 0; i < n; i++)
+            fn(ctx, i);
+        return;
+    }
+    pool->fn = fn;
+    pool->ctx = ctx;
+    pool->n_tasks = n;
+    atomic_store_explicit(&pool->done, 0, memory_order_relaxed);
+    atomic_fetch_add_explicit(&pool->gen, 1, memory_order_seq_cst);
+    if (atomic_load_explicit(&pool->sleeping, memory_order_seq_cst) > 0) {
+        pthread_mutex_lock(&pool->mu);
+        pthread_cond_broadcast(&pool->cv);
+        pthread_mutex_unlock(&pool->mu);
+    }
+    fn(ctx, 0);
+    while (atomic_load_explicit(&pool->done, memory_order_acquire) < FQ_NWORKERS) {
+#if defined(__aarch64__)
+        __asm__ volatile("yield" ::: "memory");
+#elif defined(__x86_64__)
+        __asm__ volatile("pause" ::: "memory");
+#endif
+    }
+}
+#else
+typedef struct { int unused; } fq_pool;
+static inline void fq_pool_destroy(fq_pool * pool) { (void) pool; }
+static inline void
+fq_parallel_for(fq_pool * pool, size_t n, void *ctx, void (*fn)(void *, size_t))
+{
+    size_t i;
+    (void) pool;
+    for (i = 0; i < n; i++)
+        fn(ctx, i);
+}
+#endif
 
 
 #define FQ_NS 64             /* quantizer steps kept per band */
@@ -995,14 +1157,18 @@ typedef struct {
 
 /* M_long / M_short: band-major layout so all 9 rows of a band sit contiguously
    in L1 cache (row 0 = level 0; rows 1..4 = mi=0, c=1..4; rows 5..8 = mi=1, c=1..4).
-   M_long fits entirely inside L1D cache (22 * 9 * 96 * 4 = 76 KB). */
+   M_long fits entirely inside L1D cache (22 * 9 * 96 * 4 = 76 KB).
+   Per-unit workspaces allow lock-free parallel fq_search across all 4 units. */
 typedef struct {
     float   M_long[22][9][FQ_MW_L];
     float   M_short[SFBMAX][9][FQ_MW];
+    int     use_long_m;
+} fq_mws;
+
+typedef struct {
+    fq_mws  ws[4];
     float   C[4][SFBMAX][FQ_NS];
     unsigned char var[4][SFBMAX][FQ_NS];
-    int     cur_ui;
-    int     use_long_m;
     double  est, real;       /* statistics: estimated and real bits of all evaluations */
     /* the choice that each unit of the frame under evaluation holds in its
        granule, and its size: the same choice again need not be written again */
@@ -1015,6 +1181,7 @@ typedef struct {
     fq_band_cache last_bc[4];
     int     last_hc_valid[4];
     int     same;            /* the last evaluation changed no unit */
+    fq_pool *pool;
 } fq_scratch;
 
 /*
@@ -2158,6 +2325,7 @@ typedef struct {
     int     r0, rcap0;       /* the reservoir before that frame, and the most it may leave */
     float   Vp[3 * 512 + 16]; /* the values after a frame, padded below (cannot be afforded) and above (reservoir full) */
     double  sumD, sumBits, sumBudget, sumPart2, sumScfsi, sumShort, sumLR;
+    fq_pool pool;
 } fq_state;
 
 void
@@ -2165,6 +2333,7 @@ flame_free(lame_internal_flags * gfc)
 {
     fq_state *const st = (fq_state *) gfc->flame;
     if (st) {
+        fq_pool_destroy(&st->pool);
         if (st->p.verbose)
             fprintf(stderr, "flame: frames=%ld D/frame=%.4f bits/budget=%.4f part2=%.4f scfsi=%.3f short=%.3f lr=%.3f\n", st->nout,
                     st->sumD / Max(1, st->nout), st->sumBits / Max(1.0, st->sumBudget),
@@ -5424,7 +5593,8 @@ fq_band_bits_rzero(const lame_internal_flags * gfc, const int *ix, int n, int mx
 
 static void
 fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_geom * gm, const gr_info * gi,
-         const FLOAT * l3_xmin, const FLOAT * xrpow, fq_unit * u, float dstop, int extend, int is_side, float stereo_t_env)
+         const FLOAT * l3_xmin, const FLOAT * xrpow, fq_unit * u, float dstop, int extend, int is_side,
+         float stereo_t_env, const float * kap_mul_u)
 {
     SessionConfig_t const *const cfg = &gfc->cfg;
     int     b, j = 0, ix[SAMPLES_PER_GRANULE];
@@ -5695,7 +5865,7 @@ fq_build(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_ge
         inv_xmin = 1.0f / xmin;
         inv_en = (en > 0.0f) ? (1.0f / en) : 0.0f;
         wxa = u->w[b] * xa;
-        kn_b = u->kappa_u * (float) n_eff * (use_gm ? gm->kap_mul[b] : 1.0f);
+        kn_b = u->kappa_u * (float) n_eff * ((kap_mul_u != NULL) ? kap_mul_u[b] : (use_gm ? gm->kap_mul[b] : 1.0f));
         if (is_side && !u->is_short && fp->side_kappa_mid > 0.0f && b >= 4 && b <= 14 && stereo_t_env > 0.25f) {
             kn_b += fp->side_kappa_mid * (float) n_eff;
         }
@@ -5988,7 +6158,6 @@ fq_set_lambda(const flame_params_t * fp, fq_unit * u, fq_scratch * sc, int ui, f
     float const lpks = lam_pen * u->ks;
     float const dl = lambda - lpks;
     int const fast_p = (lpks == lambda);
-    sc->cur_ui = ui;
     for (b = 0; b < u->nb; b++) {
         float const pz = u->pz[b];
         float const cz = u->dz[b] + lpks * pz;
@@ -6316,15 +6485,16 @@ fq_best_sf(const fq_unit * u, const float (*C)[FQ_NS], int b, int base, int mult
  * (short blocks); each level is as long as that and the levels above it need.
  */
 static uint64_t
-fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
+fq_min_tables(const fq_unit * u, fq_scratch * sc, int ui, int ghi, int nj, int ng)
 {
     int     b, mi, c, j;
     int const use_l = (!u->is_short && u->nb <= 22 && nj <= FQ_MW_L);
+    fq_mws *const ws = &sc->ws[ui];
     uint64_t active_mask = 0;
-    sc->use_long_m = use_l;
+    ws->use_long_m = use_l;
     for (b = 0; b < u->nb; b++) {
-        float  *restrict e = use_l ? sc->M_long[b][0] : sc->M_short[b][0];
-        const float *const C = sc->C[sc->cur_ui][b];
+        float  *restrict e = use_l ? ws->M_long[b][0] : ws->M_short[b][0];
+        const float *const C = sc->C[ui][b];
         float const c0 = C[0];
         int const k0 = u->szero[b] - ghi; /* table entry at j = 0 */
         int     njb = nj, j1, j2;
@@ -6397,12 +6567,12 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m1[v] = vminq_f32(ev, vextq_f32(ev, en, 2));
                             ev = en;
                         }
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][1] + v * 4, m1[v]);
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][1] + v * 4, m1[v]);
                         for (v = 0; v < 10; v++) m2[v] = vminq_f32(m1[v], m1[v + 1]);
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][2] + v * 4, m2[v]);
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][2] + v * 4, m2[v]);
                         for (v = 0; v < 8; v++) m3[v] = vminq_f32(m2[v], m2[v + 2]);
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][3] + v * 4, m3[v]);
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][4] + v * 4, vminq_f32(m3[v], m3[v + 4]));
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][3] + v * 4, m3[v]);
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][4] + v * 4, vminq_f32(m3[v], m3[v + 4]));
                     }
                     /* mi = 1: off = 4, 8, 16, 32 */
                     {
@@ -6412,12 +6582,12 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m5[v] = vminq_f32(ev, en);
                             ev = en;
                         }
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][5] + v * 4, m5[v]);
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][5] + v * 4, m5[v]);
                         for (v = 0; v < 16; v++) m6[v] = vminq_f32(m5[v], m5[v + 2]);
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][6] + v * 4, m6[v]);
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][6] + v * 4, m6[v]);
                         for (v = 0; v < 12; v++) m7[v] = vminq_f32(m6[v], m6[v + 4]);
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][7] + v * 4, m7[v]);
-                        for (v = 0; v < 4; v++) vst1q_f32(sc->M_long[b][8] + v * 4, vminq_f32(m7[v], m7[v + 8]));
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][7] + v * 4, m7[v]);
+                        for (v = 0; v < 4; v++) vst1q_f32(ws->M_long[b][8] + v * 4, vminq_f32(m7[v], m7[v + 8]));
                     }
                 }
                 else {
@@ -6435,10 +6605,10 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m1[v] = vminq_f32(ev, vextq_f32(ev, en, 2));
                             ev = en;
                         }
-                        for (v = 0; v < ov0; v++) vst1q_f32(sc->M_long[b][1] + v * 4, m1[v]);
+                        for (v = 0; v < ov0; v++) vst1q_f32(ws->M_long[b][1] + v * 4, m1[v]);
                         for (v = 0; v < ov0 + 2; v++) m2[v] = vminq_f32(m1[v], m1[v + 1]);
-                        for (v = 0; v < ov0; v++) vst1q_f32(sc->M_long[b][2] + v * 4, m2[v]);
-                        for (v = 0; v < ov0; v++) vst1q_f32(sc->M_long[b][3] + v * 4, vminq_f32(m2[v], m2[v + 2]));
+                        for (v = 0; v < ov0; v++) vst1q_f32(ws->M_long[b][2] + v * 4, m2[v]);
+                        for (v = 0; v < ov0; v++) vst1q_f32(ws->M_long[b][3] + v * 4, vminq_f32(m2[v], m2[v + 2]));
                     }
                     /* mi = 1: off = 4, 8, 16 */
                     {
@@ -6448,10 +6618,10 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m5[v] = vminq_f32(ev, en);
                             ev = en;
                         }
-                        for (v = 0; v < ov1; v++) vst1q_f32(sc->M_long[b][5] + v * 4, m5[v]);
+                        for (v = 0; v < ov1; v++) vst1q_f32(ws->M_long[b][5] + v * 4, m5[v]);
                         for (v = 0; v < ov1 + 4; v++) m6[v] = vminq_f32(m5[v], m5[v + 2]);
-                        for (v = 0; v < ov1; v++) vst1q_f32(sc->M_long[b][6] + v * 4, m6[v]);
-                        for (v = 0; v < ov1; v++) vst1q_f32(sc->M_long[b][7] + v * 4, vminq_f32(m6[v], m6[v + 4]));
+                        for (v = 0; v < ov1; v++) vst1q_f32(ws->M_long[b][6] + v * 4, m6[v]);
+                        for (v = 0; v < ov1; v++) vst1q_f32(ws->M_long[b][7] + v * 4, vminq_f32(m6[v], m6[v + 4]));
                     }
                 }
                 continue;
@@ -6471,12 +6641,12 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m1[v] = vminq_f32(ev, vextq_f32(ev, en, 2));
                             ev = en;
                         }
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][1] + v * 4, m1[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][1] + v * 4, m1[v]);
                         for (v = 0; v < 24; v++) m2[v] = vminq_f32(m1[v], m1[v + 1]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][2] + v * 4, m2[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][2] + v * 4, m2[v]);
                         for (v = 0; v < 22; v++) m3[v] = vminq_f32(m2[v], m2[v + 2]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][3] + v * 4, m3[v]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][4] + v * 4, vminq_f32(m3[v], m3[v + 4]));
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][3] + v * 4, m3[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][4] + v * 4, vminq_f32(m3[v], m3[v + 4]));
                     }
                     /* mi = 1: off = 4, 8, 16, 32 */
                     {
@@ -6486,12 +6656,12 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m5[v] = vminq_f32(ev, en);
                             ev = en;
                         }
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][5] + v * 4, m5[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][5] + v * 4, m5[v]);
                         for (v = 0; v < 30; v++) m6[v] = vminq_f32(m5[v], m5[v + 2]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][6] + v * 4, m6[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][6] + v * 4, m6[v]);
                         for (v = 0; v < 26; v++) m7[v] = vminq_f32(m6[v], m6[v + 4]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][7] + v * 4, m7[v]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][8] + v * 4, vminq_f32(m7[v], m7[v + 8]));
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][7] + v * 4, m7[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][8] + v * 4, vminq_f32(m7[v], m7[v + 8]));
                     }
                 }
                 else {
@@ -6503,10 +6673,10 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m1[v] = vminq_f32(ev, vextq_f32(ev, en, 2));
                             ev = en;
                         }
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][1] + v * 4, m1[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][1] + v * 4, m1[v]);
                         for (v = 0; v < 20; v++) m2[v] = vminq_f32(m1[v], m1[v + 1]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][2] + v * 4, m2[v]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][3] + v * 4, vminq_f32(m2[v], m2[v + 2]));
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][2] + v * 4, m2[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][3] + v * 4, vminq_f32(m2[v], m2[v + 2]));
                     }
                     {
                         float32x4_t ev = vld1q_f32(e);
@@ -6515,10 +6685,10 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                             m5[v] = vminq_f32(ev, en);
                             ev = en;
                         }
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][5] + v * 4, m5[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][5] + v * 4, m5[v]);
                         for (v = 0; v < 22; v++) m6[v] = vminq_f32(m5[v], m5[v + 2]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][6] + v * 4, m6[v]);
-                        for (v = 0; v < 18; v++) vst1q_f32(sc->M_short[b][7] + v * 4, vminq_f32(m6[v], m6[v + 4]));
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][6] + v * 4, m6[v]);
+                        for (v = 0; v < 18; v++) vst1q_f32(ws->M_short[b][7] + v * 4, vminq_f32(m6[v], m6[v + 4]));
                     }
                 }
                 continue;
@@ -6533,8 +6703,8 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
                     int const off = (2 << mi) << (c - 1);
                     int const srow = (c == 1) ? 0 : (mi * 4 + c - 1);
                     int const drow = mi * 4 + c;
-                    const float *restrict src = use_l ? sc->M_long[b][srow] : sc->M_short[b][srow];
-                    float  *restrict m = use_l ? sc->M_long[b][drow] : sc->M_short[b][drow];
+                    const float *restrict src = use_l ? ws->M_long[b][srow] : ws->M_short[b][srow];
+                    float  *restrict m = use_l ? ws->M_long[b][drow] : ws->M_short[b][drow];
                     int const nc = n[c];
 #ifdef FQ_NEON
                     /* whole vectors; up to three entries past the end are
@@ -6564,10 +6734,10 @@ fq_min_tables(const fq_unit * u, fq_scratch * sc, int ghi, int nj, int ng)
 
 /* the row of level c of band b for the multiplier index mi */
 static inline const float *
-fq_row(const fq_scratch * sc, int mi, int c, int b)
+fq_row(const fq_mws * ws, int mi, int c, int b)
 {
     int const row = (c == 0) ? 0 : (mi * 4 + c);
-    return sc->use_long_m ? sc->M_long[b][row] : sc->M_short[b][row];
+    return ws->use_long_m ? ws->M_long[b][row] : ws->M_short[b][row];
 }
 
 /*
@@ -6576,7 +6746,7 @@ fq_row(const fq_scratch * sc, int mi, int c, int b)
  * returns 0 if the unit has more gains than that.
  */
 static inline __attribute__((always_inline)) int
-fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float lambda, const int *sf0,
+fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, int ui, float lambda, const int *sf0,
            unsigned int zero0_mask, int slen1_0, int slen2_0,
            fq_choice * out, int const gfix)
 {
@@ -6605,7 +6775,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
         return 0;
     GP = gfix ? gfix : ((G + 7) & ~7); /* the loops over the gains run in whole vectors */
     {
-    uint64_t const active_mask = fq_min_tables(u, sc, ghi, GP + (u->is_short ? 56 : 12) + FQ_MOFF, GP);
+    uint64_t const active_mask = fq_min_tables(u, sc, ui, ghi, GP + (u->is_short ? 56 : 12) + FQ_MOFF, GP);
 
     if (!u->is_short) {
         /* sf0: the scalefactors of the first granule, which each of the four
@@ -6616,14 +6786,14 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
         float   z_const = 0.0f;
         for (b = 0; b < u->nb; b++)
             if (!((active_mask >> b) & 1ULL))
-                z_const += sc->C[sc->cur_ui][b][0];
+                z_const += sc->C[ui][b][0];
         for (jg = 0; jg < GP; jg++)
             c3[jg] = z_const;
         for (b = u->nsf; b < u->nb; b++) {
             if (!((active_mask >> b) & 1ULL))
                 continue;
             {
-                const float *restrict row = fq_row(sc, 0, 0, b);
+                const float *restrict row = fq_row(&sc->ws[ui], 0, 0, b);
                 for (jg = 0; jg < GP; jg++)
                     c3[jg] += row[jg];
             }
@@ -6651,7 +6821,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                                 if (!((active_mask >> b) & 1ULL))
                                     continue;
                                 {
-                                    const float *restrict row = fq_row(sc, scale, c, b) + mult * pre * pretab[b];
+                                    const float *restrict row = fq_row(&sc->ws[ui], scale, c, b) + mult * pre * pretab[b];
                                     t0 = vaddq_f32(t0, vld1q_f32(row));
                                     t1 = vaddq_f32(t1, vld1q_f32(row + 4));
                                     t2 = vaddq_f32(t2, vld1q_f32(row + 8));
@@ -6673,8 +6843,8 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                                 {
                                     int const off = mult * pre * pretab[b];
                                     const float *restrict row = ((zero0_mask >> b) & 1)
-                                        ? (fq_row(sc, scale, b < 11 ? slen1_0 : slen2_0, b) + off)
-                                        : (fq_row(sc, 0, 0, b) + off + mult * sf0[b]);
+                                        ? (fq_row(&sc->ws[ui], scale, b < 11 ? slen1_0 : slen2_0, b) + off)
+                                        : (fq_row(&sc->ws[ui], 0, 0, b) + off + mult * sf0[b]);
                                     s0 = vaddq_f32(s0, vld1q_f32(row));
                                     s1v = vaddq_f32(s1v, vld1q_f32(row + 4));
                                     s2v = vaddq_f32(s2v, vld1q_f32(row + 8));
@@ -6702,7 +6872,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                             if (!((active_mask >> b) & 1ULL))
                                 continue;
                             for (c = 0; c < nc; c++) {
-                                const float *restrict row = fq_row(sc, scale, c, b) + off;
+                                const float *restrict row = fq_row(&sc->ws[ui], scale, c, b) + off;
                                 float  *restrict t = T[cl][c];
                                 for (jg = 0; jg < GP; jg++)
                                     t[jg] += row[jg];
@@ -6710,9 +6880,9 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                             if (sf0) {
                                 const float *restrict row;
                                 if ((zero0_mask >> b) & 1)
-                                    row = fq_row(sc, scale, b < 11 ? slen1_0 : slen2_0, b) + off;
+                                    row = fq_row(&sc->ws[ui], scale, b < 11 ? slen1_0 : slen2_0, b) + off;
                                 else
-                                    row = fq_row(sc, 0, 0, b) + off + mult * sf0[b];
+                                    row = fq_row(&sc->ws[ui], 0, 0, b) + off + mult * sf0[b];
                                 float  *restrict t = sh[cl];
                                 for (jg = 0; jg < GP; jg++)
                                     t[jg] += row[jg];
@@ -6916,15 +7086,15 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                         if ((zero0_mask >> b) & 1) {
                             int const base = out->g - (b < 11 ? 0 : mult * out->pre * pretab[b]);
                             int const cap0 = b < 11 ? fq_cap1[slen1_0] : fq_cap2[slen2_0];
-                            (void) fq_best_sf(u, sc->C[sc->cur_ui], b, base, mult, cap0, &sf);
+                            (void) fq_best_sf(u, sc->C[ui], b, base, mult, cap0, &sf);
                         }
                         else
                             sf = sf0[b];
                     }
                     else if (b < 11)
-                        (void) fq_best_sf(u, sc->C[sc->cur_ui], b, out->g, mult, fq_cap1[fq_slen1[out->comp]], &sf);
+                        (void) fq_best_sf(u, sc->C[ui], b, out->g, mult, fq_cap1[fq_slen1[out->comp]], &sf);
                     else
-                        (void) fq_best_sf(u, sc->C[sc->cur_ui], b, out->g - mult * out->pre * pretab[b], mult,
+                        (void) fq_best_sf(u, sc->C[ui], b, out->g - mult * out->pre * pretab[b], mult,
                                           fq_cap2[fq_slen2[out->comp]], &sf);
                 }
                 out->sf[b] = sf;
@@ -6947,7 +7117,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                 for (b = 0; b < nl; b++) {
                     if (!((active_mask >> b) & 1ULL)) continue;
                     for (c_l = 0; c_l < 5; c_l++) {
-                        const float *restrict row = fq_row(sc, scale, c_l, b);
+                        const float *restrict row = fq_row(&sc->ws[ui], scale, c_l, b);
                         cl1_v[c_l][0] = vaddq_f32(cl1_v[c_l][0], vld1q_f32(row));
                         cl1_v[c_l][1] = vaddq_f32(cl1_v[c_l][1], vld1q_f32(row + 4));
                         cl1_v[c_l][2] = vaddq_f32(cl1_v[c_l][2], vld1q_f32(row + 8));
@@ -6977,7 +7147,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                     for (b = nl + w; b < sdiv && b < u->nsf; b += 3) {
                         if (!((active_mask >> b) & 1ULL)) continue;
                         for (c = 0; c < 5; c++) {
-                            const float *restrict row = fq_row(sc, scale, c, b);
+                            const float *restrict row = fq_row(&sc->ws[ui], scale, c, b);
                             for (v = 0; v < 18; v++)
                                 c1_all[c][v] = vaddq_f32(c1_all[c][v], vld1q_f32(row + v * 4));
                         }
@@ -6985,7 +7155,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                     for (; b < u->nsf; b += 3) {
                         if (!((active_mask >> b) & 1ULL)) continue;
                         for (c = 0; c < 4; c++) {
-                            const float *restrict row = fq_row(sc, scale, c, b);
+                            const float *restrict row = fq_row(&sc->ws[ui], scale, c, b);
                             for (v = 0; v < 18; v++)
                                 c2_all[c][v] = vaddq_f32(c2_all[c][v], vld1q_f32(row + v * 4));
                         }
@@ -6993,7 +7163,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                     for (; b < u->nb; b += 3) {
                         if (!((active_mask >> b) & 1ULL)) continue;
                         {
-                            const float *restrict row = fq_row(sc, 0, 0, b);
+                            const float *restrict row = fq_row(&sc->ws[ui], 0, 0, b);
                             for (v = 0; v < 18; v++)
                                 c3_all[v] = vaddq_f32(c3_all[v], vld1q_f32(row + v * 4));
                         }
@@ -7058,7 +7228,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
             for (b = 0; b < nl; b++) {
                 if (!((active_mask >> b) & 1ULL)) continue;
                 for (c_l = 0; c_l < 5; c_l++) {
-                    const float *restrict row = fq_row(sc, scale, c_l, b);
+                    const float *restrict row = fq_row(&sc->ws[ui], scale, c_l, b);
                     float  *restrict t = cl1[c_l];
                     for (jg = 0; jg < GP; jg++)
                         t[jg] += row[jg];
@@ -7081,7 +7251,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                     for (b = nl + w; b < sdiv && b < u->nsf; b += 3) {
                         if (!((active_mask >> b) & 1ULL)) continue;
                         for (c = 0; c < 5; c++) {
-                            const float *restrict row = fq_row(sc, scale, c, b) + off;
+                            const float *restrict row = fq_row(&sc->ws[ui], scale, c, b) + off;
                             float  *restrict t = c1[c];
                             for (jg = 0; jg < GP; jg++)
                                 t[jg] += row[jg];
@@ -7090,7 +7260,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                     for (; b < u->nsf; b += 3) {
                         if (!((active_mask >> b) & 1ULL)) continue;
                         for (c = 0; c < 4; c++) {
-                            const float *restrict row = fq_row(sc, scale, c, b) + off;
+                            const float *restrict row = fq_row(&sc->ws[ui], scale, c, b) + off;
                             float  *restrict t = c2[c];
                             for (jg = 0; jg < GP; jg++)
                                 t[jg] += row[jg];
@@ -7099,7 +7269,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                     for (; b < u->nb; b += 3) {
                         if (!((active_mask >> b) & 1ULL)) continue;
                         {
-                            const float *restrict row = fq_row(sc, 0, 0, b) + off;
+                            const float *restrict row = fq_row(&sc->ws[ui], 0, 0, b) + off;
                             for (jg = 0; jg < GP; jg++)
                                 c3[jg] += row[jg];
                         }
@@ -7151,7 +7321,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
             int const jg_w = ghi - out->g;
             for (b = 0; b < nl; b++) {
                 int sf = 0;
-                (void) fq_best_sf(u, sc->C[sc->cur_ui], b, out->g, mult, cap1, &sf);
+                (void) fq_best_sf(u, sc->C[ui], b, out->g, mult, cap1, &sf);
                 out->sf[b] = sf;
             }
             for (w = 0; w < 3; w++) {
@@ -7162,13 +7332,13 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                     int const idx_s = jg_w + 8 * sbg;
                     for (b = nl + w; b < sdiv && b < u->nsf; b += 3)
                         if ((active_mask >> b) & 1ULL)
-                            c += fq_row(sc, out->scale, s1_i, b)[idx_s];
+                            c += fq_row(&sc->ws[ui], out->scale, s1_i, b)[idx_s];
                     for (; b < u->nsf; b += 3)
                         if ((active_mask >> b) & 1ULL)
-                            c += fq_row(sc, out->scale, s2_i, b)[idx_s];
+                            c += fq_row(&sc->ws[ui], out->scale, s2_i, b)[idx_s];
                     for (; b < u->nb; b += 3)
                         if ((active_mask >> b) & 1ULL)
-                            c += fq_row(sc, 0, 0, b)[idx_s];
+                            c += fq_row(&sc->ws[ui], 0, 0, b)[idx_s];
                     if (c < bc) {
                         bc = c;
                         bsbg = sbg;
@@ -7178,9 +7348,9 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                 for (b = nl + w; b < u->nb; b += 3) {
                     int     sf = 0;
                     if (b < sdiv && b < u->nsf)
-                        (void) fq_best_sf(u, sc->C[sc->cur_ui], b, out->g - 8 * bsbg, mult, cap1, &sf);
+                        (void) fq_best_sf(u, sc->C[ui], b, out->g - 8 * bsbg, mult, cap1, &sf);
                     else if (b < u->nsf)
-                        (void) fq_best_sf(u, sc->C[sc->cur_ui], b, out->g - 8 * bsbg, mult, cap2, &sf);
+                        (void) fq_best_sf(u, sc->C[ui], b, out->g - 8 * bsbg, mult, cap2, &sf);
                     out->sf[b] = sf;
                 }
             }
@@ -7200,7 +7370,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
             if (b < u->nsf)
                 s -= mult * (out->sf[b] + ((!u->is_short && out->pre) ? pretab[b] : 0));
             kk = u->szero[b] - s;
-            if (kk <= 0 || kk >= u->kmax[b] || sc->C[sc->cur_ui][b][kk] >= sc->C[sc->cur_ui][b][0])
+            if (kk <= 0 || kk >= u->kmax[b] || sc->C[ui][b][kk] >= sc->C[ui][b][0])
                 kk = 0;
             out->k[b] = kk;
             if (kk == 0) {
@@ -7209,7 +7379,7 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
                 D += u->dz[b];
             }
             else {
-                out->v[b] = u->has_v[b] ? sc->var[sc->cur_ui][b][kk] : 0;
+                out->v[b] = u->has_v[b] ? sc->var[ui][b][kk] : 0;
                 bits += (int) u->fb[out->v[b]][b][kk];
                 D += u->dist[out->v[b]][b][kk];
             }
@@ -7221,11 +7391,11 @@ fqi_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float 
 }
 
 static void
-fq_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, float lambda, const int *sf0,
+fq_search(const flame_params_t * fp, const fq_unit * u, fq_scratch * sc, int ui, float lambda, const int *sf0,
           unsigned int zero0_mask, int slen1_0, int slen2_0, fq_choice * out)
 {
-    if (!fqi_search(fp, u, sc, lambda, sf0, zero0_mask, slen1_0, slen2_0, out, 16))
-        (void) fqi_search(fp, u, sc, lambda, sf0, zero0_mask, slen1_0, slen2_0, out, 0);
+    if (!fqi_search(fp, u, sc, ui, lambda, sf0, zero0_mask, slen1_0, slen2_0, out, 16))
+        (void) fqi_search(fp, u, sc, ui, lambda, sf0, zero0_mask, slen1_0, slen2_0, out, 0);
 }
 
 /*
@@ -10043,6 +10213,72 @@ fq_rdoq(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info * gi
     return fq_rdoq_ex(gfc, fp, gi, u, c, xrpow, lambda, ks, D_out, do_p4, hc_out, lo_out, bc_out, hc_ok_out, 0, 0, NULL, NULL);
 }
 
+typedef struct {
+    const lame_internal_flags *gfc;
+    const flame_params_t *fp;
+    fq_scratch *sc;
+    fq_frame *f;
+    float   lambda;
+    float   ks;
+    double  l2;
+    int     search_only;
+    int     do_rdoq;
+    unsigned char task_ui[4];
+    int     out_bits[4];
+    float   out_D[4];
+    int     out_est[4];
+    int     out_changed[4];
+} fq_eval_batch_ctx;
+
+static void
+fq_eval_batch_worker(void *vctx, size_t idx)
+{
+    fq_eval_batch_ctx *const ctx = (fq_eval_batch_ctx *) vctx;
+    int const ui = (int) ctx->task_ui[idx];
+    int const gr = ui >> 1;
+    int const ch = ui & 1;
+    fq_unit *const u = &ctx->f->units[ui];
+    fq_scratch *const sc = ctx->sc;
+    fq_choice c;
+    u->ks = ctx->ks;
+    fq_set_lambda(ctx->fp, u, sc, ui, ctx->lambda);
+    fq_search(ctx->fp, u, sc, ui, ctx->lambda, NULL, 0, 0, 0, &c);
+    ctx->out_est[ui] = c.estbits;
+    ctx->out_changed[ui] = 0;
+    if (ctx->search_only) {
+        sc->last[ui] = c;
+        sc->last_valid[ui] = 0;
+        sc->last_hc_valid[ui] = 0;
+        ctx->out_bits[ui] = c.estbits;
+        ctx->out_D[ui] = c.D;
+        return;
+    }
+    if (sc->last_valid[ui] && sc->last_rdoq[ui] == ctx->do_rdoq
+        && !memcmp(&c, &sc->last[ui], sizeof(c)) && (!ctx->do_rdoq || sc->last_l2[ui] == ctx->l2)) {
+        ctx->out_bits[ui] = sc->last_bits[ui];
+        ctx->out_D[ui] = sc->last_D[ui];
+        return;
+    }
+    {
+        int     b = fq_realize(ctx->gfc, ctx->fp, &ctx->f->tt[gr][ch], u, &c, ctx->f->xrpow[gr][ch], ctx->do_rdoq != 0);
+        float   d_u = c.D;
+        sc->last_hc_valid[ui] = 0;
+        if (ctx->do_rdoq && b <= MAX_BITS_PER_CHANNEL)
+            b = fq_rdoq(ctx->gfc, ctx->fp, &ctx->f->tt[gr][ch], u, &c, ctx->f->xrpow[gr][ch],
+                        ctx->lambda, ctx->ks, &d_u, ctx->do_rdoq >= 2,
+                        &sc->last_hc[ui], &sc->last_lo[ui], &sc->last_bc[ui], &sc->last_hc_valid[ui]);
+        sc->last[ui] = c;
+        sc->last_bits[ui] = b;
+        sc->last_D[ui] = d_u;
+        sc->last_l2[ui] = ctx->l2;
+        sc->last_rdoq[ui] = ctx->do_rdoq;
+        sc->last_valid[ui] = 1;
+        ctx->out_changed[ui] = 1;
+        ctx->out_bits[ui] = b;
+        ctx->out_D[ui] = d_u;
+    }
+}
+
 /* quantizes all units of a frame at one lambda into f->tt; returns the bits */
 static int
 fq_frame_eval(const lame_internal_flags * gfc, const flame_params_t * fp, fq_scratch * sc, fq_frame * f, double l2,
@@ -10056,6 +10292,43 @@ fq_frame_eval(const lame_internal_flags * gfc, const flame_params_t * fp, fq_scr
     float   D = 0;
     f->share[0] = f->share[1] = 0;
     sc->same = 1;
+    if (!fp->scfsi) {
+        fq_eval_batch_ctx ectx;
+        int     n_et = 0;
+        ectx.gfc = gfc;
+        ectx.fp = fp;
+        ectx.sc = sc;
+        ectx.f = f;
+        ectx.lambda = lambda;
+        ectx.ks = ks;
+        ectx.l2 = l2;
+        ectx.search_only = search_only;
+        ectx.do_rdoq = do_rdoq;
+        for (ch = 0; ch < cfg->channels_out; ch++)
+            for (gr = 0; gr < cfg->mode_gr; gr++)
+                if (f->units[gr * 2 + ch].active)
+                    ectx.task_ui[n_et++] = (unsigned char) (gr * 2 + ch);
+        fq_parallel_for(sc->pool, (size_t) n_et, &ectx, fq_eval_batch_worker);
+        for (ch = 0; ch < cfg->channels_out; ch++)
+            for (gr = 0; gr < cfg->mode_gr; gr++) {
+                int const ui = gr * 2 + ch;
+                if (!f->units[ui].active)
+                    continue;
+                if (ectx.out_changed[ui])
+                    sc->same = 0;
+                if (ectx.out_bits[ui] > MAX_BITS_PER_CHANNEL)
+                    ok = 0;
+                else if (!search_only) {
+                    sc->est += ectx.out_est[ui];
+                    sc->real += ectx.out_bits[ui];
+                }
+                bits += ectx.out_bits[ui];
+                D += ectx.out_D[ui];
+            }
+        *D_out = D;
+        *ok_out = ok;
+        return bits;
+    }
     for (ch = 0; ch < cfg->channels_out; ch++) {
         fq_choice c_gr[2];
         int     b_gr[2] = { 0, 0 };
@@ -10093,7 +10366,7 @@ fq_frame_eval(const lame_internal_flags * gfc, const flame_params_t * fp, fq_scr
             }
             u->ks = ks;
             fq_set_lambda(fp, u, sc, gr * 2 + ch, lambda);
-            fq_search(fp, u, sc, lambda, sf0, zero0_mask, slen1_0, slen2_0, c);
+            fq_search(fp, u, sc, gr * 2 + ch, lambda, sf0, zero0_mask, slen1_0, slen2_0, c);
             if (gr == 0) {
                 zero0_mask = 0;
                 if (!u->is_short) {
@@ -10305,7 +10578,7 @@ fq_extend(const lame_internal_flags * gfc, const flame_params_t * fp, fq_frame *
         for (ch = 0; ch < cfg->channels_out; ch++)
             if (f->units[gr * 2 + ch].active)
                 fq_build(gfc, fp, NULL, &f->tt[gr][ch], NULL, f->xrpow[gr][ch], &f->units[gr * 2 + ch],
-                         (float) pow(2.0, l2_floor), 1, ch == 1 && f->mode_ext == MPG_MD_MS_LR, 0.0f);
+                         (float) pow(2.0, l2_floor), 1, ch == 1 && f->mode_ext == MPG_MD_MS_LR, 0.0f, NULL);
     return 1;
 }
 
@@ -10476,6 +10749,191 @@ fq_proxy_frame(const lame_internal_flags * gfc, const flame_params_t * fp, const
  * - 2-way k-unrolled accumulators break ARM64 fcmp+bsl 5-cycle dependency chain
  * - 100% bit-exact vs scalar fq_proxy_unit.
  */
+#if defined(FQ_NEON) && defined(__aarch64__)
+typedef struct {
+    const fq_frame *f;
+    const float *lams;
+    int     nlam;
+    float   lp16[16];
+    unsigned char task_ui[4];
+    float   u_b[4][16];
+    float   u_d[4][16];
+} fq_proxy16_ctx;
+
+static void
+fq_proxy16_worker(void *vctx, size_t idx)
+{
+    fq_proxy16_ctx *const ctx = (fq_proxy16_ctx *) vctx;
+    int const ui = (int) ctx->task_ui[idx];
+    const fq_unit *const u = &ctx->f->units[ui];
+    const float *const lams = ctx->lams;
+    int const nlam = ctx->nlam;
+    float  *const tot_b = ctx->u_b[ui];
+    float  *const tot_d = ctx->u_d[ui];
+    float32x4_t const vl0 = vld1q_f32(ctx->lp16);
+    float32x4_t const vl1 = vld1q_f32(ctx->lp16 + 4);
+    float32x4_t const vl2 = vld1q_f32(ctx->lp16 + 8);
+    float32x4_t const vl3 = vld1q_f32(ctx->lp16 + 12);
+    uint32x4_t const vone_u = vdupq_n_u32(1u);
+    float const hcap = u->hcap_u;
+    float32x4_t vp0, vp1, vp2, vp3, vd0, vd1, vd2, vd3;
+    int     all_lo, b, j;
+    for (j = 0; j < nlam; j++) {
+        tot_b[j] = 0.0f;
+        tot_d[j] = 0.0f;
+    }
+    all_lo = (hcap <= 0.0f);
+    if (!all_lo) {
+        all_lo = 1;
+        for (j = 0; j < nlam; j++)
+            if (lams[j] > hcap) { all_lo = 0; break; }
+    }
+    if (all_lo) {
+        vp0 = vl0; vp1 = vl1; vp2 = vl2; vp3 = vl3;
+    }
+    else {
+        float32x4_t const vh = vdupq_n_f32(hcap);
+        vp0 = vminq_f32(vl0, vh); vp1 = vminq_f32(vl1, vh);
+        vp2 = vminq_f32(vl2, vh); vp3 = vminq_f32(vl3, vh);
+    }
+    vd0 = vsubq_f32(vl0, vp0); vd1 = vsubq_f32(vl1, vp1);
+    vd2 = vsubq_f32(vl2, vp2); vd3 = vsubq_f32(vl3, vp3);
+    for (b = 0; b < u->nb; b++) {
+        int const km = u->kmax[b];
+        unsigned char const hv = u->has_v[b];
+        float const dz = u->dz[b], pz = u->pz[b];
+        float32x4_t const vdz = vdupq_n_f32(dz);
+        if (km <= 1) {
+            for (j = 0; j < nlam; j++)
+                tot_d[j] += dz;
+            continue;
+        }
+        {
+            int const fast_p = (all_lo || pz == 0.0f);
+            float32x4_t const vpz = vdupq_n_f32(pz);
+            float32x4_t b0 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp0, vpz);
+            float32x4_t b1 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp1, vpz);
+            float32x4_t b2 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp2, vpz);
+            float32x4_t b3 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp3, vpz);
+            uint32x4_t i0 = vdupq_n_u32(0u), i1 = i0, i2 = i0, i3 = i0;
+            int     k, v;
+            for (v = 0; v < FQ_NV; v++) {
+                const float *restrict dv, *restrict fv, *restrict qv;
+                int     k_lo, k_hi;
+                uint32x4_t vidx;
+                if (v > 0 && !((hv >> v) & 1))
+                    continue;
+                k_lo = (v == 0) ? 1 : (int) u->vk_lo[v][b];
+                k_hi = (v == 0) ? km : Min(km, (int) u->vk_hi[v][b]);
+                if (k_lo >= k_hi)
+                    continue;
+                dv = u->dist[v][b];
+                fv = u->fb[v][b];
+                qv = (pz == 0.0f) ? fv : u->fbp[v][b];
+                k = k_lo;
+                vidx = vdupq_n_u32((uint32_t) ((v << 8) | k_lo));
+                if (fast_p) {
+#define FQ_PB16_F(V_, Q_, L_) do { \
+                        float32x4_t const vd_ = vdupq_laneq_f32((V_), L_); \
+                        float32x4_t const c0_ = vfmaq_laneq_f32(vd_, vl0, (Q_), L_); \
+                        float32x4_t const c1_ = vfmaq_laneq_f32(vd_, vl1, (Q_), L_); \
+                        float32x4_t const c2_ = vfmaq_laneq_f32(vd_, vl2, (Q_), L_); \
+                        float32x4_t const c3_ = vfmaq_laneq_f32(vd_, vl3, (Q_), L_); \
+                        uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1); \
+                        uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3); \
+                        b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0); \
+                        b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1); \
+                        b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2); \
+                        b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3); \
+                        vidx = vaddq_u32(vidx, vone_u); \
+                    } while (0)
+                    for (; k + 4 <= k_hi; k += 4) {
+                        float32x4_t const vdv = vld1q_f32(dv + k);
+                        float32x4_t const vqv = vld1q_f32(qv + k);
+                        FQ_PB16_F(vdv, vqv, 0);
+                        FQ_PB16_F(vdv, vqv, 1);
+                        FQ_PB16_F(vdv, vqv, 2);
+                        FQ_PB16_F(vdv, vqv, 3);
+                    }
+#undef FQ_PB16_F
+                    for (; k < k_hi; k++) {
+                        float32x4_t const vd_ = vdupq_n_f32(dv[k]);
+                        float32x4_t const vq_ = vdupq_n_f32(qv[k]);
+                        float32x4_t const c0_ = vfmaq_f32(vd_, vl0, vq_);
+                        float32x4_t const c1_ = vfmaq_f32(vd_, vl1, vq_);
+                        float32x4_t const c2_ = vfmaq_f32(vd_, vl2, vq_);
+                        float32x4_t const c3_ = vfmaq_f32(vd_, vl3, vq_);
+                        uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1);
+                        uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3);
+                        b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0);
+                        b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1);
+                        b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2);
+                        b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3);
+                        vidx = vaddq_u32(vidx, vone_u);
+                    }
+                }
+                else {
+#define FQ_PB16_N(V_, F_, P_, L_) do { \
+                        float32x4_t const vd_ = vdupq_laneq_f32((V_), L_); \
+                        float32x4_t const c0_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd0, (F_), L_), vp0, (P_), L_); \
+                        float32x4_t const c1_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd1, (F_), L_), vp1, (P_), L_); \
+                        float32x4_t const c2_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd2, (F_), L_), vp2, (P_), L_); \
+                        float32x4_t const c3_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd3, (F_), L_), vp3, (P_), L_); \
+                        uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1); \
+                        uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3); \
+                        b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0); \
+                        b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1); \
+                        b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2); \
+                        b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3); \
+                        vidx = vaddq_u32(vidx, vone_u); \
+                    } while (0)
+                    for (; k + 4 <= k_hi; k += 4) {
+                        float32x4_t const vdv = vld1q_f32(dv + k);
+                        float32x4_t const vfv = vld1q_f32(fv + k);
+                        float32x4_t const vpv = vld1q_f32(qv + k);
+                        FQ_PB16_N(vdv, vfv, vpv, 0);
+                        FQ_PB16_N(vdv, vfv, vpv, 1);
+                        FQ_PB16_N(vdv, vfv, vpv, 2);
+                        FQ_PB16_N(vdv, vfv, vpv, 3);
+                    }
+#undef FQ_PB16_N
+                    for (; k < k_hi; k++) {
+                        float32x4_t const vd_ = vdupq_n_f32(dv[k]);
+                        float32x4_t const vf_ = vdupq_n_f32(fv[k]);
+                        float32x4_t const vp_ = vdupq_n_f32(qv[k]);
+                        float32x4_t const c0_ = vfmaq_f32(vfmaq_f32(vd_, vd0, vf_), vp0, vp_);
+                        float32x4_t const c1_ = vfmaq_f32(vfmaq_f32(vd_, vd1, vf_), vp1, vp_);
+                        float32x4_t const c2_ = vfmaq_f32(vfmaq_f32(vd_, vd2, vf_), vp2, vp_);
+                        float32x4_t const c3_ = vfmaq_f32(vfmaq_f32(vd_, vd3, vf_), vp3, vp_);
+                        uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1);
+                        uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3);
+                        b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0);
+                        b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1);
+                        b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2);
+                        b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3);
+                        vidx = vaddq_u32(vidx, vone_u);
+                    }
+                }
+            }
+            {
+                uint32_t ia[16];
+                vst1q_u32(ia, i0); vst1q_u32(ia + 4, i1);
+                vst1q_u32(ia + 8, i2); vst1q_u32(ia + 12, i3);
+                for (j = 0; j < nlam; j++) {
+                    uint32_t const w = ia[j];
+                    if (w) {
+                        tot_b[j] += u->fb[w >> 8][b][w & 0xFFu];
+                        tot_d[j] += u->dist[w >> 8][b][w & 0xFFu];
+                    }
+                    else
+                        tot_d[j] += dz;
+                }
+            }
+        }
+    }
+}
+#endif
+
 static void
 fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp, const fq_frame * f,
                      const float *lams, int nlam, float *bits_out, float *D_out)
@@ -10576,174 +11034,33 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
     /* Spill-free 16-lambda single-pass NEON path: tracks packed (v<<8)|k instead of (bb, bd),
        cutting live NEON registers below 32, removing fv loads in fast_p, and cutting bsl count 33%! */
     if (nlam > 8) {
-        float   lp16[16], tot_b[16], tot_d[16];
-        float32x4_t vl0, vl1, vl2, vl3;
-        uint32x4_t const vone_u = vdupq_n_u32(1u);
-        for (j = 0; j < 16; j++) {
-            lp16[j] = (j < nlam) ? lams[j] : lams[nlam - 1];
-            tot_b[j] = 0.0f;
-            tot_d[j] = 0.0f;
-        }
-        vl0 = vld1q_f32(lp16); vl1 = vld1q_f32(lp16 + 4);
-        vl2 = vld1q_f32(lp16 + 8); vl3 = vld1q_f32(lp16 + 12);
+        fq_proxy16_ctx pctx;
+        fq_state *const st_p = (fq_state *) gfc->flame;
+        int     n_pt = 0, ti;
+        pctx.f = f;
+        pctx.lams = lams;
+        pctx.nlam = nlam;
+        for (j = 0; j < 16; j++)
+            pctx.lp16[j] = (j < nlam) ? lams[j] : lams[nlam - 1];
         for (gr = 0; gr < cfg->mode_gr; gr++)
-            for (ch = 0; ch < cfg->channels_out; ch++) {
-                const fq_unit *const u = &f->units[gr * 2 + ch];
-                float const hcap = u->hcap_u;
-                float32x4_t vp0, vp1, vp2, vp3, vd0, vd1, vd2, vd3;
-                int     all_lo, b;
-                if (!u->active)
-                    continue;
-                all_lo = (hcap <= 0.0f);
-                if (!all_lo) {
-                    all_lo = 1;
-                    for (j = 0; j < nlam; j++)
-                        if (lams[j] > hcap) { all_lo = 0; break; }
-                }
-                if (all_lo) {
-                    vp0 = vl0; vp1 = vl1; vp2 = vl2; vp3 = vl3;
-                }
-                else {
-                    float32x4_t const vh = vdupq_n_f32(hcap);
-                    vp0 = vminq_f32(vl0, vh); vp1 = vminq_f32(vl1, vh);
-                    vp2 = vminq_f32(vl2, vh); vp3 = vminq_f32(vl3, vh);
-                }
-                vd0 = vsubq_f32(vl0, vp0); vd1 = vsubq_f32(vl1, vp1);
-                vd2 = vsubq_f32(vl2, vp2); vd3 = vsubq_f32(vl3, vp3);
-                for (b = 0; b < u->nb; b++) {
-                    int const km = u->kmax[b];
-                    unsigned char const hv = u->has_v[b];
-                    float const dz = u->dz[b], pz = u->pz[b];
-                    float32x4_t const vdz = vdupq_n_f32(dz);
-                    if (km <= 1) {
-                        for (j = 0; j < nlam; j++)
-                            tot_d[j] += dz;
-                        continue;
-                    }
-                    {
-                        int const fast_p = (all_lo || pz == 0.0f);
-                        float32x4_t const vpz = vdupq_n_f32(pz);
-                        float32x4_t b0 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp0, vpz);
-                        float32x4_t b1 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp1, vpz);
-                        float32x4_t b2 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp2, vpz);
-                        float32x4_t b3 = (pz == 0.0f) ? vdz : vfmaq_f32(vdz, vp3, vpz);
-                        uint32x4_t i0 = vdupq_n_u32(0u), i1 = i0, i2 = i0, i3 = i0;
-                        int     k, v;
-                        for (v = 0; v < FQ_NV; v++) {
-                            const float *restrict dv, *restrict fv, *restrict qv;
-                            int     k_lo, k_hi;
-                            uint32x4_t vidx;
-                            if (v > 0 && !((hv >> v) & 1))
-                                continue;
-                            k_lo = (v == 0) ? 1 : (int) u->vk_lo[v][b];
-                            k_hi = (v == 0) ? km : Min(km, (int) u->vk_hi[v][b]);
-                            if (k_lo >= k_hi)
-                                continue;
-                            dv = u->dist[v][b];
-                            fv = u->fb[v][b];
-                            qv = (pz == 0.0f) ? fv : u->fbp[v][b];
-                            vidx = vdupq_n_u32((uint32_t) ((v << 8) | k_lo));
-                            if (fast_p) {
-#define FQ_PB16_F(V_, Q_, L_) do { \
-                                    float32x4_t const vd_ = vdupq_laneq_f32((V_), L_); \
-                                    float32x4_t const c0_ = vfmaq_laneq_f32(vd_, vl0, (Q_), L_); \
-                                    float32x4_t const c1_ = vfmaq_laneq_f32(vd_, vl1, (Q_), L_); \
-                                    float32x4_t const c2_ = vfmaq_laneq_f32(vd_, vl2, (Q_), L_); \
-                                    float32x4_t const c3_ = vfmaq_laneq_f32(vd_, vl3, (Q_), L_); \
-                                    uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1); \
-                                    uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3); \
-                                    b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0); \
-                                    b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1); \
-                                    b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2); \
-                                    b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3); \
-                                    vidx = vaddq_u32(vidx, vone_u); \
-                                } while (0)
-                                for (k = k_lo; k + 3 < k_hi; k += 4) {
-                                    float32x4_t const vdv = vld1q_f32(dv + k);
-                                    float32x4_t const vqv = vld1q_f32(qv + k);
-                                    FQ_PB16_F(vdv, vqv, 0);
-                                    FQ_PB16_F(vdv, vqv, 1);
-                                    FQ_PB16_F(vdv, vqv, 2);
-                                    FQ_PB16_F(vdv, vqv, 3);
-                                }
-#undef FQ_PB16_F
-                                for (; k < k_hi; k++) {
-                                    float32x4_t const vd_ = vdupq_n_f32(dv[k]);
-                                    float32x4_t const vq_ = vdupq_n_f32(qv[k]);
-                                    float32x4_t const c0_ = vfmaq_f32(vd_, vl0, vq_), c1_ = vfmaq_f32(vd_, vl1, vq_);
-                                    float32x4_t const c2_ = vfmaq_f32(vd_, vl2, vq_), c3_ = vfmaq_f32(vd_, vl3, vq_);
-                                    uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1);
-                                    uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3);
-                                    b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0);
-                                    b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1);
-                                    b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2);
-                                    b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3);
-                                    vidx = vaddq_u32(vidx, vone_u);
-                                }
-                            }
-                            else {
-#define FQ_PB16_N(V_, F_, P_, L_) do { \
-                                    float32x4_t const vd_ = vdupq_laneq_f32((V_), L_); \
-                                    float32x4_t const c0_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd0, (F_), L_), vp0, (P_), L_); \
-                                    float32x4_t const c1_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd1, (F_), L_), vp1, (P_), L_); \
-                                    float32x4_t const c2_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd2, (F_), L_), vp2, (P_), L_); \
-                                    float32x4_t const c3_ = vfmaq_laneq_f32(vfmaq_laneq_f32(vd_, vd3, (F_), L_), vp3, (P_), L_); \
-                                    uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1); \
-                                    uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3); \
-                                    b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0); \
-                                    b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1); \
-                                    b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2); \
-                                    b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3); \
-                                    vidx = vaddq_u32(vidx, vone_u); \
-                                } while (0)
-                                for (k = k_lo; k + 3 < k_hi; k += 4) {
-                                    float32x4_t const vdv = vld1q_f32(dv + k);
-                                    float32x4_t const vfv = vld1q_f32(fv + k);
-                                    float32x4_t const vpv = vld1q_f32(qv + k);
-                                    FQ_PB16_N(vdv, vfv, vpv, 0);
-                                    FQ_PB16_N(vdv, vfv, vpv, 1);
-                                    FQ_PB16_N(vdv, vfv, vpv, 2);
-                                    FQ_PB16_N(vdv, vfv, vpv, 3);
-                                }
-#undef FQ_PB16_N
-                                for (; k < k_hi; k++) {
-                                    float32x4_t const vd_ = vdupq_n_f32(dv[k]);
-                                    float32x4_t const vf_ = vdupq_n_f32(fv[k]);
-                                    float32x4_t const vp_ = vdupq_n_f32(qv[k]);
-                                    float32x4_t const c0_ = vfmaq_f32(vfmaq_f32(vd_, vd0, vf_), vp0, vp_);
-                                    float32x4_t const c1_ = vfmaq_f32(vfmaq_f32(vd_, vd1, vf_), vp1, vp_);
-                                    float32x4_t const c2_ = vfmaq_f32(vfmaq_f32(vd_, vd2, vf_), vp2, vp_);
-                                    float32x4_t const c3_ = vfmaq_f32(vfmaq_f32(vd_, vd3, vf_), vp3, vp_);
-                                    uint32x4_t const m0_ = vcltq_f32(c0_, b0), m1_ = vcltq_f32(c1_, b1);
-                                    uint32x4_t const m2_ = vcltq_f32(c2_, b2), m3_ = vcltq_f32(c3_, b3);
-                                    b0 = vbslq_f32(m0_, c0_, b0); i0 = vbslq_u32(m0_, vidx, i0);
-                                    b1 = vbslq_f32(m1_, c1_, b1); i1 = vbslq_u32(m1_, vidx, i1);
-                                    b2 = vbslq_f32(m2_, c2_, b2); i2 = vbslq_u32(m2_, vidx, i2);
-                                    b3 = vbslq_f32(m3_, c3_, b3); i3 = vbslq_u32(m3_, vidx, i3);
-                                    vidx = vaddq_u32(vidx, vone_u);
-                                }
-                            }
-                        }
-                        {
-                            uint32_t ia[16];
-                            vst1q_u32(ia, i0); vst1q_u32(ia + 4, i1);
-                            vst1q_u32(ia + 8, i2); vst1q_u32(ia + 12, i3);
-                            for (j = 0; j < nlam; j++) {
-                                uint32_t const w = ia[j];
-                                if (w) {
-                                    tot_b[j] += u->fb[w >> 8][b][w & 0xFFu];
-                                    tot_d[j] += u->dist[w >> 8][b][w & 0xFFu];
-                                }
-                                else
-                                    tot_d[j] += dz;
-                            }
-                        }
-                    }
-                }
-            }
+            for (ch = 0; ch < cfg->channels_out; ch++)
+                if (f->units[gr * 2 + ch].active)
+                    pctx.task_ui[n_pt++] = (unsigned char) (gr * 2 + ch);
+        if (st_p)
+            fq_parallel_for(&st_p->pool, (size_t) n_pt, &pctx, fq_proxy16_worker);
+        else
+            for (ti = 0; ti < n_pt; ti++)
+                fq_proxy16_worker(&pctx, (size_t) ti);
         for (j = 0; j < nlam; j++) {
-            bits_out[j] = tot_b[j];
-            D_out[j] = tot_d[j];
+            bits_out[j] = 0.0f;
+            D_out[j] = 0.0f;
+        }
+        for (ti = 0; ti < n_pt; ti++) {
+            int const ui = (int) pctx.task_ui[ti];
+            for (j = 0; j < nlam; j++) {
+                bits_out[j] += pctx.u_b[ui][j];
+                D_out[j] += pctx.u_d[ui][j];
+            }
         }
         return;
     }
@@ -11953,6 +12270,41 @@ fq_plan(fq_state * st, int resv_bits, int resv_max)
     return budget;
 }
 
+typedef struct {
+    const lame_internal_flags *gfc;
+    const flame_params_t *fp;
+    fq_scratch *sc;
+    fq_frame *f;
+    fq_choice *s1_choice;
+    float   lam;
+    double  bl2;
+    unsigned char task_ui[4];
+} fq_rdoq_batch_ctx;
+
+static void
+fq_rdoq_batch_worker(void *vctx, size_t idx)
+{
+    fq_rdoq_batch_ctx *const ctx = (fq_rdoq_batch_ctx *) vctx;
+    int const ui = (int) ctx->task_ui[idx];
+    int const gr = ui >> 1;
+    int const ch = ui & 1;
+    fq_unit *const u = &ctx->f->units[ui];
+    fq_choice *const c = &ctx->s1_choice[ui];
+    fq_scratch *const sc = ctx->sc;
+    int     b_u = fq_realize(ctx->gfc, ctx->fp, &ctx->f->tt[gr][ch], u, c, ctx->f->xrpow[gr][ch], 1);
+    float   d_u = c->D;
+    sc->last_hc_valid[ui] = 0;
+    if (b_u <= MAX_BITS_PER_CHANNEL)
+        b_u = fq_rdoq(ctx->gfc, ctx->fp, &ctx->f->tt[gr][ch], u, c, ctx->f->xrpow[gr][ch], ctx->lam, 1.0f, &d_u, 0,
+                      &sc->last_hc[ui], &sc->last_lo[ui], &sc->last_bc[ui], &sc->last_hc_valid[ui]);
+    sc->last[ui] = *c;
+    sc->last_bits[ui] = b_u;
+    sc->last_D[ui] = d_u;
+    sc->last_l2[ui] = ctx->bl2;
+    sc->last_rdoq[ui] = 1;
+    sc->last_valid[ui] = 1;
+}
+
 /*
  * Quantizes frame f into f->tt and returns the bits used. The plan expects it
  * to use about budget bits; the reservoir holds r0 bytes, may hold rcap after
@@ -12206,37 +12558,34 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
         } while (0)
         if (have_s1 && s1_ok) {
             /* Realize Stage-1 winner ONCE (will_rdoq=1 skips pre-RDOQ huff count) + run RDOQ directly */
-            float const lam_s1 = (float) pow(2.0, bl2);
-            int     shift_, r_;
+            fq_rdoq_batch_ctx rctx;
+            int     shift_, r_, n_rt = 0;
             bits = 0;
             D = 0.0f;
             ok = 1;
             f->share[0] = s1_share[0];
             f->share[1] = s1_share[1];
+            rctx.gfc = gfc;
+            rctx.fp = fp;
+            rctx.sc = sc;
+            rctx.f = f;
+            rctx.s1_choice = s1_choice;
+            rctx.lam = (float) pow(2.0, bl2);
+            rctx.bl2 = bl2;
+            for (gr = 0; gr < cfg->mode_gr; gr++)
+                for (ch = 0; ch < cfg->channels_out; ch++)
+                    if (f->units[gr * 2 + ch].active)
+                        rctx.task_ui[n_rt++] = (unsigned char) (gr * 2 + ch);
+            fq_parallel_for(sc->pool, (size_t) n_rt, &rctx, fq_rdoq_batch_worker);
             for (gr = 0; gr < cfg->mode_gr; gr++)
                 for (ch = 0; ch < cfg->channels_out; ch++) {
-                    fq_unit *const u = &f->units[gr * 2 + ch];
-                    fq_choice *const c = &s1_choice[gr * 2 + ch];
-                    int     b_u;
-                    float   d_u;
-                    if (!u->active)
+                    int const ui = gr * 2 + ch;
+                    if (!f->units[ui].active)
                         continue;
-                    b_u = fq_realize(gfc, fp, &f->tt[gr][ch], u, c, f->xrpow[gr][ch], 1);
-                    d_u = c->D;
-                    sc->last_hc_valid[gr * 2 + ch] = 0;
-                    if (b_u <= MAX_BITS_PER_CHANNEL)
-                        b_u = fq_rdoq(gfc, fp, &f->tt[gr][ch], u, c, f->xrpow[gr][ch], lam_s1, 1.0f, &d_u, 0,
-                                      &sc->last_hc[gr * 2 + ch], &sc->last_lo[gr * 2 + ch], &sc->last_bc[gr * 2 + ch], &sc->last_hc_valid[gr * 2 + ch]);
-                    sc->last[gr * 2 + ch] = *c;
-                    sc->last_bits[gr * 2 + ch] = b_u;
-                    sc->last_D[gr * 2 + ch] = d_u;
-                    sc->last_l2[gr * 2 + ch] = bl2;
-                    sc->last_rdoq[gr * 2 + ch] = 1;
-                    sc->last_valid[gr * 2 + ch] = 1;
-                    if (b_u > MAX_BITS_PER_CHANNEL)
+                    if (sc->last_bits[ui] > MAX_BITS_PER_CHANNEL)
                         ok = 0;
-                    bits += b_u;
-                    D += d_u;
+                    bits += sc->last_bits[ui];
+                    D += sc->last_D[ui];
                 }
             shift_ = (f->mean_bits >= bits) ? (f->mean_bits - bits) / 8 : -((bits - f->mean_bits + 7) / 8);
             r_ = r0 + shift_;
@@ -14216,15 +14565,51 @@ fq_hf_side_fold_lr(lame_internal_flags * gfc, const fq_state * st, int gr)
     }
 }
 
+typedef struct {
+    const lame_internal_flags *gfc;
+    const flame_params_t *fp;
+    fq_frame *f;
+    const fq_geom *gm[4];
+    FLOAT   l3_xmin[4][SFBMAX];
+    float   kap_mul[4][SFBMAX];
+    unsigned char has_kap[4];
+    unsigned char is_side[4];
+    unsigned char task_ui[4];
+    float   dstop;
+    float   stereo_t_env;
+} fq_build_batch_ctx;
+
+static void
+fq_build_batch_worker(void *vctx, size_t idx)
+{
+    fq_build_batch_ctx *const ctx = (fq_build_batch_ctx *) vctx;
+    int const ui = (int) ctx->task_ui[idx];
+    int const gr = ui >> 1;
+    int const ch = ui & 1;
+    fq_build(ctx->gfc, ctx->fp, ctx->gm[ui], &ctx->f->tt[gr][ch], ctx->l3_xmin[ui],
+             ctx->f->xrpow[gr][ch], &ctx->f->units[ui], ctx->dstop, 0,
+             (int) ctx->is_side[ui], ctx->stereo_t_env,
+             ctx->has_kap[ui] ? ctx->kap_mul[ui] : NULL);
+}
+
 static void
 fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                  const III_psy_ratio ratio[2][2], int mode_ext)
 {
     SessionConfig_t *const cfg = &gfc->cfg;
     III_side_info_t *const l3_side = &gfc->l3_side;
-    FLOAT   l3_xmin[SFBMAX];
-    int     gr, ch;
+    fq_build_batch_ctx bctx;
+    float   mid_en[2][SFBMAX];
+    int     mid_nb[2] = { 0, 0 };
+    int     gr, ch, n_tasks = 0;
     float const orig_hfcap = cfg->hf_masking_cap;
+    float const stereo_t_env = Min(Max((st->stereo_env - 0.02f) / 0.12f, 0.0f), 1.0f);
+
+    bctx.gfc = gfc;
+    bctx.fp = &st->p;
+    bctx.f = f;
+    bctx.dstop = (float) pow(2.0, f->l2_floor);
+    bctx.stereo_t_env = stereo_t_env;
 
     f->mode_ext = mode_ext;
     for (gr = 0; gr < cfg->mode_gr; gr++) {
@@ -14237,7 +14622,8 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
         }
         for (ch = 0; ch < cfg->channels_out; ch++) {
             gr_info *const gi = &l3_side->tt[gr][ch];
-            fq_unit *const u = &f->units[gr * 2 + ch];
+            int const ui = gr * 2 + ch;
+            fq_unit *const u = &f->units[ui];
             int const is_side = (ch == 1 && mode_ext == MPG_MD_MS_LR);
             int const sfb21_extra = gfc->sv_qnt.sfb21_extra;
             gfc->sv_qnt.sfb21_extra = 1;
@@ -14245,6 +14631,7 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
             init_outer_loop(gfc, gi);
             u->active = init_xrpow(gfc, gi, f->xrpow[gr][ch]);
             if (u->active) {
+                FLOAT *const l3_xmin = bctx.l3_xmin[ui];
                 if (is_side && st->p.side_hfcap != 0.0f) {
                     cfg->hf_masking_cap = (st->p.side_hfcap > 0.0f) ? 0.0f
                         : powf(10.0f, 0.1f * st->p.side_hfcap);
@@ -14254,7 +14641,6 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                     fq_geom *const gm = &st->geom[gi->granule.block_type == SHORT_TYPE];
                     float const r_sm = (gfc->flame_ms_ener_ratio && cfg->channels_out == 2) ? gfc->flame_ms_ener_ratio[gr] : 0.0f;
                     float const stereo_t = Min(Max((r_sm - 0.02f) / 0.12f, 0.0f), 1.0f);
-                    float const stereo_t_env = Min(Max((st->stereo_env - 0.02f) / 0.12f, 0.0f), 1.0f);
                     float const hf_db = st->p.hf_rolloff + st->p.stereo_hf * stereo_t;
                     if (st->p.mask_blend > 0 || st->p.hf_offset != 0)
                         fq_mask_model(gfc, &st->p, gm, gi, l3_xmin);
@@ -14270,18 +14656,21 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                         const fq_unit *const um = &f->units[gr * 2];
                         int const nlow = (gi->granule.block_type != SHORT_TYPE) ? 8 : 12;
                         int     b;
-                        if (um->active && um->nb == gi->granule.psymax)
-                            for (b = 0; b < um->nb; b++) {
+                        if (um->active && mid_nb[gr] == gi->granule.psymax)
+                            for (b = 0; b < mid_nb[gr]; b++) {
                                 float const sm = st->side_mask * (b < nlow ? FQ_SIDEMASK_LOW : 1.0f);
-                                float const t = sm * um->en[b];
+                                float const t = sm * mid_en[gr][b];
                                 if (l3_xmin[b] < t)
                                     l3_xmin[b] = t;
                             }
                     }
                     {
                         float   cur_en_t[SFBMAX];
-                        int     did_kap_mod = 0, b_t;
-                        if (st->p.hyst != 0.0f && gi->granule.block_type != SHORT_TYPE && gm->ready) {
+                        int     need_mid_en = (ch == 0 && mode_ext == MPG_MD_MS_LR && cfg->channels_out == 2);
+                        int     do_hyst = (st->p.hyst != 0.0f && gi->granule.block_type != SHORT_TYPE && gm->ready);
+                        int     b_t;
+                        bctx.has_kap[ui] = 0;
+                        if (do_hyst || need_mid_en) {
                             int     jj_t = 0;
                             int const nb_t = gi->granule.psymax;
                             for (b_t = 0; b_t < nb_t; b_t++) {
@@ -14295,34 +14684,40 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                                 cur_en_t[b_t] = eb_t;
                                 jj_t += nw;
                             }
-                            if (st->prev_coded_ok && st->prev_en_ok[ch]) {
-                                did_kap_mod = 1;
-                                for (b_t = 0; b_t < nb_t && b_t < 22; b_t++) {
-                                    if (gm->zb[b_t] > 14.0f && cur_en_t[b_t] > l3_xmin[b_t]) {
-                                        float const pe = st->prev_en[ch][b_t];
-                                        float const d_en = fabsf(fq_fast_log2f((cur_en_t[b_t] + 1e-12f) / (pe + 1e-12f)));
-                                        if (d_en < 1.5f) {
-                                            if (st->prev_coded[ch][b_t])
-                                                gm->kap_mul[b_t] *= (1.0f + st->p.hyst);
-                                            else
-                                                gm->kap_mul[b_t] *= (1.0f / (1.0f + 0.5f * st->p.hyst));
+                            if (need_mid_en) {
+                                memcpy(mid_en[gr], cur_en_t, (size_t) nb_t * sizeof(float));
+                                mid_nb[gr] = nb_t;
+                            }
+                            if (do_hyst) {
+                                if (st->prev_coded_ok && st->prev_en_ok[ch]) {
+                                    bctx.has_kap[ui] = 1;
+                                    for (b_t = 0; b_t < nb_t; b_t++)
+                                        bctx.kap_mul[ui][b_t] = gm->kap_mul[b_t];
+                                    for (b_t = 0; b_t < nb_t && b_t < 22; b_t++) {
+                                        if (gm->zb[b_t] > 14.0f && cur_en_t[b_t] > l3_xmin[b_t]) {
+                                            float const pe = st->prev_en[ch][b_t];
+                                            float const d_en = fabsf(fq_fast_log2f((cur_en_t[b_t] + 1e-12f) / (pe + 1e-12f)));
+                                            if (d_en < 1.5f) {
+                                                if (st->prev_coded[ch][b_t])
+                                                    bctx.kap_mul[ui][b_t] *= (1.0f + st->p.hyst);
+                                                else
+                                                    bctx.kap_mul[ui][b_t] *= (1.0f / (1.0f + 0.5f * st->p.hyst));
+                                            }
                                         }
                                     }
                                 }
+                                memcpy(st->prev_en[ch], cur_en_t, (size_t) nb_t * sizeof(float));
+                                st->prev_en_ok[ch] = 1;
                             }
-                            memcpy(st->prev_en[ch], cur_en_t, (size_t) nb_t * sizeof(float));
-                            st->prev_en_ok[ch] = 1;
                         }
-                        else if (gi->granule.block_type == SHORT_TYPE) {
+                        if (gi->granule.block_type == SHORT_TYPE) {
                             st->prev_en_ok[ch] = 0;
                         }
                         cfg->hf_masking_cap = orig_hfcap;
-                        u->frame_seed_u = f->frame_seed_f + (unsigned int) (gr * 2 + ch) * 37u;
-                        fq_build(gfc, &st->p, gm, gi, l3_xmin, f->xrpow[gr][ch], u, (float) pow(2.0, f->l2_floor), 0, is_side, stereo_t_env);
-                        if (did_kap_mod) {
-                            for (b_t = 0; b_t < 22; b_t++)
-                                gm->kap_mul[b_t] = 1.0f;
-                        }
+                        u->frame_seed_u = f->frame_seed_f + (unsigned int) ui * 37u;
+                        bctx.gm[ui] = gm;
+                        bctx.is_side[ui] = (unsigned char) is_side;
+                        bctx.task_ui[n_tasks++] = (unsigned char) ui;
                     }
                 }
             }
@@ -14331,6 +14726,7 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
         }
     }
     cfg->hf_masking_cap = orig_hfcap;
+    fq_parallel_for(&st->pool, (size_t) n_tasks, &bctx, fq_build_batch_worker);
 }
 
 /*
@@ -14861,7 +15257,7 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                 }
 
                 u->frame_seed_u = f->frame_seed_f + (unsigned int) (gr * 2 + ch) * 37u;
-                fq_build(gfc, &st->p, gm, gi, l3_xmin, f->xrpow[gr][ch], u, (float) pow(2.0, f->l2_floor), 0, is_side, stereo_t_env);
+                fq_build(gfc, &st->p, gm, gi, l3_xmin, f->xrpow[gr][ch], u, (float) pow(2.0, f->l2_floor), 0, is_side, stereo_t_env, NULL);
                 if (did_kap_mod) {
                     for (b_t = 0; b_t < 22; b_t++) {
                         gm->kap_mul[b_t] = 1.0f;
@@ -14918,6 +15314,7 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
         st->rdoq_D_ratio = 0.98f;
         st->proxy_b_ratio = 1.05f;
         st->proxy_D_ratio = 1.00f;
+        st->sc.pool = &st->pool;
         gfc->flame = st;
     }
 
