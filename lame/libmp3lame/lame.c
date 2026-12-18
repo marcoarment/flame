@@ -621,9 +621,21 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
     int const stereo = channels == 2;
     int const per_channel = bitrate / channels;
     int rate = gfp->samplerate_out;
-    if (!rate && (gfp->samplerate_in == 44100 || gfp->samplerate_in == 48000 ||
-                  gfp->samplerate_in == 32000))
-        rate = gfp->samplerate_out = gfp->samplerate_in;
+    if (!rate) {
+        /* The preset is for 44.1 and 48 kHz. Input at one of them (or at 32 kHz) keeps its
+           rate. Input above them is resampled to the one it is a multiple of, or to the
+           nearer one below it, and not left to a rate that LAME would pick from its lowpass.
+           Input below 44.1 kHz is left to LAME, which encodes it without the preset. */
+        int const in = gfp->samplerate_in;
+        if (in == 44100 || in == 48000 || in == 32000)
+            rate = in;
+        else if (in > 48000)
+            rate = (in % 44100 == 0) ? 44100 : 48000;
+        else if (in > 44100)
+            rate = 44100;
+        if (rate)
+            gfp->samplerate_out = rate;
+    }
     if (gfp->quality < 0)
         gfp->quality = 2;
 
@@ -638,7 +650,7 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
     if (stereo && bitrate >= 128)
         ENCODER_DEFAULT(quant_comp, 3);
     if (per_channel <= 64) {
-        int const high_profile = rate == 44100 && stereo && (bitrate == 64 || bitrate == 80)
+        int const high_profile = stereo && (bitrate == 64 || bitrate == 80)
             && (!gfp->flame_option_set.stereo_air || gfp->flame.stereo_air);
         if (high_profile) {
             ENCODER_DEFAULT(lowpassfreq, bitrate == 64 ? 18500 : 19000);
@@ -2514,7 +2526,10 @@ lame_encode_buffer_interleaved_int(lame_t gfp,
 
   \param gfp             the encoder instance.
   \param mp3buffer       where the remaining MP3 data is written. At least
-                         7200 bytes, which holds everything a flush can write.
+                         7200 bytes, which holds everything this can write.
+                         The frames that FLAME's lookahead still holds are
+                         not among them: they are written by the calls that
+                         encode the next file, or by \c lame_encode_flush().
   \param mp3buffer_size  size of \a mp3buffer in bytes. 0 means that LAME
                          does not check the size.
   \return the number of bytes written to \a mp3buffer, which can be 0. A
@@ -2629,7 +2644,10 @@ calc_mp3buffer_size_remaining( int mp3buffer_size, int mp3count)
 
   \param gfp             the encoder instance.
   \param mp3buffer       where the last MP3 data is written. At least 7200
-                         bytes, which holds everything a flush can write.
+                         bytes, and with FLAME (CBR at 44.1 or 48 kHz, see
+                         \c lame_set_flame_option()) one frame more for each
+                         frame of its lookahead, which this call writes too:
+                         \c LAME_FLAME_FLUSH_BUFFER_SIZE holds them all.
   \param mp3buffer_size  size of \a mp3buffer in bytes. 0 means that LAME
                          does not check the size.
   \return the number of bytes written to \a mp3buffer, which can be 0. A

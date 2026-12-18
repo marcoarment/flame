@@ -52,7 +52,7 @@ lame_init_params(enc);
 
 The CLI, library and Forecast share the same CBR defaults, selected from the bitrate, output channel count and sample rate during `lame_init_params()`. Explicit settings take precedence, including zero-valued overrides. Forecast separately handles tags, progress and reservoir resets when joining independently encoded segments.
 
-At 44.1 and 48 kHz, FLAME keeps the input sample rate and runs its quantizer through 160 kbps per output channel. At 32 kHz or above that bitrate per channel it uses the fallback CBR loop (the `"enabled"` option allows explicit quantizer activation at 32 kHz, or setting `"enabled"` to `0` disables FLAME and restores LAME’s standard CBR defaults). VBR and ABR modes are unchanged.
+At 44.1 and 48 kHz, FLAME keeps the input sample rate and runs its quantizer through 160 kbps per output channel. Input above 48 kHz is resampled to 48 kHz, or to 44.1 kHz if it is a multiple of that, and encoded the same way. Input below 44.1 kHz is left to LAME’s standard encoder. At 32 kHz or above that bitrate per channel it uses the fallback CBR loop (the `"enabled"` option allows explicit quantizer activation at 32 kHz, or setting `"enabled"` to `0` disables FLAME and restores LAME’s standard CBR defaults). VBR and ABR modes are unchanged.
 
 ## What FLAME changes in LAME
 
@@ -65,10 +65,10 @@ At 44.1 and 48 kHz, FLAME keeps the input sample rate and runs its quantizer thr
 - **Speech and stereo.** The encoder can move bits from a nearly silent stereo difference channel to the center. It also supports frequency-dependent mid/side decisions and energy-preserving folding of high-frequency stereo information where the channel balance permits.
 - **Transients.** Attack detection and handling of start and stop windows let the encoder respond to short, sharp sounds while retaining frequency resolution elsewhere. Mixed long and short blocks are available but off by default, because Chrome’s MP3 decoder renders them as full-scale bursts.
 - **Treble detail.** For diffuse sounds such as cymbals, FLAME can preserve energy across a band even when it cannot represent every coefficient accurately. It uses sparse groups of four, temporal dithering and separate treatment for short blocks. At 64 and 80 kbps stereo this also applies to the side channel.
-- **High tuning for 44.1 kHz stereo.** At 64 and 80 kbps the preset concentrates diffuse treble energy on stronger coefficients, protects the midrange and gives extra weight to frequencies above 12 kHz, especially in the side channel. Requested low-pass cutoffs are 18.5 and 19 kHz respectively, with a 1 kHz transition. These cutoffs do not guarantee audible detail all the way to those frequencies.
+- **High tuning for stereo.** At 64 and 80 kbps, at 44.1 and 48 kHz, the preset concentrates diffuse treble energy on stronger coefficients, protects the midrange and gives extra weight to frequencies above 12 kHz, especially in the side channel. Requested low-pass cutoffs are 18.5 and 19 kHz respectively, with a 1 kHz transition. These cutoffs do not guarantee audible detail all the way to those frequencies.
 - **Optional neural weighting.** The source includes a multiscale convolutional model trained on podcast material, with separate predictions for stereo and reservoir allocation. The shared preset leaves neural weighting off.
 - **Decoder compatibility.** For CBR frames where a tiny final granule could trigger error concealment in mpg123, FLAME retries allocation with four bytes of headroom.
-- **ARM acceleration.** NEON routines accelerate psychoacoustic analysis, transforms, quantization and the bit search. The universal macOS build also includes LAME’s Intel SIMD routines.
+- **ARM acceleration.** NEON routines accelerate psychoacoustic analysis, transforms, quantization and the bit search. The universal macOS build also includes LAME’s Intel SIMD routines, and on Intel FLAME’s quantizer runs the same vector code as on ARM, compiled to SSE, so both make the same decisions up to floating-point rounding.
 - **Library controls.** The [public header](lame/include/lame.h) exposes tuning for high-frequency masking, near-mono side reduction, short-block thresholds, noise shaping and the CBR bit budget. The [quantizer source](lame/libmp3lame/flame_quant.h) describes the search and lookahead in detail.
 
 ## Detailed quality comparison
@@ -98,18 +98,18 @@ ViSQOL Audio estimates perceived quality. CDPAM estimates perceptual distance. L
 
 | Target | Encoder | ViSQOL ↑ | CDPAM ×1,000 ↓ | LSD (dB) ↓ | Mag. NMR (dB) ↓ |
 |---:|:---|---:|---:|---:|---:|
-| 64 kbps | FLAME | 4.215 | 30.86 | 2.61 | -1.60 |
+| 64 kbps | FLAME | 4.238 | 30.89 | 2.57 | -1.54 |
 | 64 kbps | Stock LAME | 2.863 | 65.01 | 8.53 | 0.69 |
 | 64 kbps | Apple MP3 | 3.701 | 64.94 | 6.87 | 0.93 |
 | 64 kbps | Opus | 4.524 | 18.78 | 1.32 | -3.61 |
 | 64 kbps | HE-AAC | 4.425 | 44.44 | 1.99 | -1.63 |
-| 80 kbps | FLAME | 4.363 | 18.00 | 1.55 | -3.87 |
+| 80 kbps | FLAME | 4.381 | 18.09 | 1.52 | -3.75 |
 | 80 kbps | Stock LAME | 3.561 | 30.94 | 4.75 | -1.40 |
 | 80 kbps | Apple MP3 | 4.145 | 26.37 | 3.81 | -1.08 |
 | 80 kbps | Opus | 4.561 | 14.75 | 1.04 | -5.25 |
 | 80 kbps | HE-AAC | 4.442 | 40.15 | 1.34 | -2.92 |
 
-On the balanced set, FLAME’s combined estimate is **88 kbps** at 64 kbps and **105 kbps** at 80 kbps on the stock LAME scale.
+On the balanced set, FLAME’s combined estimate is **87 kbps** at 64 kbps and **105 kbps** at 80 kbps on the stock LAME scale.
 
 ### How often does FLAME score better than stock LAME?
 
@@ -117,14 +117,14 @@ Each cell counts the clips where FLAME scored strictly better at the same bitrat
 
 | Group | Target | Clips | ViSQOL | CDPAM | LSD | Mag. NMR |
 |:---|---:|---:|---:|---:|---:|---:|
-| Balanced | 64 kbps | 24 | 24 | 23 | 24 | 24 |
-| Balanced | 80 kbps | 24 | 24 | 22 | 24 | 24 |
+| Balanced | 64 kbps | 24 | 24 | 22 | 24 | 24 |
+| Balanced | 80 kbps | 24 | 24 | 21 | 24 | 24 |
 | WAV / FLAC library | 64 kbps | 133 | 133 | 92 | 133 | 133 |
-| WAV / FLAC library | 80 kbps | 133 | 133 | 116 | 132 | 133 |
-| Stereo width | 64 kbps | 9 | 9 | 5 | 9 | 9 |
-| Stereo width | 80 kbps | 9 | 9 | 8 | 9 | 9 |
-| Top 500 transcodes | 64 kbps | 105 | 105 | 88 | 105 | 104 |
-| Top 500 transcodes | 80 kbps | 105 | 105 | 91 | 105 | 105 |
+| WAV / FLAC library | 80 kbps | 133 | 133 | 115 | 132 | 133 |
+| Stereo width | 64 kbps | 9 | 9 | 4 | 9 | 9 |
+| Stereo width | 80 kbps | 9 | 9 | 9 | 9 | 9 |
+| Top 500 transcodes | 64 kbps | 105 | 105 | 86 | 105 | 104 |
+| Top 500 transcodes | 80 kbps | 105 | 105 | 92 | 105 | 105 |
 
 <!-- /results -->
 
@@ -154,11 +154,11 @@ FLAME, stock LAME and Opus include CLI startup and file I/O. Opus uses VBR at co
 
 | Target | FLAME | Stock LAME | Apple MP3 | Opus |
 |:---|---:|---:|---:|---:|
-| 64 kbps stereo | 216.0× | 185.7× | 289.8× | 164.8× |
-| 80 kbps stereo | 201.6× | 185.2× | 276.5× | 157.9× |
-| 128 kbps stereo | 175.2× | 109.0× | 284.6× | 142.3× |
-| 48 kbps mono | 324.7× | 333.3× | 386.6× | 138.1× |
-| 64 kbps mono | 313.0× | 293.9× | 334.5× | 266.0× |
+| 64 kbps stereo | 213.4× | 187.3× | 289.8× | 164.8× |
+| 80 kbps stereo | 200.2× | 186.5× | 276.5× | 157.9× |
+| 128 kbps stereo | 174.8× | 110.0× | 284.6× | 142.3× |
+| 48 kbps mono | 317.5× | 333.5× | 386.6× | 138.1× |
+| 64 kbps mono | 309.9× | 295.1× | 334.5× | 266.0× |
 
 <!-- /speed -->
 

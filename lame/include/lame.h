@@ -651,7 +651,11 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  * Options are set by name, before lame_init_params(). Returns 0, or -1 if
  * the name is not known. MPEG-1 sample rates and CBR only; ignored otherwise.
  *   "enabled"     1 = on (default for CBR at 44.1/48 kHz up to 160 kbps/ch;
- *                 0 = disable FLAME and use stock LAME CBR)
+ *                 0 = disable FLAME and use stock LAME CBR). The rate is that
+ *                 of the output. When none is set, input above 48 kHz is
+ *                 resampled to 48 kHz, or to 44.1 kHz if it is a multiple of
+ *                 that, and so gets FLAME. Input below 44.1 kHz, or output set
+ *                 to another rate than the two, is encoded by stock LAME.
  *   "lookahead"   frames of lookahead (output is delayed by this many frames)
  *   "p", "p_hi", "alpha", "alpha_band", "tilt"   distortion measure
  *                 (p_hi > 0 sets the unmasked x > 1 exponent for all frames;
@@ -693,6 +697,10 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *   "verbose"
  */
 #define LAME_FLAME_LOOKAHEAD_FRAMES 48
+/* A buffer of this size holds all that lame_encode_flush() can write at the standard bitrates
+ * with the default lookahead: its 7200 bytes and a frame of the largest size (320 kbit/s at
+ * 32 kHz) for each frame of lookahead. */
+#define LAME_FLAME_FLUSH_BUFFER_SIZE (7200 + LAME_FLAME_LOOKAHEAD_FRAMES * 1441)
 int CDECL lame_set_flame_option(lame_global_flags *, const char *name, double value);
 int CDECL lame_set_short_threshold_lrm(lame_global_flags *, float);
 float CDECL lame_get_short_threshold_lrm(const lame_global_flags *);
@@ -1107,7 +1115,12 @@ int CDECL lame_encode_buffer_interleaved_int(
  * lame_encode_flush encodes the PCM samples still in the internal buffers,
  * pads the last frame with zeros, and returns the last MP3 frames.
  * 'mp3buf' should be at least 7200 bytes long
- * to hold all possible emitted data at the standard bitrates. For free
+ * to hold all possible emitted data at the standard bitrates. With FLAME
+ * (CBR at 44.1 or 48 kHz, see lame_set_flame_option) the frames of its
+ * lookahead are written by this call as well: add a frame for each of them
+ * (LAME_FLAME_LOOKAHEAD_FRAMES unless the "lookahead" option was set), or
+ * use LAME_FLAME_FLUSH_BUFFER_SIZE. A smaller buffer gets -1 and loses the
+ * end of the stream. For free
  * format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
  * and 128 more when an ID3v1 tag is written; a frame is
  * 144000 * kbps / samplerate + 1 bytes for MPEG-1 and
@@ -1136,6 +1149,10 @@ int CDECL lame_encode_flush(
  * to hold all possible emitted data at the standard bitrates. For free
  * format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
  * counted as for lame_encode_flush().
+ *
+ * With FLAME, the frames that its lookahead still holds are not written by
+ * this call. They come out of the calls that encode the next file, or of
+ * lame_encode_flush().
  *
  * After this call, the MP3 data written so far is complete.  You can
  * continue to encode new PCM samples and write the MP3 data to a different

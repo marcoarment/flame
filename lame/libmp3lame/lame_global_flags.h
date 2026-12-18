@@ -48,7 +48,6 @@ typedef struct {
     float   mid_env;         /* 1-5 kHz (sfb 5..16) envelope-preservation env_beta strength */
     int     mid_env_mode;    /* 0=flat mid_env, 1=(1-0.5*ton)*mid_env, 2=ton*mid_env */
     float   side_kappa_mid;  /* Side-channel 1-5 kHz hole penalty gated on wide stereo */
-    float   side_mid_boost;  /* Side-channel 1-5 kHz Gaussian dB perceptual weight boost */
     float   mld_scale;       /* BMLD cb_mld multiplier in psymodel.c (0->1.0) */
     float   ms_pe_ratio;     /* PE ratio for MS vs LR in choose_mode_ext (0->1.00) */
     float   w3_scale;        /* Wave 3 residual neural controller scale (default 0 -> 1.0 when active, <0 -> off) */
