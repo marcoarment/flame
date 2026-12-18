@@ -1117,7 +1117,6 @@ vbrpsy_attack_detection(lame_internal_flags * gfc, const sample_t * const buffer
                     p = ap;
             }
             psv->last_en_subshort[chn][i] = en_subshort[i + 3] = p;
-            en_short[1 + i / 3] += p;
             if (p > en_subshort[i + 3 - 2]) {
                 assert(en_subshort[i + 3 - 2] > 0);
                 p = p / en_subshort[i + 3 - 2];
@@ -1131,6 +1130,9 @@ vbrpsy_attack_detection(lame_internal_flags * gfc, const sample_t * const buffer
             }
             attack_intensity[i + 3] = p;
         }
+        en_short[1] = en_subshort[3] + en_subshort[4] + en_subshort[5];
+        en_short[2] = en_subshort[6] + en_subshort[7] + en_subshort[8];
+        en_short[3] = en_subshort[9] + en_subshort[10] + en_subshort[11];
 
         /* pulse like signal detection for fatboy.wav and so on */
         for (i = 0; i < 3; ++i) {

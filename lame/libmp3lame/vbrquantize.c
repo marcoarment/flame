@@ -753,43 +753,62 @@ set_subblock_gain(gr_info * cod_info, const int mingain_s[3], int sf[])
 	  ol_sf -= ifqstep*pretab[sfb];
 */
 static void
-set_scalefacs(gr_info * cod_info, const int *vbrsfmin, int sf[], const uint8_t * max_range)
+set_scalefacs(gr_info * restrict cod_info, const int * restrict vbrsfmin,
+              int * restrict sf, const uint8_t * restrict max_range)
 {
     const int ifqstep = (cod_info->quant.scalefac_scale == 0) ? 2 : 4;
     const int ifqstepShift = (cod_info->quant.scalefac_scale == 0) ? 1 : 2;
-    int    *const scalefac = cod_info->quant.scalefac;
+    int    *restrict const scalefac = cod_info->quant.scalefac;
     int const sfbmax = cod_info->granule.sfbmax;
     int     sfb;
     int const *const sbg = cod_info->quant.subblock_gain;
     int const *const window = cod_info->granule.window;
     int const preflag = cod_info->quant.preflag;
+    int const gg = cod_info->quant.global_gain;
 
     if (preflag) {
         for (sfb = 11; sfb < sfbmax; ++sfb) {
             sf[sfb] += pretab[sfb] * ifqstep;
         }
     }
-    for (sfb = 0; sfb < sfbmax; ++sfb) {
-        int const gain = cod_info->quant.global_gain - (sbg[window[sfb]] * 8)
-            - ((preflag ? pretab[sfb] : 0) * ifqstep);
-
-        if (sf[sfb] < 0) {
+    if (cod_info->granule.block_type != SHORT_TYPE) {
+        int const pre_mul = preflag ? ifqstep : 0;
+        for (sfb = 0; sfb < sfbmax; ++sfb) {
+            int const gain = gg - pretab[sfb] * pre_mul;
+            int const sv = sf[sfb];
             int const m = gain - vbrsfmin[sfb];
-            /* ifqstep*scalefac >= -sf[sfb], so round UP */
-            scalefac[sfb] = (ifqstep - 1 - sf[sfb]) >> ifqstepShift;
-
-            if (scalefac[sfb] > max_range[sfb]) {
-                scalefac[sfb] = max_range[sfb];
-            }
-            if (scalefac[sfb] > 0 && (scalefac[sfb] << ifqstepShift) > m) {
-                scalefac[sfb] = m >> ifqstepShift;
-            }
-        }
-        else {
-            scalefac[sfb] = 0;
+            int const mr = (int) max_range[sfb];
+            int     sc = (ifqstep - 1 - sv) >> ifqstepShift;
+            if (sc > mr)
+                sc = mr;
+            if (sc > 0 && (sc << ifqstepShift) > m)
+                sc = m >> ifqstepShift;
+            scalefac[sfb] = (sv < 0) ? sc : 0;
         }
     }
-    for (; sfb < SFBMAX; ++sfb) {
+    else {
+        for (sfb = 0; sfb < sfbmax; ++sfb) {
+            int const gain = gg - (sbg[window[sfb]] * 8)
+                - ((preflag ? pretab[sfb] : 0) * ifqstep);
+
+            if (sf[sfb] < 0) {
+                int const m = gain - vbrsfmin[sfb];
+                /* ifqstep*scalefac >= -sf[sfb], so round UP */
+                scalefac[sfb] = (ifqstep - 1 - sf[sfb]) >> ifqstepShift;
+
+                if (scalefac[sfb] > max_range[sfb]) {
+                    scalefac[sfb] = max_range[sfb];
+                }
+                if (scalefac[sfb] > 0 && (scalefac[sfb] << ifqstepShift) > m) {
+                    scalefac[sfb] = m >> ifqstepShift;
+                }
+            }
+            else {
+                scalefac[sfb] = 0;
+            }
+        }
+    }
+    for (sfb = sfbmax; sfb < SFBMAX; ++sfb) {
         scalefac[sfb] = 0; /* sfb21 */
     }
 }
