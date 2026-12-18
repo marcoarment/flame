@@ -7600,32 +7600,23 @@ fq_huff_bits_core(const lame_internal_flags * gfc, const gr_info * gi, const fq_
 #undef FQ_BMAX
     best = bits;
 
-    /* Fast exact r2-lower-bound pruned search when count1+2 cannot trigger (~90% of calls) */
+    /* Exact r0/r1/r2 search when count1+2 cannot trigger (~90% of calls) */
     if ((unsigned int) (ix[bigv - 2] | ix[bigv - 1]) > 1 || count1 + 2 > SAMPLES_PER_GRANULE
         || !(ix[count1 - 2] | ix[count1 - 1])) { /* (or count1 was moved up to align the quads) */
         int     r2_hi = 1, r2, best_r0 = -1, best_r1 = -1;
-        int     r2bits[SBMAX_l + 1], r2min[SBMAX_l + 1];
+        int     r2bits[SBMAX_l + 1];
         while (r2_hi + 1 < SBMAX_l + 1 && sfb[r2_hi + 1] < bigv)
             r2_hi++;
         if (r2_hi >= 2) {
             for (r2 = 2; r2 <= r2_hi; r2++)
                 r2bits[r2] = fq_hrange_t(&h, r2, h.nfull, bigv, tmax[r2], NULL);
-            r2min[r2_hi] = r2bits[r2_hi];
-            for (r2 = r2_hi - 1; r2 >= 2; r2--)
-                r2min[r2] = r2bits[r2] < r2min[r2 + 1] ? r2bits[r2] : r2min[r2 + 1];
             mx = 0;
             for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0, r2_lim;
+                int     r0bits, mx1 = 0;
                 if (r0 + 2 > r2_hi)
                     break;
                 mx = h.m[r0] > mx ? h.m[r0] : mx;
                 r0bits = fq_hrange_whole_ex(&h, 0, r0 + 1, mx);
-                if (r0bits + c1bits + r2min[r2_hi] >= best)
-                    break;
-                r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
-                if (r2_lim > r2_hi) r2_lim = r2_hi;
-                if (r0bits + c1bits + r2min[r2_lim] >= best)
-                    continue;
                 for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
                     int const r2c = r0 + r1 + 2;
                     int     r1bits, tot;
@@ -7633,8 +7624,6 @@ fq_huff_bits_core(const lame_internal_flags * gfc, const gr_info * gi, const fq_
                         break;
                     mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
                     r1bits = fq_hrange_whole_ex(&h, r0 + 1, r2c, mx1);
-                    if (r0bits + r1bits + c1bits + r2min[r2_lim] >= best)
-                        break;
                     tot = r0bits + r1bits + r2bits[r2c] + c1bits;
                     if (tot < best) {
                         best = tot;
@@ -7669,11 +7658,11 @@ fq_huff_bits_core(const lame_internal_flags * gfc, const gr_info * gi, const fq_
         return best;
     }
 
-    /* best_huffman_divide(): r2min-pruned search across both bigv and i2=count1+2 */
+    /* best_huffman_divide(): search across both bigv and i2=count1+2 */
     {
         int     i2 = count1 + 2, a1_2 = 0, a2_2 = 0, c1t2, c1bits2;
         int     r2_hi = 1, r2, nfull2 = 0, mx2 = 0;
-        int     tmax2[SBMAX_l + 1], r2c_min[SBMAX_l + 1], r2min[SBMAX_l + 1];
+        int     tmax2[SBMAX_l + 1], r2c_min[SBMAX_l + 1];
         unsigned char r2_use2[SBMAX_l + 1];
         int     best_r0 = -1, best_r1 = -1, best_use2 = 0;
         for (; i2 > bigv; i2 -= 4) {
@@ -7707,22 +7696,13 @@ fq_huff_bits_core(const lame_internal_flags * gfc, const gr_info * gi, const fq_
                     r2_use2[r2] = 0;
                 }
             }
-            r2min[r2_hi] = r2c_min[r2_hi];
-            for (r2 = r2_hi - 1; r2 >= 2; r2--)
-                r2min[r2] = r2c_min[r2] < r2min[r2 + 1] ? r2c_min[r2] : r2min[r2 + 1];
             mx = 0;
             for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0, r2_lim;
+                int     r0bits, mx1 = 0;
                 if (r0 + 2 > r2_hi)
                     break;
                 mx = h.m[r0] > mx ? h.m[r0] : mx;
                 r0bits = fq_hrange_whole_ex(&h, 0, r0 + 1, mx);
-                if (r0bits + r2min[r2_hi] >= best)
-                    break;
-                r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
-                if (r2_lim > r2_hi) r2_lim = r2_hi;
-                if (r0bits + r2min[r2_lim] >= best)
-                    continue;
                 for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
                     int const r2c = r0 + r1 + 2;
                     int     r1bits, tot;
@@ -7730,8 +7710,6 @@ fq_huff_bits_core(const lame_internal_flags * gfc, const gr_info * gi, const fq_
                         break;
                     mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
                     r1bits = fq_hrange_whole_ex(&h, r0 + 1, r2c, mx1);
-                    if (r0bits + r1bits + r2min[r2_lim] >= best)
-                        break;
                     tot = r0bits + r1bits + r2c_min[r2c];
                     if (tot < best) {
                         best = tot;
@@ -8103,22 +8081,18 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
 #undef FQ_BMAX
     best = (lo == NULL && limit < bits) ? limit : bits;
 
-    /* Fast exact r2-lower-bound pruned search when count1+2 cannot trigger (~90% of calls) */
+    /* Exact r0/r1/r2 search when count1+2 cannot trigger (~90% of calls) */
     if ((unsigned int) (ix[bigv - 2] | ix[bigv - 1]) > 1 || count1 + 2 > SAMPLES_PER_GRANULE) {
         int     r2_hi = 1, r2, best_r0 = -1, best_r1 = -1;
-        int     r2bits[SBMAX_l + 1], r2min[SBMAX_l + 1];
+        int     r2bits[SBMAX_l + 1];
         while (r2_hi + 1 < SBMAX_l + 1 && sfb[r2_hi + 1] < bigv)
             r2_hi++;
         if (r2_hi >= 2) {
             for (r2 = 2; r2 <= r2_hi; r2++)
                 r2bits[r2] = fq_hrange_ct(&h, hc, r2, h.nfull, bigv, tmax[r2], NULL);
-            r2min[r2_hi] = r2bits[r2_hi];
-            for (r2 = r2_hi - 1; r2 >= 2; r2--)
-                r2min[r2] = r2bits[r2] < r2min[r2 + 1] ? r2bits[r2] : r2min[r2 + 1];
             if (tmax[0] <= 15) {
                 signed char h_cls[SBMAX_l];
                 int     cmask = 0, cc_f;
-                int     best_nc = best - c1bits;
                 for (s = 0; s < r2_hi; s++) {
                     int const mv = h.m[s];
                     int const cl = mv ? (int) fq_hclass[mv] : -1;
@@ -8132,7 +8106,7 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                     int     c0 = -1;
                     int const r0_end_v = Min(REGION0_COUNT_LIMIT, r2_hi - 1);
                     for (r0 = 0; r0 < r0_end_v; r0++) {
-                        int     r0bits, c1 = -1, r2_lim, r1_end_v, r1_cap;
+                        int     r0bits, c1 = -1, r1_end_v;
                         if (h_cls[r0] > c0) c0 = h_cls[r0];
                         if (c0 < 0)
                             r0bits = 0;
@@ -8145,14 +8119,9 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                             if (b2 < b0) b0 = b2;
                             r0bits = b0;
                         }
-                        if (r0bits + r2min[r2_hi] >= best_nc)
-                            break;
-                        r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
-                        if (r2_lim > r2_hi) r2_lim = r2_hi;
-                        r1_cap = best_nc - r0bits - r2min[r2_lim];
-                        if (r1_cap <= 0)
-                            continue;
-                        r1_end_v = r2_lim - r0 - 1;
+                        r1_end_v = REGION1_COUNT_LIMIT;
+                        if (r1_end_v > r2_hi - r0 - 1)
+                            r1_end_v = r2_hi - r0 - 1;
                         for (r1 = 0; r1 < r1_end_v; r1++) {
                             int const r2c = r0 + r1 + 2;
                             int     r1bits, tot_nc;
@@ -8168,15 +8137,11 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                                 if (b2 < b0) b0 = b2;
                                 r1bits = b0;
                             }
-                            if (r1bits >= r1_cap)
-                                break;
-                            tot_nc = r0bits + r1bits + r2bits[r2c];
-                            if (tot_nc < best_nc) {
-                                best_nc = tot_nc;
-                                best = tot_nc + c1bits;
+                            tot_nc = r0bits + r1bits + r2bits[r2c] + c1bits;
+                            if (tot_nc < best) {
+                                best = tot_nc;
                                 best_r0 = r0;
                                 best_r1 = r1;
-                                r1_cap = best_nc - r0bits - r2min[r2_lim];
                             }
                         }
                     }
@@ -8185,17 +8150,11 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
             else {
             mx = 0;
             for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0, r2_lim;
+                int     r0bits, mx1 = 0;
                 if (r0 + 2 > r2_hi)
                     break;
                 mx = h.m[r0] > mx ? h.m[r0] : mx;
                 r0bits = fq_hrange_whole_fast(&h, hc, 0, r0 + 1, mx);
-                if (r0bits + c1bits + r2min[r2_hi] >= best)
-                    break;
-                r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
-                if (r2_lim > r2_hi) r2_lim = r2_hi;
-                if (r0bits + c1bits + r2min[r2_lim] >= best)
-                    continue;
                 for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
                     int const r2c = r0 + r1 + 2;
                     int     r1bits, tot;
@@ -8203,8 +8162,6 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                         break;
                     mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
                     r1bits = fq_hrange_whole_fast(&h, hc, r0 + 1, r2c, mx1);
-                    if (r0bits + r1bits + c1bits + r2min[r2_lim] >= best)
-                        break;
                     tot = r0bits + r1bits + r2bits[r2c] + c1bits;
                     if (tot < best) {
                         best = tot;
@@ -8243,7 +8200,7 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
     {
         int     i2 = count1 + 2, a1_2 = 0, a2_2 = 0, c1t2, c1bits2;
         int     r2_hi = 1, r2, nfull2 = 0, mx2 = 0;
-        int     tmax2[SBMAX_l + 1], r2c_min[SBMAX_l + 1], r2min[SBMAX_l + 1];
+        int     tmax2[SBMAX_l + 1], r2c_min[SBMAX_l + 1];
         unsigned char r2_use2[SBMAX_l + 1];
         int     best_r0 = -1, best_r1 = -1, best_use2 = 0;
         for (; i2 > bigv; i2 -= 4) {
@@ -8277,9 +8234,6 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                     r2_use2[r2] = 0;
                 }
             }
-            r2min[r2_hi] = r2c_min[r2_hi];
-            for (r2 = r2_hi - 1; r2 >= 2; r2--)
-                r2min[r2] = r2c_min[r2] < r2min[r2 + 1] ? r2c_min[r2] : r2min[r2 + 1];
             if (tmax[0] <= 15) {
                 signed char h_cls[SBMAX_l];
                 int     cmask = 0, cc_f;
@@ -8296,7 +8250,7 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                     int     c0 = -1;
                     int const r0_end_v = Min(REGION0_COUNT_LIMIT, r2_hi - 1);
                     for (r0 = 0; r0 < r0_end_v; r0++) {
-                        int     r0bits, c1 = -1, r2_lim, r1_end_v, r1_cap;
+                        int     r0bits, c1 = -1, r1_end_v;
                         if (h_cls[r0] > c0) c0 = h_cls[r0];
                         if (c0 < 0)
                             r0bits = 0;
@@ -8309,14 +8263,9 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                             if (b2 < b0) b0 = b2;
                             r0bits = b0;
                         }
-                        if (r0bits + r2min[r2_hi] >= best)
-                            break;
-                        r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
-                        if (r2_lim > r2_hi) r2_lim = r2_hi;
-                        r1_cap = best - r0bits - r2min[r2_lim];
-                        if (r1_cap <= 0)
-                            continue;
-                        r1_end_v = r2_lim - r0 - 1;
+                        r1_end_v = REGION1_COUNT_LIMIT;
+                        if (r1_end_v > r2_hi - r0 - 1)
+                            r1_end_v = r2_hi - r0 - 1;
                         for (r1 = 0; r1 < r1_end_v; r1++) {
                             int const r2c = r0 + r1 + 2;
                             int     r1bits, tot;
@@ -8332,15 +8281,12 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                                 if (b2 < b0) b0 = b2;
                                 r1bits = b0;
                             }
-                            if (r1bits >= r1_cap)
-                                break;
                             tot = r0bits + r1bits + r2c_min[r2c];
                             if (tot < best) {
                                 best = tot;
                                 best_r0 = r0;
                                 best_r1 = r1;
                                 best_use2 = r2_use2[r2c];
-                                r1_cap = best - r0bits - r2min[r2_lim];
                             }
                         }
                     }
@@ -8349,17 +8295,11 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
             else {
             mx = 0;
             for (r0 = 0; r0 < REGION0_COUNT_LIMIT; r0++) {
-                int     r0bits, mx1 = 0, r2_lim;
+                int     r0bits, mx1 = 0;
                 if (r0 + 2 > r2_hi)
                     break;
                 mx = h.m[r0] > mx ? h.m[r0] : mx;
                 r0bits = fq_hrange_whole_fast(&h, hc, 0, r0 + 1, mx);
-                if (r0bits + r2min[r2_hi] >= best)
-                    break;
-                r2_lim = r0 + REGION1_COUNT_LIMIT + 1;
-                if (r2_lim > r2_hi) r2_lim = r2_hi;
-                if (r0bits + r2min[r2_lim] >= best)
-                    continue;
                 for (r1 = 0; r1 < REGION1_COUNT_LIMIT; r1++) {
                     int const r2c = r0 + r1 + 2;
                     int     r1bits, tot;
@@ -8367,8 +8307,6 @@ fq_huff_bits_cached_nat(const lame_internal_flags * gfc, const gr_info * gi, fq_
                         break;
                     mx1 = h.m[r0 + r1 + 1] > mx1 ? h.m[r0 + r1 + 1] : mx1;
                     r1bits = fq_hrange_whole_fast(&h, hc, r0 + 1, r2c, mx1);
-                    if (r0bits + r1bits + r2min[r2_lim] >= best)
-                        break;
                     tot = r0bits + r1bits + r2c_min[r2c];
                     if (tot < best) {
                         best = tot;
