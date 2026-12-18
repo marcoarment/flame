@@ -1228,24 +1228,18 @@ mdct_short_4(FLOAT * out0, FLOAT * out1, FLOAT * out2, FLOAT * out3, const float
 }
 #endif
 
-void
-mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
+static void
+mdct_sub48_ch(lame_internal_flags * gfc, int ch, const sample_t * w_ch)
 {
     SessionConfig_t const *const cfg = &gfc->cfg;
     EncStateVar_t *const esv = &gfc->sv_enc;
-    int     gr, k, ch;
-    const sample_t *wk;
+    int     gr, k;
+    const sample_t *wk = w_ch + SUBBAND_LOOKBACK;
     FLOAT const *const tantab_l = win[SHORT_TYPE] + TANTAB_L_OFFSET;
     FLOAT const *const ca = win[SHORT_TYPE] + CA_OFFSET;
     FLOAT const *const cs = win[SHORT_TYPE] + CS_OFFSET;
 
-#ifdef MDCT_NEON
-    if (!enw_t_ready)
-        init_enw_t();
-#endif
-    wk = w0 + SUBBAND_LOOKBACK;
-    /* thinking cache performance, ch->gr loop is better than gr->ch loop */
-    for (ch = 0; ch < cfg->channels_out; ch++) {
+    {
         for (gr = 0; gr < cfg->mode_gr; gr++) {
             int     band;
             gr_info *const gi = &(gfc->l3_side.tt[gr][ch]);
@@ -1481,9 +1475,40 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                 }
             }
         }
-        wk = w1 + SUBBAND_LOOKBACK;
         if (cfg->mode_gr == 1) {
             memcpy(esv->sb_sample[ch][0], esv->sb_sample[ch][1], sizeof(esv->sb_sample[ch][0]));
         }
+    }
+}
+
+typedef struct {
+    lame_internal_flags *gfc;
+    const sample_t *w[2];
+} mdct_par_ctx;
+
+static void
+mdct_sub48_ch_worker(void *vctx, size_t idx)
+{
+    mdct_par_ctx *const ctx = (mdct_par_ctx *) vctx;
+    mdct_sub48_ch(ctx->gfc, (int) idx, ctx->w[idx]);
+}
+
+void
+mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
+{
+    SessionConfig_t const *const cfg = &gfc->cfg;
+#ifdef MDCT_NEON
+    if (!enw_t_ready)
+        init_enw_t();
+#endif
+    if (cfg->channels_out == 2) {
+        mdct_par_ctx ctx;
+        ctx.gfc = gfc;
+        ctx.w[0] = w0;
+        ctx.w[1] = w1;
+        flame_parallel_for(gfc, 2, &ctx, mdct_sub48_ch_worker);
+    }
+    else {
+        mdct_sub48_ch(gfc, 0, w0);
     }
 }
