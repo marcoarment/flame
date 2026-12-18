@@ -286,6 +286,7 @@ static const unsigned char rv_tbl[] = {
  * \param c   the third windowed sample.
  * \param d   the sample paired with \a c.
  */
+#if !((defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__))
 static inline void
 butterfly4(FLOAT * x, FLOAT a, FLOAT b, FLOAT c, FLOAT d)
 {
@@ -299,6 +300,7 @@ butterfly4(FLOAT * x, FLOAT a, FLOAT b, FLOAT c, FLOAT d)
     x[1] = f1 + f3;
     x[3] = f1 - f3;
 }
+#endif
 
 void
 fft_short(lame_internal_flags const *const gfc,
@@ -314,6 +316,27 @@ fft_short(lame_internal_flags const *const gfc,
         int const k = (SAMPLES_PER_GRANULE / 3) * (b + 1);
         sample_t const *const s = buffer[chn] + k;
         j = BLKSIZE_s / 8 - 1;
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+        do {
+            float32x2_t a, bv, c, d, f0, f1, f2, f3, r0, r1, r2, r3;
+            i = rv_tbl[j << 2];
+            x -= 4;
+            a  = vmul_f32(vld1_f32(w + i), vld1_f32(s + i));
+            bv = vmul_f32(vrev64_f32(vld1_f32(w + 0x7e - i)), vld1_f32(s + i + 0x80));
+            c  = vmul_f32(vld1_f32(w + i + 0x40), vld1_f32(s + i + 0x40));
+            d  = vmul_f32(vrev64_f32(vld1_f32(w + 0x3e - i)), vld1_f32(s + i + 0xc0));
+            f0 = vadd_f32(a, bv);
+            f1 = vsub_f32(a, bv);
+            f2 = vadd_f32(c, d);
+            f3 = vsub_f32(c, d);
+            r0 = vadd_f32(f0, f2);
+            r1 = vadd_f32(f1, f3);
+            r2 = vsub_f32(f0, f2);
+            r3 = vsub_f32(f1, f3);
+            vst1q_f32(x, vcombine_f32(vzip1_f32(r0, r1), vzip1_f32(r2, r3)));
+            vst1q_f32(x + BLKSIZE_s / 2, vcombine_f32(vzip2_f32(r0, r1), vzip2_f32(r2, r3)));
+        } while (--j >= 0);
+#else
         do {
             i = rv_tbl[j << 2];
             x -= 4;
@@ -322,6 +345,7 @@ fft_short(lame_internal_flags const *const gfc,
             butterfly4(x + BLKSIZE_s / 2, w[i + 0x01] * s[i + 0x01], w[0x7e - i] * s[i + 0x81],
                        w[i + 0x41] * s[i + 0x41], w[0x3e - i] * s[i + 0xc1]);
         } while (--j >= 0);
+#endif
 
         gfc->fft_fht(x, BLKSIZE_s / 2); /* fht() takes half the length */
     }

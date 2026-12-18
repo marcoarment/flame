@@ -1157,6 +1157,57 @@ mdct_long_4(FLOAT * out0, FLOAT * out1, FLOAT * out2, FLOAT * out3, const float3
 }
 #endif
 
+#if defined(MDCT_NEON) && defined(__aarch64__)
+static inline void
+mdct_short_4(FLOAT * out0, FLOAT * out1, FLOAT * out2, FLOAT * out3, const float32x4_t in[18])
+{
+    FLOAT const w0 = win[SHORT_TYPE][0];
+    FLOAT const w1 = win[SHORT_TYPE][1];
+    FLOAT const w2 = win[SHORT_TYPE][2];
+    FLOAT const k1 = 2.069978111953089e-11f;
+    FLOAT const k2 = 1.907525191737280e-11f;
+    FLOAT const k3 = (FLOAT) (0.86602540378443870761 * 1.907525191737281e-11);
+    FLOAT const k4 = (FLOAT) (0.5 * 1.907525191737281e-11);
+    int     l;
+    for (l = 0; l < 3; l++) {
+        float32x4_t const x0 = in[l + 0],  x1 = in[l + 3],  x2 = in[l + 6];
+        float32x4_t const x3 = in[l + 9],  x4 = in[l + 12], x5 = in[l + 15];
+        float32x4_t ts0 = vsubq_f32(vmulq_n_f32(x2, w0), x5);
+        float32x4_t tc0 = vsubq_f32(vmulq_n_f32(x0, w2), x3);
+        float32x4_t tc1 = vaddq_f32(ts0, tc0);
+        float32x4_t tc2 = vsubq_f32(ts0, tc0);
+        ts0 = vfmaq_n_f32(x2, x5, w0);
+        tc0 = vfmaq_n_f32(x0, x3, w2);
+        float32x4_t ts1 = vaddq_f32(ts0, tc0);
+        float32x4_t ts2 = vsubq_f32(tc0, ts0);
+        tc0 = vmulq_n_f32(vsubq_f32(vmulq_n_f32(x1, w1), x4), k1);
+        ts0 = vmulq_n_f32(vfmaq_n_f32(x1, x4, w1), k1);
+        float32x4_t const y0 = vfmaq_n_f32(tc0, tc1, k2);
+        float32x4_t const y5 = vfmsq_n_f32(ts0, ts1, k2);
+        tc2 = vmulq_n_f32(tc2, k3);
+        ts1 = vfmaq_n_f32(ts0, ts1, k4);
+        float32x4_t const y1 = vsubq_f32(tc2, ts1);
+        float32x4_t const y2 = vaddq_f32(tc2, ts1);
+        tc1 = vsubq_f32(vmulq_n_f32(tc1, k4), tc0);
+        ts2 = vmulq_n_f32(ts2, k3);
+        float32x4_t const y3 = vaddq_f32(tc1, ts2);
+        float32x4_t const y4 = vsubq_f32(tc1, ts2);
+        out0[l + 0]  = vgetq_lane_f32(y0, 0); out1[l + 0]  = vgetq_lane_f32(y0, 1);
+        out2[l + 0]  = vgetq_lane_f32(y0, 2); out3[l + 0]  = vgetq_lane_f32(y0, 3);
+        out0[l + 3]  = vgetq_lane_f32(y1, 0); out1[l + 3]  = vgetq_lane_f32(y1, 1);
+        out2[l + 3]  = vgetq_lane_f32(y1, 2); out3[l + 3]  = vgetq_lane_f32(y1, 3);
+        out0[l + 6]  = vgetq_lane_f32(y2, 0); out1[l + 6]  = vgetq_lane_f32(y2, 1);
+        out2[l + 6]  = vgetq_lane_f32(y2, 2); out3[l + 6]  = vgetq_lane_f32(y2, 3);
+        out0[l + 9]  = vgetq_lane_f32(y3, 0); out1[l + 9]  = vgetq_lane_f32(y3, 1);
+        out2[l + 9]  = vgetq_lane_f32(y3, 2); out3[l + 9]  = vgetq_lane_f32(y3, 3);
+        out0[l + 12] = vgetq_lane_f32(y4, 0); out1[l + 12] = vgetq_lane_f32(y4, 1);
+        out2[l + 12] = vgetq_lane_f32(y4, 2); out3[l + 12] = vgetq_lane_f32(y4, 3);
+        out0[l + 15] = vgetq_lane_f32(y5, 0); out1[l + 15] = vgetq_lane_f32(y5, 1);
+        out2[l + 15] = vgetq_lane_f32(y5, 2); out3[l + 15] = vgetq_lane_f32(y5, 3);
+    }
+}
+#endif
+
 void
 mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
 {
@@ -1269,6 +1320,55 @@ mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
                                 vst1q_f32(me - 8, vextq_f32(s1, s1, 2));
                             }
                         }
+                    }
+                }
+            }
+            else if (!gi->granule.mixed_block_flag && gi->granule.block_type == SHORT_TYPE) {
+                FLOAT const *const sb0_base = esv->sb_sample[ch][gr][0];
+                FLOAT  *const sb1_base = esv->sb_sample[ch][1 - gr][0];
+                for (band = 0; band < SBLIMIT; band += 4, mdct_enc += 4 * SUBBAND_SAMPLES) {
+                    int const o0 = order[band], o1 = order[band + 1], o2 = order[band + 2], o3 = order[band + 3];
+                    FLOAT const af0 = esv->amp_filter[band], af1 = esv->amp_filter[band + 1];
+                    FLOAT const af2 = esv->amp_filter[band + 2], af3 = esv->amp_filter[band + 3];
+                    if (af0 < 1e-12 && af1 < 1e-12 && af2 < 1e-12 && af3 < 1e-12) {
+                        memset(mdct_enc, 0, 4 * SUBBAND_SAMPLES * sizeof(FLOAT));
+                    }
+                    else {
+                        float32x4_t work[SUBBAND_SAMPLES];
+                        if (af0 < 1.0 && af0 >= 1e-12)
+                            for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o0] *= af0;
+                        if (af1 < 1.0 && af1 >= 1e-12)
+                            for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o1] *= af1;
+                        if (af2 < 1.0 && af2 >= 1e-12)
+                            for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o2] *= af2;
+                        if (af3 < 1.0 && af3 >= 1e-12)
+                            for (k = 0; k < SUBBAND_SAMPLES; k++) sb1_base[k * SBLIMIT + o3] *= af3;
+                        for (k = -NS / 4; k < 0; k++) {
+                            FLOAT const w = win[SHORT_TYPE][k + 3];
+                            int const r0a = (9 + k) * SBLIMIT,  r0b = (8 - k) * SBLIMIT;
+                            int const r0c = (14 - k) * SBLIMIT, r0d = (15 + k) * SBLIMIT;
+                            int const r1a = (2 - k) * SBLIMIT,  r1b = (3 + k) * SBLIMIT;
+                            float32x4_t const v0a = { sb0_base[r0a + o0], sb0_base[r0a + o1], sb0_base[r0a + o2], sb0_base[r0a + o3] };
+                            float32x4_t const v0b = { sb0_base[r0b + o0], sb0_base[r0b + o1], sb0_base[r0b + o2], sb0_base[r0b + o3] };
+                            float32x4_t const v0c = { sb0_base[r0c + o0], sb0_base[r0c + o1], sb0_base[r0c + o2], sb0_base[r0c + o3] };
+                            float32x4_t const v0d = { sb0_base[r0d + o0], sb0_base[r0d + o1], sb0_base[r0d + o2], sb0_base[r0d + o3] };
+                            float32x4_t const v1a = { sb1_base[r1a + o0], sb1_base[r1a + o1], sb1_base[r1a + o2], sb1_base[r1a + o3] };
+                            float32x4_t const v1b = { sb1_base[r1b + o0], sb1_base[r1b + o1], sb1_base[r1b + o2], sb1_base[r1b + o3] };
+                            float32x4_t const v1c = { sb1_base[r0b + o0], sb1_base[r0b + o1], sb1_base[r0b + o2], sb1_base[r0b + o3] };
+                            float32x4_t const v1d = { sb1_base[r0a + o0], sb1_base[r0a + o1], sb1_base[r0a + o2], sb1_base[r0a + o3] };
+                            work[k * 3 + 9]  = vsubq_f32(vmulq_n_f32(v0a, w), v0b);
+                            work[k * 3 + 18] = vfmaq_n_f32(v0d, v0c, w);
+                            work[k * 3 + 10] = vsubq_f32(vmulq_n_f32(v0d, w), v0c);
+                            work[k * 3 + 19] = vfmaq_n_f32(v1b, v1a, w);
+                            work[k * 3 + 11] = vsubq_f32(vmulq_n_f32(v1b, w), v1a);
+                            work[k * 3 + 20] = vfmaq_n_f32(v1d, v1c, w);
+                        }
+                        mdct_short_4(mdct_enc, mdct_enc + SUBBAND_SAMPLES,
+                                     mdct_enc + 2 * SUBBAND_SAMPLES, mdct_enc + 3 * SUBBAND_SAMPLES, work);
+                        if (af0 < 1e-12) memset(mdct_enc, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
+                        if (af1 < 1e-12) memset(mdct_enc + SUBBAND_SAMPLES, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
+                        if (af2 < 1e-12) memset(mdct_enc + 2 * SUBBAND_SAMPLES, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
+                        if (af3 < 1e-12) memset(mdct_enc + 3 * SUBBAND_SAMPLES, 0, SUBBAND_SAMPLES * sizeof(FLOAT));
                     }
                 }
             }

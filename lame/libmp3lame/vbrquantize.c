@@ -34,6 +34,9 @@
 #include "vbrquantize.h"
 #include "quantize_pvt.h"
 #include "vector/lame_intrin.h"
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+# include <arm_neon.h>
+#endif
 
 
 
@@ -253,6 +256,39 @@ calc_sfb_noise_x34(const FLOAT * xr, const FLOAT * xr34, unsigned int bw, uint8_
 #if defined( HAVE_SSE2_INTRINSICS )
     if (impl >= VECTOR_IMPL_SSE2 && bw >= CALC_SFB_NOISE_VECTOR_MIN) {
         return calc_sfb_noise_x34_sse2(xr, xr34, bw, sfpow, sfpow34, adj43, pow43);
+    }
+#elif (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+    if (bw >= 4) {
+        float32x4_t const vsf34 = vdupq_n_f32(sfpow34);
+        float32x4_t const vsf = vdupq_n_f32(sfpow);
+        float32x4_t vacc = vdupq_n_f32(0.0f);
+        unsigned int i = bw >> 2u;
+        unsigned int const rem = bw & 3u;
+        while (i-- > 0) {
+            float32x4_t const vx = vmulq_f32(vld1q_f32(xr34), vsf34);
+            int32x4_t const vl = vcvtq_s32_f32(vx);
+            float32x4_t const vadj = {
+                adj43[vgetq_lane_s32(vl, 0)], adj43[vgetq_lane_s32(vl, 1)],
+                adj43[vgetq_lane_s32(vl, 2)], adj43[vgetq_lane_s32(vl, 3)]
+            };
+            int32x4_t const vq = vcvtq_s32_f32(vaddq_f32(vx, vadj));
+            float32x4_t const vp43 = {
+                pow43[vgetq_lane_s32(vq, 0)], pow43[vgetq_lane_s32(vq, 1)],
+                pow43[vgetq_lane_s32(vq, 2)], pow43[vgetq_lane_s32(vq, 3)]
+            };
+            float32x4_t const vd = vfmsq_f32(vabsq_f32(vld1q_f32(xr)), vsf, vp43);
+            vacc = vfmaq_f32(vacc, vd, vd);
+            xr += 4;
+            xr34 += 4;
+        }
+        xfsf = vaddvq_f32(vacc);
+        for (unsigned int r = 0; r < rem; r++) {
+            FLOAT const xv = sfpow34 * xr34[r];
+            int const qv = (int) (xv + adj43[(int) xv]);
+            FLOAT const dv = fabsf(xr[r]) - sfpow * pow43[qv];
+            xfsf += dv * dv;
+        }
+        return xfsf;
     }
 #endif
 #endif

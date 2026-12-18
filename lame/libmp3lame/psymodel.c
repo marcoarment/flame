@@ -1903,6 +1903,96 @@ vbrpsy_compute_MS_thresholds(const FLOAT eb[4][CBANDS], FLOAT thr[4][CBANDS],
     FLOAT const msfix2_base = msfix * 2.f;
     FLOAT   rside, rmid;
     int     b, line_acc = 0;
+#if defined(PSY_NEON) && defined(__aarch64__)
+    {
+        FLOAT   msfix2_arr[CBANDS];
+        int const use_hi = (msfix > 0.f && msfix_hi_hz > 0.f);
+        float32x4_t const v158 = vdupq_n_f32(1.58f);
+        float32x4_t const v1   = vdupq_n_f32(1.0f);
+        float32x4_t const v0   = vdupq_n_f32(0.0f);
+        float32x4_t const vmsc_s = vdupq_n_f32(mld_scale);
+        float32x4_t const vathl = vdupq_n_f32(athlower);
+        float32x4_t const vms2b = vdupq_n_f32(msfix2_base);
+        float32x4_t const veps  = vdupq_n_f32(1e-30f);
+        if (use_hi) {
+            for (b = 0; b < n; ++b) {
+                FLOAT const fc_b = (line_acc + 0.5f * numlines[b]) * hz_per_line;
+                line_acc += numlines[b];
+                if (fc_b > msfix_hi_hz) {
+                    FLOAT const oct = log2f(fc_b / msfix_hi_hz);
+                    msfix2_arr[b] = msfix2_base * (1.0f + 4.0f * oct * oct);
+                }
+                else
+                    msfix2_arr[b] = msfix2_base;
+            }
+        }
+        b = 0;
+        for (; b + 4 <= n; b += 4) {
+            float32x4_t const ebM  = vld1q_f32(eb[2] + b);
+            float32x4_t const ebS  = vld1q_f32(eb[3] + b);
+            float32x4_t const thmL = vld1q_f32(thr[0] + b);
+            float32x4_t const thmR = vld1q_f32(thr[1] + b);
+            float32x4_t thmM = vld1q_f32(thr[2] + b);
+            float32x4_t thmS = vld1q_f32(thr[3] + b);
+            uint32x4_t const ok = vandq_u32(vcleq_f32(thmL, vmulq_f32(v158, thmR)),
+                                            vcleq_f32(thmR, vmulq_f32(v158, thmL)));
+            float32x4_t msc = vld1q_f32(cb_mld + b);
+            if (mld_scale > 0.f)
+                msc = vminq_f32(vmulq_f32(msc, vmsc_s), v1);
+            float32x4_t vrm = vbslq_f32(ok, vmaxq_f32(thmM, vminq_f32(thmS, vmulq_f32(msc, ebS))), thmM);
+            float32x4_t vrs = vbslq_f32(ok, vmaxq_f32(thmS, vminq_f32(thmM, vmulq_f32(msc, ebM))), thmS);
+            if (msfix > 0.f) {
+                float32x4_t const ath = vmulq_f32(vld1q_f32(ath_cb + b), vathl);
+                float32x4_t const thmLR = vminq_f32(vmaxq_f32(thmL, ath), vmaxq_f32(thmR, ath));
+                float32x4_t const vms2 = use_hi ? vld1q_f32(msfix2_arr + b) : vms2b;
+                thmM = vmaxq_f32(vrm, ath);
+                thmS = vmaxq_f32(vrs, ath);
+                float32x4_t const thmMS = vaddq_f32(thmM, thmS);
+                float32x4_t const lim = vmulq_f32(thmLR, vms2);
+                uint32x4_t const clamp = vandq_u32(vcgtq_f32(thmMS, v0), vcltq_f32(lim, thmMS));
+                float32x4_t const f = vdivq_f32(lim, vmaxq_f32(thmMS, veps));
+                thmM = vbslq_f32(clamp, vmulq_f32(thmM, f), thmM);
+                thmS = vbslq_f32(clamp, vmulq_f32(thmS, f), thmS);
+                vrm = vminq_f32(thmM, vrm);
+                vrs = vminq_f32(thmS, vrs);
+            }
+            vst1q_f32(thr[2] + b, vminq_f32(vrm, ebM));
+            vst1q_f32(thr[3] + b, vminq_f32(vrs, ebS));
+        }
+        for (; b < n; ++b) {
+            FLOAT const msfix2 = use_hi ? msfix2_arr[b] : msfix2_base;
+            FLOAT const ebM = eb[2][b], ebS = eb[3][b];
+            FLOAT const thmL = thr[0][b], thmR = thr[1][b];
+            FLOAT   thmM = thr[2][b], thmS = thr[3][b];
+            if (thmL <= 1.58f * thmR && thmR <= 1.58f * thmL) {
+                FLOAT const ms_c = (mld_scale > 0.f) ? Min(cb_mld[b] * mld_scale, 1.0f) : cb_mld[b];
+                rmid = Max(thmM, Min(thmS, ms_c * ebS));
+                rside = Max(thmS, Min(thmM, ms_c * ebM));
+            }
+            else {
+                rmid = thmM;
+                rside = thmS;
+            }
+            if (msfix > 0.f) {
+                FLOAT const ath = ath_cb[b] * athlower;
+                FLOAT const thmLR = Min(Max(thmL, ath), Max(thmR, ath));
+                thmM = Max(rmid, ath);
+                thmS = Max(rside, ath);
+                FLOAT const thmMS = thmM + thmS;
+                if (thmMS > 0.f && (thmLR * msfix2) < thmMS) {
+                    FLOAT const f = thmLR * msfix2 / thmMS;
+                    thmM *= f;
+                    thmS *= f;
+                }
+                rmid = Min(thmM, rmid);
+                rside = Min(thmS, rside);
+            }
+            thr[2][b] = Min(rmid, ebM);
+            thr[3][b] = Min(rside, ebS);
+        }
+        return;
+    }
+#endif
     for (b = 0; b < n; ++b) {
         FLOAT const fc_b = (line_acc + 0.5f * numlines[b]) * hz_per_line;
         FLOAT   msfix2 = msfix2_base;

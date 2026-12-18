@@ -39,6 +39,9 @@
 #include "tables.h"
 
 #define PRECOMPUTE
+#if (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+# include <arm_neon.h>
+#endif
 #if defined(__FreeBSD__) && !defined(__alpha__)
 # include <machine/floatingpoint.h>
 #endif
@@ -698,6 +701,41 @@ fill_buffer_resample(lame_internal_flags * gfc,
         joff = floor((offset * 2 * bpc) + bpc + .5);
 
         xvalue = 0.;
+#if defined(PRECOMPUTE) && (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__aarch64__)
+        {
+            int const base = j - filter_l / 2;
+            const FLOAT *const flt = esv->blackfilt[joff];
+            if (base >= 0) {
+                const sample_t *const p = inbuf + base;
+                int const ntaps = filter_l + 1;
+                float32x4_t a0 = vdupq_n_f32(0.0f), a1 = vdupq_n_f32(0.0f);
+                float32x4_t a2 = vdupq_n_f32(0.0f), a3 = vdupq_n_f32(0.0f);
+                i = 0;
+                for (; i + 16 <= ntaps; i += 16) {
+                    a0 = vfmaq_f32(a0, vld1q_f32(p + i),      vld1q_f32(flt + i));
+                    a1 = vfmaq_f32(a1, vld1q_f32(p + i + 4),  vld1q_f32(flt + i + 4));
+                    a2 = vfmaq_f32(a2, vld1q_f32(p + i + 8),  vld1q_f32(flt + i + 8));
+                    a3 = vfmaq_f32(a3, vld1q_f32(p + i + 12), vld1q_f32(flt + i + 12));
+                }
+                for (; i + 4 <= ntaps; i += 4) {
+                    a0 = vfmaq_f32(a0, vld1q_f32(p + i), vld1q_f32(flt + i));
+                }
+                xvalue = vaddvq_f32(vaddq_f32(vaddq_f32(a0, a1), vaddq_f32(a2, a3)));
+                for (; i < ntaps; ++i)
+                    xvalue += p[i] * flt[i];
+            }
+            else {
+                for (i = 0; i <= filter_l; ++i) {
+                    int const j2 = i + base;
+                    sample_t y;
+                    assert(j2 < len);
+                    assert(j2 + BLACKSIZE >= 0);
+                    y = (j2 < 0) ? inbuf_old[BLACKSIZE + j2] : inbuf[j2];
+                    xvalue += y * flt[i];
+                }
+            }
+        }
+#else
         for (i = 0; i <= filter_l; ++i) {
             int const j2 = i + j - filter_l / 2;
             sample_t y;
@@ -710,6 +748,7 @@ fill_buffer_resample(lame_internal_flags * gfc,
             xvalue += y * blackman(i - offset, fcn, filter_l); /* very slow! */
 #endif
         }
+#endif
         outbuf[k] = xvalue;
     }
 
