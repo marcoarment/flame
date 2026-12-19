@@ -8707,6 +8707,7 @@ fq_rdoq_ex(const lame_internal_flags * gfc, const flame_params_t * fp, gr_info *
                 raw_ok[b] = 0;
                 eff_dist_ok[b] = 1;
                 pen[b] = has_pen[b] ? u->pz[b] : 0.0f;
+                istep[b] = 0.0f; /* read by Pass 2's per-band threshold setup */
                 tot_D += dist[b];
                 tot_pen += pen[b];
                 continue;
