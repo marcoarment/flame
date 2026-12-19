@@ -62,6 +62,7 @@
 #ifdef __APPLE__
 #include <mach/thread_act.h>
 #include <mach/thread_policy.h>
+#include <sys/sysctl.h>
 static inline void
 fq_set_l2_affinity(int tag)
 {
@@ -70,6 +71,21 @@ fq_set_l2_affinity(int tag)
                              THREAD_AFFINITY_POLICY,
                              (thread_policy_t) &policy,
                              THREAD_AFFINITY_POLICY_COUNT);
+}
+static inline int
+fq_pcore_count(void)
+{
+    int     n = 0;
+    size_t  sz = sizeof(n);
+    if (sysctlbyname("hw.perflevel0.logicalcpu", &n, &sz, NULL, 0) == 0 && n > 0)
+        return n;
+    return (int) sysconf(_SC_NPROCESSORS_ONLN);
+}
+#else
+static inline int
+fq_pcore_count(void)
+{
+    return (int) sysconf(_SC_NPROCESSORS_ONLN);
 }
 #endif
 #define FQ_PARALLEL 1
@@ -259,15 +275,191 @@ fq_parallel_for(fq_pool * pool, size_t n, void *ctx, void (*fn)(void *, size_t))
         }
     }
 }
+
+/* Tier-2 wide P-core batch pool (no single-cluster pin, sleeps between 16-frame batches) */
+#define FQ_BATCH_MAX 16
+#define FQ_BATCH_MAX_WORKERS (FQ_BATCH_MAX - 1)
+static _Thread_local int fq_in_batch_worker = 0;
+typedef struct fq_batch_pool fq_batch_pool;
+typedef struct {
+    fq_batch_pool *pool;
+    int     id;
+} fq_bworker_arg;
+struct fq_batch_pool {
+    pthread_t th[FQ_BATCH_MAX_WORKERS];
+    fq_bworker_arg warg[FQ_BATCH_MAX_WORKERS];
+    pthread_mutex_t mu;
+    pthread_cond_t cv;
+    void    (*fn)(void *, size_t);
+    void   *ctx;
+    size_t  n_tasks;
+    int     nworkers;
+    int     started;
+    _Atomic uint64_t gen;
+    _Atomic int stop;
+    _Atomic int sleeping;
+    fq_worker_done wdone[FQ_BATCH_MAX_WORKERS];
+};
+static void *
+fq_batch_worker_main(void *arg)
+{
+    fq_bworker_arg *const wa = (fq_bworker_arg *) arg;
+    fq_batch_pool *const pool = wa->pool;
+    int const id = wa->id;
+    int const wi = id - 1;
+    uint64_t seen = 0;
+    for (;;) {
+        uint64_t g;
+        int spins = 0;
+        while ((g = atomic_load_explicit(&pool->gen, memory_order_acquire)) == seen) {
+            if (atomic_load_explicit(&pool->stop, memory_order_acquire))
+                return NULL;
+            if (spins < 2000) {
+#if defined(__aarch64__)
+                __asm__ volatile("yield" ::: "memory");
+#elif defined(__x86_64__)
+                __asm__ volatile("pause" ::: "memory");
+#endif
+                spins++;
+            }
+            else {
+                pthread_mutex_lock(&pool->mu);
+                atomic_fetch_add_explicit(&pool->sleeping, 1, memory_order_seq_cst);
+                while ((g = atomic_load_explicit(&pool->gen, memory_order_seq_cst)) == seen
+                       && !atomic_load_explicit(&pool->stop, memory_order_acquire))
+                    pthread_cond_wait(&pool->cv, &pool->mu);
+                atomic_fetch_sub_explicit(&pool->sleeping, 1, memory_order_relaxed);
+                pthread_mutex_unlock(&pool->mu);
+                break;
+            }
+        }
+        if (atomic_load_explicit(&pool->stop, memory_order_acquire))
+            return NULL;
+        seen = g;
+        if ((size_t) id < pool->n_tasks)
+            pool->fn(pool->ctx, (size_t) id);
+        atomic_store_explicit(&pool->wdone[wi].done, g, memory_order_release);
+    }
+}
+static void
+fq_batch_pool_init(fq_batch_pool * pool, int max_threads)
+{
+    int nw = max_threads - 1;
+    int i;
+    if (nw > FQ_BATCH_MAX_WORKERS)
+        nw = FQ_BATCH_MAX_WORKERS;
+    if (nw <= 0) {
+        pool->started = -1;
+        return;
+    }
+    pthread_mutex_init(&pool->mu, NULL);
+    pthread_cond_init(&pool->cv, NULL);
+    atomic_init(&pool->gen, 0);
+    atomic_init(&pool->stop, 0);
+    atomic_init(&pool->sleeping, 0);
+    for (i = 0; i < nw; i++)
+        atomic_init(&pool->wdone[i].done, 0);
+    pool->fn = NULL;
+    pool->ctx = NULL;
+    pool->n_tasks = 0;
+    pool->nworkers = nw;
+    pool->started = 1;
+    for (i = 0; i < nw; i++) {
+        pool->warg[i].pool = pool;
+        pool->warg[i].id = i + 1;
+        if (pthread_create(&pool->th[i], NULL, fq_batch_worker_main, &pool->warg[i]) != 0) {
+            pool->nworkers = i;
+            break;
+        }
+    }
+    if (pool->nworkers == 0) {
+        pthread_cond_destroy(&pool->cv);
+        pthread_mutex_destroy(&pool->mu);
+        pool->started = -1;
+    }
+}
+static void
+fq_batch_pool_destroy(fq_batch_pool * pool)
+{
+    int i;
+    if (pool->started != 1)
+        return;
+    atomic_store_explicit(&pool->stop, 1, memory_order_seq_cst);
+    pthread_mutex_lock(&pool->mu);
+    pthread_cond_broadcast(&pool->cv);
+    pthread_mutex_unlock(&pool->mu);
+    for (i = 0; i < pool->nworkers; i++)
+        pthread_join(pool->th[i], NULL);
+    pthread_cond_destroy(&pool->cv);
+    pthread_mutex_destroy(&pool->mu);
+    pool->started = 0;
+}
+static inline void
+fq_batch_parallel_for(fq_batch_pool * pool, int max_threads, size_t n, void *ctx, void (*fn)(void *, size_t))
+{
+    uint64_t g;
+    int i, nw_wait;
+    if (n <= 1) {
+        if (n == 1)
+            fn(ctx, 0);
+        return;
+    }
+    if (pool->started == 0)
+        fq_batch_pool_init(pool, max_threads);
+    if (pool->started != 1) {
+        size_t j;
+        for (j = 0; j < n; j++)
+            fn(ctx, j);
+        return;
+    }
+    pool->fn = fn;
+    pool->ctx = ctx;
+    pool->n_tasks = n;
+    g = atomic_fetch_add_explicit(&pool->gen, 1, memory_order_seq_cst) + 1;
+    if (atomic_load_explicit(&pool->sleeping, memory_order_seq_cst) > 0) {
+        pthread_mutex_lock(&pool->mu);
+        pthread_cond_broadcast(&pool->cv);
+        pthread_mutex_unlock(&pool->mu);
+    }
+    fn(ctx, 0);
+    {
+        size_t j;
+        for (j = (size_t) pool->nworkers + 1; j < n; j++)
+            fn(ctx, j);
+    }
+    nw_wait = pool->nworkers;
+    for (i = 0; i < nw_wait; i++) {
+        while (atomic_load_explicit(&pool->wdone[i].done, memory_order_acquire) != g) {
+#if defined(__aarch64__)
+            __asm__ volatile("yield" ::: "memory");
+#elif defined(__x86_64__)
+            __asm__ volatile("pause" ::: "memory");
+#endif
+        }
+    }
+}
 #else
+#define FQ_BATCH_MAX 16
+static int fq_in_batch_worker = 0;
+static inline int fq_pcore_count(void) { return 1; }
 typedef struct { int unused; } fq_pool;
+typedef struct { int unused; } fq_batch_pool;
 static inline void fq_pool_destroy(fq_pool * pool) { (void) pool; }
+static inline void fq_batch_pool_destroy(fq_batch_pool * pool) { (void) pool; }
 static inline int fq_pool_threads(fq_pool * pool) { (void) pool; return 1; }
 static inline void
 fq_parallel_for(fq_pool * pool, size_t n, void *ctx, void (*fn)(void *, size_t))
 {
     size_t i;
     (void) pool;
+    for (i = 0; i < n; i++)
+        fn(ctx, i);
+}
+static inline void
+fq_batch_parallel_for(fq_batch_pool * pool, int max_threads, size_t n, void *ctx, void (*fn)(void *, size_t))
+{
+    size_t i;
+    (void) pool; (void) max_threads;
     for (i = 0; i < n; i++)
         fn(ctx, i);
 }
@@ -1278,6 +1470,8 @@ typedef struct {
     float   tonal_f[2][2][22];
     float   ath_f[2][2][22];
     int     nb_f[2][2];
+    unsigned char has_kap_f[4];
+    float   kap_mul_f[4][SFBMAX];
     size_t  arena_start, arena_end;
 } fq_frame;
 
@@ -2477,6 +2671,11 @@ typedef struct {
     float   Vp[3 * 512 + 16]; /* the values after a frame, padded below (cannot be afforded) and above (reservoir full) */
     double  sumD, sumBits, sumBudget, sumPart2, sumScfsi, sumShort, sumLR;
     fq_pool pool;
+    fq_batch_pool batch_pool;
+    float  *batch_tbl;
+    int     batch_n;
+    int     n_staged;
+    int     staged_idx[FQ_BATCH_MAX];
 } fq_state;
 
 void
@@ -2484,6 +2683,7 @@ flame_free(lame_internal_flags * gfc)
 {
     fq_state *const st = (fq_state *) gfc->flame;
     if (st) {
+        fq_batch_pool_destroy(&st->batch_pool);
         fq_pool_destroy(&st->pool);
         if (st->p.verbose)
             fprintf(stderr, "flame: frames=%ld D/frame=%.4f bits/budget=%.4f part2=%.4f scfsi=%.3f short=%.3f lr=%.3f\n", st->nout,
@@ -2505,6 +2705,7 @@ flame_free(lame_internal_flags * gfc)
                     free(st->q[fi].units[ui].tbl_heap);
             free(st->q);
         }
+        free(st->batch_tbl);
         free(st->tbl_arena);
         free(st);
         gfc->flame = NULL;
@@ -10812,7 +11013,7 @@ fq_extend_worker(void *vctx, size_t idx)
     int const gr = ui >> 1;
     int const ch = ui & 1;
     fq_unit *const u = &ctx->f->units[ui];
-    if (st_x && u->tbl_base != st_x->sc.build_tbl[ui] && u->tbl_base != u->tbl_heap) {
+    if (!fq_in_batch_worker && st_x && u->tbl_base != st_x->sc.build_tbl[ui] && u->tbl_base != u->tbl_heap) {
         int const used = fq_unit_tbl_used(u);
         if (used <= FQ_BUILD_TBL_FLOATS) {
             if (used > 0 && u->tbl_base != NULL)
@@ -10852,7 +11053,7 @@ fq_extend(const lame_internal_flags * gfc, const flame_params_t * fp, fq_frame *
     xctx.fp = fp;
     xctx.f = f;
     xctx.dstop = (float) pow(2.0, l2_floor);
-    if (st_x)
+    if (st_x && !fq_in_batch_worker)
         fq_parallel_for(&st_x->pool, (size_t) n_xt, &xctx, fq_extend_worker);
     else {
         int ti;
@@ -11317,7 +11518,7 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
             for (ch = 0; ch < cfg->channels_out; ch++)
                 if (f->units[gr * 2 + ch].active)
                     pctx.task_ui[n_pt++] = (unsigned char) (gr * 2 + ch);
-        if (st_p)
+        if (st_p && !fq_in_batch_worker)
             fq_parallel_for(&st_p->pool, (size_t) n_pt, &pctx, fq_proxy16_worker);
         else
             for (ti = 0; ti < n_pt; ti++)
@@ -12347,6 +12548,8 @@ fq_plan(fq_state * st, int resv_bits, int resv_max)
     int     n = st->count;
     while (n > 1 && !st->q[(st->head + n - 1) % st->cap].built)
         n--;
+    if (n > st->p.lookahead + 1)
+        n = st->p.lookahead + 1;
     float const lam_end = (float) pow(2.0, st->l2_last) * st->p.endval;
     float  *Vn = st->V[0], *Vc = st->V[1];
     float  *restrict vp = st->Vp + (R + 1);
@@ -14937,8 +15140,8 @@ fq_prep_batch_worker(void *vctx, size_t idx)
 }
 
 static void
-fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
-                 const III_psy_ratio ratio[2][2], int mode_ext)
+fq_analyze_units_ex(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
+                    const III_psy_ratio ratio[2][2], int mode_ext, int stage_only, int resv_max)
 {
     SessionConfig_t *const cfg = &gfc->cfg;
     III_side_info_t *const l3_side = &gfc->l3_side;
@@ -15082,7 +15285,21 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                 }
             }
             memcpy(&f->tt[gr][ch], gi, offsetof(gr_info, quant.l3_enc));
+            if (stage_only) {
+                f->has_kap_f[ui] = (unsigned char) (u->active ? bctx.has_kap[ui] : 0);
+                if (u->active) {
+                    memcpy(f->saved_xmin[gr][ch], bctx.l3_xmin[ui], (size_t) gi->granule.psymax * sizeof(FLOAT));
+                    if (bctx.has_kap[ui])
+                        memcpy(f->kap_mul_f[ui], bctx.kap_mul[ui], (size_t) gi->granule.psymax * sizeof(float));
+                }
+            }
         }
+    }
+    if (stage_only) {
+        f->stereo_t_env_f = stereo_t_env;
+        f->resv_max_f = resv_max;
+        f->built = 0;
+        return;
     }
     if (n_tasks > 0) {
         int     ti, nc = 0;
@@ -15166,6 +15383,13 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
             }
         }
     }
+}
+
+static void
+fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
+                 const III_psy_ratio ratio[2][2], int mode_ext)
+{
+    fq_analyze_units_ex(gfc, st, f, ratio, mode_ext, 0, 0);
 }
 
 /*
@@ -15828,6 +16052,79 @@ fq_plan_pack_worker(void *vctx, size_t idx)
         fq_pack_frame_arena(ctx->st, ctx->f_pack);
 }
 
+typedef struct {
+    const lame_internal_flags *gfc;
+    fq_state *st;
+    fq_frame *frames[FQ_BATCH_MAX];
+    double  l2_center;
+    float   proxy_b_ratio;
+    float   proxy_D_ratio;
+    int     resv_R;
+    double  l2c_out[FQ_BATCH_MAX];
+} fq_batch_frames_ctx;
+
+static void
+fq_batch_frame_worker(void *vctx, size_t idx)
+{
+    fq_batch_frames_ctx *const ctx = (fq_batch_frames_ctx *) vctx;
+    const lame_internal_flags *const gfc = ctx->gfc;
+    SessionConfig_t const *const cfg = &gfc->cfg;
+    fq_state *const st = ctx->st;
+    fq_frame *const f = ctx->frames[idx];
+    float const dstop = (float) pow(2.0, f->l2_floor);
+    int     gr, ch;
+    double  l2c = ctx->l2_center;
+
+    fq_in_batch_worker = 1;
+    for (gr = 0; gr < cfg->mode_gr; gr++) {
+        for (ch = 0; ch < cfg->channels_out; ch++) {
+            int const ui = gr * 2 + ch;
+            fq_unit *const u = &f->units[ui];
+            if (!u->active)
+                continue;
+            {
+                const gr_info *const gi = &f->tt[gr][ch];
+                const fq_geom *const gm = &st->geom[gi->granule.block_type == SHORT_TYPE];
+                int const is_side = (ch == 1 && f->mode_ext == MPG_MD_MS_LR);
+                u->tbl_base = st->batch_tbl + ((size_t) idx * 4u + (size_t) ui) * FQ_BUILD_TBL_FLOATS;
+                u->tbl_cap = FQ_BUILD_TBL_FLOATS;
+                fq_build(gfc, &st->p, gm, gi, f->saved_xmin[gr][ch], f->xrpow[gr][ch],
+                         u, dstop, 0, is_side, f->stereo_t_env_f,
+                         f->has_kap_f[ui] ? f->kap_mul_f[ui] : NULL);
+            }
+        }
+    }
+    fq_frame_points(gfc, &st->p, NULL, f, ctx->l2_center, f->mean_bits + f->resv_max_f,
+                    ctx->proxy_b_ratio, ctx->proxy_D_ratio, &l2c);
+    if (ctx->resv_R > 0)
+        fq_build_dp_tables(f, ctx->resv_R);
+    ctx->l2c_out[idx] = l2c;
+    f->built = 1;
+    fq_in_batch_worker = 0;
+}
+
+static void
+fq_flush_batch(const lame_internal_flags * gfc, fq_state * st, int resv_max)
+{
+    fq_batch_frames_ctx bctx;
+    int     k, n = st->n_staged;
+    if (n <= 0)
+        return;
+    bctx.gfc = gfc;
+    bctx.st = st;
+    bctx.l2_center = st->l2_center;
+    bctx.proxy_b_ratio = st->proxy_b_ratio;
+    bctx.proxy_D_ratio = st->proxy_D_ratio;
+    bctx.resv_R = resv_max / 8;
+    for (k = 0; k < n; k++)
+        bctx.frames[k] = &st->q[st->staged_idx[k]];
+    fq_batch_parallel_for(&st->batch_pool, st->batch_n, (size_t) n, &bctx, fq_batch_frame_worker);
+    for (k = 0; k < n; k++)
+        fq_pack_frame_arena(st, bctx.frames[k]);
+    st->l2_center = bctx.l2c_out[n - 1];
+    st->n_staged = 0;
+}
+
 static void
 flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
 {
@@ -15843,13 +16140,21 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
         fq_tables_init();
         st = (fq_state *) calloc(1, sizeof(fq_state));
         if (st) {
-            st->cap = Max(cfg->flame.lookahead, 0) + 1;
+            int const pc = fq_pcore_count();
+            int const bn = (pc >= 8 && cfg->flame.lookahead >= 16 && cfg->flame.nn_scale == 0.0f
+                            && cfg->flame.rdo_ms == 0)
+                ? Min(pc - 3, 12) : 1;
+            st->batch_n = bn;
+            st->cap = Max(cfg->flame.lookahead, 0) + 1 + (bn - 1);
             st->q = (fq_frame *) calloc((size_t) st->cap, sizeof(fq_frame));
             st->arena_cap = (size_t) st->cap * 16384u;
             st->tbl_arena = (float *) malloc(st->arena_cap * sizeof(float));
+            if (bn > 1)
+                st->batch_tbl = (float *) malloc((size_t) bn * 4u * FQ_BUILD_TBL_FLOATS * sizeof(float));
         }
-        if (!st || !st->q || !st->tbl_arena) {
+        if (!st || !st->q || !st->tbl_arena || (st->batch_n > 1 && !st->batch_tbl)) {
             if (st) {
+                free(st->batch_tbl);
                 free(st->tbl_arena);
                 free(st->q);
             }
@@ -15977,6 +16282,14 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
             }
             st->count++;
         }
+        else if (st->batch_n > 1) {
+            int const f_idx = (st->head + st->count) % st->cap;
+            fq_analyze_units_ex(gfc, st, f, use_ratio, use_mext, 1, resv_max);
+            st->staged_idx[st->n_staged++] = f_idx;
+            st->count++;
+            if (st->n_staged >= st->batch_n)
+                fq_flush_batch(gfc, st, resv_max);
+        }
         else {
             fq_analyze_units(gfc, st, f, use_ratio, use_mext);
             fq_frame_points(gfc, &st->p, &st->sc, f, st->l2_center, f->mean_bits + resv_max, st->proxy_b_ratio, st->proxy_D_ratio, &l2c);
@@ -15997,9 +16310,14 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
     /* write the oldest frame */
     f = &st->q[st->head];
     if (!f->built) {
-        const fq_frame *fn1 = (st->count >= 2) ? &st->q[(st->head + 1) % st->cap] : NULL;
-        const fq_frame *fn2 = (st->count >= 3) ? &st->q[(st->head + 2) % st->cap] : NULL;
-        fq_finalize_frame(gfc, st, f, fn1, fn2);
+        if (st->batch_n > 1 && st->n_staged > 0) {
+            fq_flush_batch(gfc, st, resv_max);
+        }
+        else {
+            const fq_frame *fn1 = (st->count >= 2) ? &st->q[(st->head + 1) % st->cap] : NULL;
+            const fq_frame *fn2 = (st->count >= 3) ? &st->q[(st->head + 2) % st->cap] : NULL;
+            fq_finalize_frame(gfc, st, f, fn1, fn2);
+        }
     }
     gfc->ov_enc.mode_ext = f->mode_ext;
     gfc->ov_enc.padding = f->padding;
