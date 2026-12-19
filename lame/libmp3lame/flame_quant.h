@@ -1105,13 +1105,17 @@ typedef struct {
     unsigned char trunc[SFBMAX]; /* the table stops where finer steps were not worth it at the floor */
     unsigned char has_v[SFBMAX]; /* bitmask of populated extra variants (bit 1=v1, 2=v2, 3=v3) */
     unsigned char vk_lo[FQ_NV][SFBMAX], vk_hi[FQ_NV][SFBMAX]; /* [lo, hi) populated k range per variant */
+#define FQ_BUILD_TBL_FLOATS 12288 /* 48 KB per-unit scratch (> worst-case 39-band short block) */
+#define FQ_BUILD_TBL_HALF   (FQ_BUILD_TBL_FLOATS / 2)
     float   mxp[SFBMAX];
-    float   dist0[SFBMAX][FQ_NS];
-    float   fb0[SFBMAX][FQ_NS]; /* bits as float; an unavailable variant has dist FQ_BIG and fb = fbp = 0 */
-    float   fbp0[SFBMAX][FQ_NS]; /* fb + pen (so pen = fbp - fb; saves 240 KB/frame) */
-    float   distv[FQ_NV - 1][SFBMAX][FQ_NS_V];
-    float   fbv[FQ_NV - 1][SFBMAX][FQ_NS_V];
-    float   fbpv[FQ_NV - 1][SFBMAX][FQ_NS_V];
+    float  *tbl_base;        /* points to sc->build_tbl[ui] during build, then st->tbl_arena */
+    float  *tbl_heap;        /* rare overflow fallback if repeated fq_extend exceeds build_tbl */
+    int     tbl_cap;
+    int     tbl_used;
+    int     tbl_used_hi;     /* non-zero only when mono splits bands across 2 threads */
+    int     tbl_split_b;     /* band split index when tbl_used_hi > 0 */
+    uint16_t off_d0[SFBMAX], off_f0[SFBMAX], off_q0[SFBMAX];
+    uint16_t off_dv[FQ_NV - 1][SFBMAX], off_fv[FQ_NV - 1][SFBMAX], off_qv[FQ_NV - 1][SFBMAX];
     /* at the current lambda (C and var live in fq_scratch to save 2.45 MB across lookahead ring): */
     float   ks;              /* scale of the hole penalty (1, or less if the frame can't afford it) */
     int     sbest;           /* largest unconstrained best step of a nonzero band */
@@ -1130,22 +1134,84 @@ typedef struct {
     int     u_air_on;        /* 1 if universal or music HF air coding enabled */
 } fq_unit;
 
+static inline int
+fq_unit_tbl_used(const fq_unit * u)
+{
+    return u->tbl_used + ((u->tbl_used_hi > FQ_BUILD_TBL_HALF) ? (u->tbl_used_hi - FQ_BUILD_TBL_HALF) : 0);
+}
+
+static inline uint16_t
+fq_unit_tbl_alloc(fq_unit * u, int nfloats, int hi_half)
+{
+    int const n = (nfloats + 3) & ~3;
+    if (hi_half) {
+        int const off = u->tbl_used_hi;
+        u->tbl_used_hi = off + n;
+        return (uint16_t) off;
+    }
+    {
+        int const off = u->tbl_used;
+        u->tbl_used = off + n;
+        if (off + n > u->tbl_cap) {
+            int new_cap = (u->tbl_cap > 0) ? (u->tbl_cap * 2) : (FQ_BUILD_TBL_FLOATS * 2);
+            while (new_cap < off + n)
+                new_cap *= 2;
+            if (u->tbl_heap == NULL) {
+                float *p = (float *) malloc((size_t) new_cap * sizeof(float));
+                if (!p)
+                    return 0;
+                if (off > 0 && u->tbl_base != NULL)
+                    memcpy(p, u->tbl_base, (size_t) off * sizeof(float));
+                u->tbl_heap = p;
+                u->tbl_base = p;
+            }
+            else {
+                float *p = (float *) realloc(u->tbl_heap, (size_t) new_cap * sizeof(float));
+                if (!p)
+                    return 0;
+                u->tbl_heap = p;
+                u->tbl_base = p;
+            }
+            u->tbl_cap = new_cap;
+        }
+        return (uint16_t) off;
+    }
+}
+
+static inline const float *
+fq_u_dist0(const fq_unit * u, int b)
+{
+    return u->tbl_base + u->off_d0[b];
+}
+
+static inline const float *
+fq_u_fb0(const fq_unit * u, int b)
+{
+    return u->tbl_base + u->off_f0[b];
+}
+
+static inline const float *
+fq_u_fbp0(const fq_unit * u, int b)
+{
+    return u->tbl_base + u->off_q0[b];
+}
+
 static inline const float *
 fq_u_dist(const fq_unit * u, int v, int b)
 {
-    return (v == 0) ? u->dist0[b] : u->distv[v - 1][b];
+    return u->tbl_base + ((v == 0) ? u->off_d0[b] : u->off_dv[v - 1][b]);
 }
 
 static inline const float *
 fq_u_fb(const fq_unit * u, int v, int b)
 {
-    return (v == 0) ? u->fb0[b] : u->fbv[v - 1][b];
+    return u->tbl_base + ((v == 0) ? u->off_f0[b] : u->off_fv[v - 1][b]);
 }
 
 static inline const float *
 fq_u_fbp(const fq_unit * u, int v, int b)
 {
-    return (v == 0) ? u->fbp0[b] : u->fbpv[v - 1][b];
+    return u->tbl_base + ((v == 0) ? u->off_q0[b] : u->off_qv[v - 1][b]);
 }
 
 typedef struct {
@@ -1193,6 +1259,7 @@ typedef struct {
     float   tonal_f[2][2][22];
     float   ath_f[2][2][22];
     int     nb_f[2][2];
+    size_t  arena_start, arena_end;
 } fq_frame;
 
 typedef struct {
@@ -1229,6 +1296,7 @@ typedef struct {
 
 typedef struct {
     fq_mws  ws[4];
+    float   build_tbl[4][FQ_BUILD_TBL_FLOATS];
     float   C[4][SFBMAX][FQ_NS];
     unsigned char var[4][SFBMAX][FQ_NS];
     double  est, real;       /* statistics: estimated and real bits of all evaluations */
@@ -2365,6 +2433,8 @@ typedef struct {
     fq_scratch sc;
     fq_frame *q;
     fq_frame *rdo_trial;
+    float  *tbl_arena;
+    size_t  arena_cap, arena_tail;
     int     cap, head, count;
     long    nout;            /* frames written */
     double  l2_center;       /* where the last analysed frame used about its own bits */
@@ -2403,8 +2473,20 @@ flame_free(lame_internal_flags * gfc)
                     st->sumShort / Max(1, st->nout) / 4.0, st->sumLR / Max(1, st->nout));
         if (st->p.verbose)
             fprintf(stderr, "flame: real/estimated bits=%.4f\n", st->sc.real / Max(1.0, st->sc.est));
-        free(st->rdo_trial);
-        free(st->q);
+        if (st->rdo_trial) {
+            int ui;
+            for (ui = 0; ui < 4; ui++)
+                free(st->rdo_trial->units[ui].tbl_heap);
+            free(st->rdo_trial);
+        }
+        if (st->q) {
+            int fi, ui;
+            for (fi = 0; fi < st->cap; fi++)
+                for (ui = 0; ui < 4; ui++)
+                    free(st->q[fi].units[ui].tbl_heap);
+            free(st->q);
+        }
+        free(st->tbl_arena);
         free(st);
         gfc->flame = NULL;
     }
@@ -5676,6 +5758,19 @@ fq_build_init(const lame_internal_flags * gfc, const flame_params_t * fp, const 
     float   xmin_ref_pow = 1.0f;
 
     if (!extend) {
+    if (u->tbl_heap) {
+        free(u->tbl_heap);
+        u->tbl_heap = NULL;
+    }
+    u->tbl_used = 0;
+    u->tbl_used_hi = 0;
+    u->tbl_split_b = 0;
+    memset(u->off_d0, 0, sizeof(u->off_d0));
+    memset(u->off_f0, 0, sizeof(u->off_f0));
+    memset(u->off_q0, 0, sizeof(u->off_q0));
+    memset(u->off_dv, 0, sizeof(u->off_dv));
+    memset(u->off_fv, 0, sizeof(u->off_fv));
+    memset(u->off_qv, 0, sizeof(u->off_qv));
     u->nb = gi->granule.psymax;
     u->nsf = gi->granule.sfbmax;
     u->is_short = (gi->granule.block_type == SHORT_TYPE);
@@ -6146,8 +6241,6 @@ fq_build_bands(const lame_internal_flags * gfc, const flame_params_t * fp, const
             /* Batch 4-wide NEON eff_noise + dist + hole_pen for v=0 */
             if (cnt0 > 0) {
                 int const pad0 = (cnt0 + 3) & ~3;
-                float  *restrict d0 = u->dist0[b] + k_start;
-                float  *restrict f0 = u->fb0[b] + k_start;
                 for (j = cnt0; j < pad0; j++) {
                     n0_buf[j] = 0.0f;
                     eq0_buf[j] = en;
@@ -6155,19 +6248,39 @@ fq_build_bands(const lame_internal_flags * gfc, const flame_params_t * fp, const
                 fq_batch_dist_pen(cnt0, n0_buf, eq0_buf, p_base, p_hi_u, wxa, inv_xmin,
                                   has_pen_b, kn_b, hole_p, h_scale, h_floor, en, inv_en,
                                   high_prof, sqrt_en_b, env_beta_b, d_tmp, p_tmp);
-                if (has_pen_b) {
-                    float  *restrict q0 = u->fbp0[b] + k_start;
-                    for (j = 0; j < cnt0; j++) {
-                        d0[j] = d_tmp[j];
-                        f0[j] = fb0_buf[j];
-                        q0[j] = fb0_buf[j] + p_tmp[j];
+                {
+                    int const hi_half = (b_lo > 0);
+                    uint16_t const old_d0 = u->off_d0[b];
+                    uint16_t const old_f0 = u->off_f0[b];
+                    uint16_t const old_q0 = u->off_q0[b];
+                    uint16_t const new_d0 = fq_unit_tbl_alloc(u, k_end, hi_half);
+                    uint16_t const new_f0 = fq_unit_tbl_alloc(u, k_end, hi_half);
+                    uint16_t const new_q0 = has_pen_b ? fq_unit_tbl_alloc(u, k_end, hi_half) : new_f0;
+                    float  *restrict d0 = u->tbl_base + new_d0;
+                    float  *restrict f0 = u->tbl_base + new_f0;
+                    if (extend && k_start > 1) {
+                        memcpy(d0 + 1, u->tbl_base + old_d0 + 1, (size_t) (k_start - 1) * sizeof(float));
+                        memcpy(f0 + 1, u->tbl_base + old_f0 + 1, (size_t) (k_start - 1) * sizeof(float));
                     }
-                }
-                else {
-                    for (j = 0; j < cnt0; j++) {
-                        d0[j] = d_tmp[j];
-                        f0[j] = fb0_buf[j];
+                    if (has_pen_b) {
+                        float  *restrict q0 = u->tbl_base + new_q0;
+                        if (extend && k_start > 1)
+                            memcpy(q0 + 1, u->tbl_base + old_q0 + 1, (size_t) (k_start - 1) * sizeof(float));
+                        for (j = 0; j < cnt0; j++) {
+                            d0[k_start + j] = d_tmp[j];
+                            f0[k_start + j] = fb0_buf[j];
+                            q0[k_start + j] = fb0_buf[j] + p_tmp[j];
+                        }
                     }
+                    else {
+                        for (j = 0; j < cnt0; j++) {
+                            d0[k_start + j] = d_tmp[j];
+                            f0[k_start + j] = fb0_buf[j];
+                        }
+                    }
+                    u->off_d0[b] = new_d0;
+                    u->off_f0[b] = new_f0;
+                    u->off_q0[b] = new_q0;
                 }
             }
             /* Deferred fill + batched NEON eff_noise + dist/pen for populated extra variants only */
@@ -6178,17 +6291,46 @@ fq_build_bands(const lame_internal_flags * gfc, const flame_params_t * fp, const
                 int     fill_lo, fill_hi;
                 if (vc == 0 && !had)
                     continue;
-                fill_lo = (extend && !had) ? 1 : k_start;
-                fill_hi = Min(k_end, FQ_NS_V);
+                if (vc > 0) {
+                    int const padv = (vc + 3) & ~3;
+                    float const v_env_beta = (vi == 1 && fp->rho2 > 0.0f) ? 0.0f : env_beta_b;
+                    for (j = vc; j < padv; j++) {
+                        v_n[vi][j] = 0.0f;
+                        v_eq[vi][j] = en;
+                    }
+                    fq_batch_dist_pen(vc, v_n[vi], v_eq[vi], p_base, p_hi_u, wxa, inv_xmin,
+                                      has_pen_b, kn_b, hole_p, h_scale, h_floor, en, inv_en,
+                                      high_prof, sqrt_en_b, v_env_beta, d_tmp, p_tmp);
+                }
+                if (!had) {
+                    int const hi_half = (b_lo > 0);
+                    u->off_dv[vi][b] = fq_unit_tbl_alloc(u, FQ_NS_V, hi_half);
+                    u->off_fv[vi][b] = fq_unit_tbl_alloc(u, FQ_NS_V, hi_half);
+                    u->off_qv[vi][b] = has_pen_b ? fq_unit_tbl_alloc(u, FQ_NS_V, hi_half) : u->off_fv[vi][b];
+                    fill_lo = 1;
+                    fill_hi = FQ_NS_V;
+                }
+                else {
+                    fill_lo = k_start;
+                    fill_hi = Min(k_end, FQ_NS_V);
+                }
                 {
-                    float  *restrict dv = u->distv[vi][b];
-                    float  *restrict fv = u->fbv[vi][b];
+                    float  *restrict dv = u->tbl_base + u->off_dv[vi][b];
+                    float  *restrict fv = u->tbl_base + u->off_fv[vi][b];
                     if (has_pen_b) {
-                        float  *restrict qv = u->fbpv[vi][b];
+                        float  *restrict qv = u->tbl_base + u->off_qv[vi][b];
                         for (j = fill_lo; j < fill_hi; j++) {
                             dv[j] = FQ_BIG;
                             fv[j] = 0.0f;
                             qv[j] = 0.0f;
+                        }
+                        for (j = 0; j < vc; j++) {
+                            int const kk = v_idx[vi][j];
+                            if (kk < FQ_NS_V) {
+                                dv[kk] = d_tmp[j];
+                                fv[kk] = v_fb[vi][j];
+                                qv[kk] = v_fb[vi][j] + p_tmp[j];
+                            }
                         }
                     }
                     else {
@@ -6196,43 +6338,21 @@ fq_build_bands(const lame_internal_flags * gfc, const flame_params_t * fp, const
                             dv[j] = FQ_BIG;
                             fv[j] = 0.0f;
                         }
-                    }
-                    if (vc > 0) {
-                        int const padv = (vc + 3) & ~3;
-                        float const v_env_beta = (vi == 1 && fp->rho2 > 0.0f) ? 0.0f : env_beta_b;
-                        for (j = vc; j < padv; j++) {
-                            v_n[vi][j] = 0.0f;
-                            v_eq[vi][j] = en;
-                        }
-                        fq_batch_dist_pen(vc, v_n[vi], v_eq[vi], p_base, p_hi_u, wxa, inv_xmin,
-                                          has_pen_b, kn_b, hole_p, h_scale, h_floor, en, inv_en,
-                                          high_prof, sqrt_en_b, v_env_beta, d_tmp, p_tmp);
-                        if (has_pen_b) {
-                            float  *restrict qv = u->fbpv[vi][b];
-                            for (j = 0; j < vc; j++) {
-                                int const kk = v_idx[vi][j];
-                                if (kk < FQ_NS_V) {
-                                    dv[kk] = d_tmp[j];
-                                    fv[kk] = v_fb[vi][j];
-                                    qv[kk] = v_fb[vi][j] + p_tmp[j];
-                                }
+                        for (j = 0; j < vc; j++) {
+                            int const kk = v_idx[vi][j];
+                            if (kk < FQ_NS_V) {
+                                dv[kk] = d_tmp[j];
+                                fv[kk] = v_fb[vi][j];
                             }
                         }
-                        else {
-                            for (j = 0; j < vc; j++) {
-                                int const kk = v_idx[vi][j];
-                                if (kk < FQ_NS_V) {
-                                    dv[kk] = d_tmp[j];
-                                    fv[kk] = v_fb[vi][j];
-                                }
-                            }
-                        }
-                        u->has_v[b] |= (unsigned char) (1 << v);
-                        if (v_idx[vi][0] < (int) u->vk_lo[v][b])
-                            u->vk_lo[v][b] = (unsigned char) Min(v_idx[vi][0], FQ_NS_V);
-                        if (v_idx[vi][vc - 1] + 1 > (int) u->vk_hi[v][b])
-                            u->vk_hi[v][b] = (unsigned char) Min(v_idx[vi][vc - 1] + 1, FQ_NS_V);
                     }
+                }
+                if (vc > 0) {
+                    u->has_v[b] |= (unsigned char) (1 << v);
+                    if (v_idx[vi][0] < (int) u->vk_lo[v][b])
+                        u->vk_lo[v][b] = (unsigned char) Min(v_idx[vi][0], FQ_NS_V);
+                    if (v_idx[vi][vc - 1] + 1 > (int) u->vk_hi[v][b])
+                        u->vk_hi[v][b] = (unsigned char) Min(v_idx[vi][vc - 1] + 1, FQ_NS_V);
                 }
             }
         }
@@ -6268,15 +6388,15 @@ fq_set_lambda(const flame_params_t * fp, fq_unit * u, fq_scratch * sc, int ui, f
         int const one_term = (!has_p || fast_p);
         float  *restrict C = sc->C[ui][b];
         unsigned char *restrict var = sc->var[ui][b];
-        const float *restrict d0 = u->dist0[b];
+        const float *restrict d0 = fq_u_dist0(u, b);
         C[0] = cz;
         var[0] = 0;
         if (km <= 1)
             continue;
         /* Unified v0 NEON pass over [1..km) + sparse [vk_lo, vk_hi) overlay for active variants only */
         {
-            const float *restrict f0 = u->fb0[b];
-            const float *restrict q0 = has_p ? u->fbp0[b] : f0;
+            const float *restrict f0 = fq_u_fb0(u, b);
+            const float *restrict q0 = has_p ? fq_u_fbp0(u, b) : f0;
             if (hv != 0) {
 #ifdef FQ_NEON
                 uint8x16_t const vz = vdupq_n_u8(0);
@@ -10668,11 +10788,22 @@ static void
 fq_extend_worker(void *vctx, size_t idx)
 {
     fq_extend_ctx *const ctx = (fq_extend_ctx *) vctx;
+    fq_state *const st_x = (fq_state *) ctx->gfc->flame;
     int const ui = (int) ctx->task_ui[idx];
     int const gr = ui >> 1;
     int const ch = ui & 1;
+    fq_unit *const u = &ctx->f->units[ui];
+    if (st_x && u->tbl_base != st_x->sc.build_tbl[ui] && u->tbl_base != u->tbl_heap) {
+        int const used = fq_unit_tbl_used(u);
+        if (used <= FQ_BUILD_TBL_FLOATS) {
+            if (used > 0 && u->tbl_base != NULL)
+                memcpy(st_x->sc.build_tbl[ui], u->tbl_base, (size_t) used * sizeof(float));
+            u->tbl_base = st_x->sc.build_tbl[ui];
+            u->tbl_cap = FQ_BUILD_TBL_FLOATS;
+        }
+    }
     fq_build(ctx->gfc, ctx->fp, NULL, &ctx->f->tt[gr][ch], NULL, ctx->f->xrpow[gr][ch],
-             &ctx->f->units[ui], ctx->dstop, 1, ch == 1 && ctx->f->mode_ext == MPG_MD_MS_LR, 0.0f, NULL);
+             u, ctx->dstop, 1, ch == 1 && ctx->f->mode_ext == MPG_MD_MS_LR, 0.0f, NULL);
 }
 
 /* deepens the tables of the frame so that they serve lambdas down to l2_floor */
@@ -10735,15 +10866,15 @@ fq_proxy_unit(const flame_params_t * fp, const fq_unit * u, float lambda, float 
         unsigned char const hv = u->has_v[b];
         int const has_p = (pz > 0.0f);
         int const one_term = (!has_p || fast_p);
-        const float *restrict d0 = u->dist0[b];
+        const float *restrict d0 = fq_u_dist0(u, b);
         if (km <= 1) {
             D += u->dz[b];
             continue;
         }
         /* Fast path 1: only variant 0 exists for this band */
         if (hv == 0) {
-            const float *restrict f0 = u->fb0[b];
-            const float *restrict q0 = has_p ? u->fbp0[b] : f0;
+            const float *restrict f0 = fq_u_fb0(u, b);
+            const float *restrict q0 = has_p ? fq_u_fbp0(u, b) : f0;
             for (k = 1; k < km; k++) {
                 float const c = one_term ? (d0[k] + lambda * q0[k]) : (d0[k] + dl * f0[k] + lam_pen * q0[k]);
                 if (c < best) {
@@ -10763,15 +10894,17 @@ fq_proxy_unit(const flame_params_t * fp, const fq_unit * u, float lambda, float 
         if (hv == 4 || hv == 2) {
             int const vx = (hv == 4) ? 2 : 1;
             const float *restrict dx = fq_u_dist(u, vx, b);
-            const float *restrict f0 = u->fb0[b], *restrict fx = fq_u_fb(u, vx, b);
-            const float *restrict q0 = has_p ? u->fbp0[b] : f0;
+            const float *restrict f0 = fq_u_fb0(u, b), *restrict fx = fq_u_fb(u, vx, b);
+            const float *restrict q0 = has_p ? fq_u_fbp0(u, b) : f0;
             const float *restrict qx = has_p ? fq_u_fbp(u, vx, b) : fx;
             int     vb = 0;
             for (k = 1; k < km; k++) {
                 float   c = one_term ? (d0[k] + lambda * q0[k]) : (d0[k] + dl * f0[k] + lam_pen * q0[k]);
-                float const cx = one_term ? (dx[k] + lambda * qx[k]) : (dx[k] + dl * fx[k] + lam_pen * qx[k]);
                 int     bv = 0;
-                if (cx < c) { c = cx; bv = vx; }
+                if (k < FQ_NS_V) {
+                    float const cx = one_term ? (dx[k] + lambda * qx[k]) : (dx[k] + dl * fx[k] + lam_pen * qx[k]);
+                    if (cx < c) { c = cx; bv = vx; }
+                }
                 if (c < best) { best = c; kb = k; vb = bv; }
             }
             if (kb > 0) {
@@ -10783,51 +10916,40 @@ fq_proxy_unit(const flame_params_t * fp, const fq_unit * u, float lambda, float 
             continue;
         }
         {
-        const float *restrict d1 = u->distv[0][b], *restrict d2 = u->distv[1][b], *restrict d3 = fq_u_dist(u, 3, b);
-        int const has1 = (hv & 2) != 0, has2 = (hv & 4) != 0, has3 = (hv & 8) != 0;
+        const float *restrict d1 = fq_u_dist(u, 1, b), *restrict d2 = fq_u_dist(u, 2, b);
+        int const has1 = (hv & 2) != 0, has2 = (hv & 4) != 0;
         if (one_term) {
-            const float *restrict q0 = has_p ? u->fbp0[b] : u->fb0[b];
-            const float *restrict q1 = has_p ? u->fbpv[0][b] : u->fbv[0][b];
-            const float *restrict q2 = has_p ? u->fbpv[1][b] : u->fbv[1][b];
-            const float *restrict q3 = has_p ? fq_u_fbp(u, 3, b) : fq_u_fb(u, 3, b);
+            const float *restrict q0 = has_p ? fq_u_fbp0(u, b) : fq_u_fb0(u, b);
+            const float *restrict q1 = has_p ? fq_u_fbp(u, 1, b) : fq_u_fb(u, 1, b);
+            const float *restrict q2 = has_p ? fq_u_fbp(u, 2, b) : fq_u_fb(u, 2, b);
             for (k = 1; k < km; k++) {
                 float   c = d0[k] + lambda * q0[k];
                 int     bv = 0;
-                if (has1) {
+                if (has1 && k < FQ_NS_V) {
                     float const c1 = d1[k] + lambda * q1[k];
                     if (c1 < c) { c = c1; bv = 1; }
                 }
-                if (has2) {
+                if (has2 && k < FQ_NS_V) {
                     float const c2 = d2[k] + lambda * q2[k];
                     if (c2 < c) { c = c2; bv = 2; }
-                }
-                if (has3) {
-                    float const c3 = d3[k] + lambda * q3[k];
-                    if (c3 < c) { c = c3; bv = 3; }
                 }
                 var[k] = (unsigned char) bv;
                 raw[k] = c;
             }
         }
         else {
-            const float *restrict f0 = u->fb0[b], *restrict f1 = u->fbv[0][b];
-            const float *restrict f2 = u->fbv[1][b], *restrict f3 = fq_u_fb(u, 3, b);
-            const float *restrict q0 = u->fbp0[b], *restrict q1 = u->fbpv[0][b];
-            const float *restrict q2 = u->fbpv[1][b], *restrict q3 = fq_u_fbp(u, 3, b);
+            const float *restrict f0 = fq_u_fb0(u, b), *restrict f1 = fq_u_fb(u, 1, b), *restrict f2 = fq_u_fb(u, 2, b);
+            const float *restrict q0 = fq_u_fbp0(u, b), *restrict q1 = fq_u_fbp(u, 1, b), *restrict q2 = fq_u_fbp(u, 2, b);
             for (k = 1; k < km; k++) {
                 float   c = d0[k] + dl * f0[k] + lam_pen * q0[k];
                 int     bv = 0;
-                if (has1) {
+                if (has1 && k < FQ_NS_V) {
                     float const c1 = d1[k] + dl * f1[k] + lam_pen * q1[k];
                     if (c1 < c) { c = c1; bv = 1; }
                 }
-                if (has2) {
+                if (has2 && k < FQ_NS_V) {
                     float const c2 = d2[k] + dl * f2[k] + lam_pen * q2[k];
                     if (c2 < c) { c = c2; bv = 2; }
-                }
-                if (has3) {
-                    float const c3 = d3[k] + dl * f3[k] + lam_pen * q3[k];
-                    if (c3 < c) { c = c3; bv = 3; }
                 }
                 var[k] = (unsigned char) bv;
                 raw[k] = c;
@@ -13414,7 +13536,7 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                             if (s_old < -FQ_SOFF) s_old = -FQ_SOFF;
                             if (s_old >= 300) s_old = 299;
                             k_old = u->szero[b] - s_old;
-                            fb_old = (k_old <= 0) ? 0.0f : ((k_old < u->kmax[b]) ? u->fb0[b][k_old] : -1.0f);
+                            fb_old = (k_old <= 0) ? 0.0f : ((k_old < u->kmax[b]) ? fq_u_fb0(u, b)[k_old] : -1.0f);
                             for (dsf = -1; dsf <= 1; dsf += 2) {
                                 int const sf_new = sf_old + dsf;
                                 int     s_new, k_new, mx, nh, nh_lim, new_ub, new_tot, new_sh, new_r, cc;
@@ -13459,9 +13581,9 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                 }
                                 if (k_new < u->kmax[b]) {
                                     /* O(1) exact table lookup + Vfut/fb pre-screen BEFORE quantizing! */
-                                    d_new = (k_new <= 0) ? u->dz[b] : u->dist0[b][k_new];
-                                    fb_new = (k_new <= 0) ? 0.0f : u->fb0[b][k_new];
-                                    p_new = has_pen_b ? ((k_new <= 0) ? u->pz[b] : (u->fbp0[b][k_new] - fb_new)) : 0.0f;
+                                    d_new = (k_new <= 0) ? u->dz[b] : fq_u_dist0(u, b)[k_new];
+                                    fb_new = (k_new <= 0) ? 0.0f : fq_u_fb0(u, b)[k_new];
+                                    p_new = has_pen_b ? ((k_new <= 0) ? u->pz[b] : (fq_u_fbp0(u, b)[k_new] - fb_new)) : 0.0f;
                                     d_dp = (d_new - d_old) + lam_pen * (p_new - p_old);
                                     nh_lim = fq_max_win_huff_bits(Vfut, r0, rcap, f->mean_bits, cur_V, d_dp,
                                                                   cur_bits, u_bits[gr][ch], gi->quant.part2_length);
@@ -13683,8 +13805,8 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                 if (s1_o >= 300) s1_o = 299;
                                 k0_o = u0->szero[b] - s0_o;
                                 k1_o = u1->szero[b] - s1_o;
-                                fb0_o = (k0_o <= 0) ? 0.0f : ((k0_o < u0->kmax[b]) ? u0->fb0[b][k0_o] : -1.0f);
-                                fb1_o = (k1_o <= 0) ? 0.0f : ((k1_o < u1->kmax[b]) ? u1->fb0[b][k1_o] : -1.0f);
+                                fb0_o = (k0_o <= 0) ? 0.0f : ((k0_o < u0->kmax[b]) ? fq_u_fb0(u0, b)[k0_o] : -1.0f);
+                                fb1_o = (k1_o <= 0) ? 0.0f : ((k1_o < u1->kmax[b]) ? fq_u_fb0(u1, b)[k1_o] : -1.0f);
                                 for (dsf = -1; dsf <= 1; dsf += 2) {
                                     int const sf_new = sf_old + dsf;
                                     int     s0_n, s1_n, k0_n, k1_n, mx0, mx1, nh0, nh1, ub0, ub1, new_tot, new_sh, new_r, cc;
@@ -13750,12 +13872,12 @@ fq_frame_solve(const lame_internal_flags * gfc, const flame_params_t * fp, fq_sc
                                     }
                                     if (k0_n < u0->kmax[b] && k1_n < u1->kmax[b]) {
                                         /* O(1) exact table lookup + Vfut/fb pre-screen BEFORE quantizing either granule! */
-                                        float const fb0_n = (k0_n <= 0) ? 0.0f : u0->fb0[b][k0_n];
-                                        float const fb1_n = (k1_n <= 0) ? 0.0f : u1->fb0[b][k1_n];
-                                        d0_n = (k0_n <= 0) ? u0->dz[b] : u0->dist0[b][k0_n];
-                                        p0_n = hp0 ? ((k0_n <= 0) ? u0->pz[b] : (u0->fbp0[b][k0_n] - fb0_n)) : 0.0f;
-                                        d1_n = (k1_n <= 0) ? u1->dz[b] : u1->dist0[b][k1_n];
-                                        p1_n = hp1 ? ((k1_n <= 0) ? u1->pz[b] : (u1->fbp0[b][k1_n] - fb1_n)) : 0.0f;
+                                        float const fb0_n = (k0_n <= 0) ? 0.0f : fq_u_fb0(u0, b)[k0_n];
+                                        float const fb1_n = (k1_n <= 0) ? 0.0f : fq_u_fb0(u1, b)[k1_n];
+                                        d0_n = (k0_n <= 0) ? u0->dz[b] : fq_u_dist0(u0, b)[k0_n];
+                                        p0_n = hp0 ? ((k0_n <= 0) ? u0->pz[b] : (fq_u_fbp0(u0, b)[k0_n] - fb0_n)) : 0.0f;
+                                        d1_n = (k1_n <= 0) ? u1->dz[b] : fq_u_dist0(u1, b)[k1_n];
+                                        p1_n = hp1 ? ((k1_n <= 0) ? u1->pz[b] : (fq_u_fbp0(u1, b)[k1_n] - fb1_n)) : 0.0f;
                                         d_dp = (d0_n - d0_o) + (d1_n - d1_o) + lam_pen * ((p0_n - p0_o) + (p1_n - p1_o));
                                         {
                                             float const v_th = cur_V - d_dp - 1e-6f;
@@ -14948,6 +15070,8 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
         for (ti = 0; ti < n_tasks; ti++) {
             int const ui = (int) bctx.task_ui[ti];
             int const gr_u = ui >> 1, ch_u = ui & 1;
+            f->units[ui].tbl_base = st->sc.build_tbl[ui];
+            f->units[ui].tbl_cap = FQ_BUILD_TBL_FLOATS;
             bctx.xmin_ref[ui] = fq_build_init(gfc, &st->p, bctx.gm[ui], &f->tt[gr_u][ch_u],
                                               bctx.l3_xmin[ui], &f->units[ui], 0,
                                               (int) bctx.is_side[ui], stereo_t_env);
@@ -14969,6 +15093,8 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                 int const nb = f->units[ui].nb;
                 int const mid = (nb > 14) ? 14 : (nb >> 1);
                 if (mid < nb) {
+                    f->units[ui].tbl_used_hi = FQ_BUILD_TBL_HALF;
+                    f->units[ui].tbl_split_b = mid;
                     bctx.chunks[nc].ui = (unsigned char) ui;
                     bctx.chunks[nc].b_lo = (unsigned char) mid;
                     bctx.chunks[nc].b_hi = (unsigned char) nb;
@@ -14992,6 +15118,34 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
             int const nt = Min(nc, fq_pool_threads(&st->pool));
             fq_parallel_for(&st->pool, (size_t) nt, &bctx, fq_build_batch_worker);
         }
+        /* Compact mono 2-chunk high half down to contiguous [0..tbl_used) */
+        if (n_tasks < 4) {
+            for (ti = 0; ti < n_tasks; ti++) {
+                int const ui = (int) bctx.task_ui[ti];
+                fq_unit *const u = &f->units[ui];
+                if (u->tbl_used_hi > FQ_BUILD_TBL_HALF) {
+                    int const hi_len = u->tbl_used_hi - FQ_BUILD_TBL_HALF;
+                    int const lo_len = u->tbl_used;
+                    int const delta = FQ_BUILD_TBL_HALF - lo_len;
+                    int bb;
+                    memmove(u->tbl_base + lo_len, u->tbl_base + FQ_BUILD_TBL_HALF, (size_t) hi_len * sizeof(float));
+                    for (bb = u->tbl_split_b; bb < u->nb; bb++) {
+                        if (u->off_d0[bb] >= FQ_BUILD_TBL_HALF) u->off_d0[bb] = (uint16_t) (u->off_d0[bb] - delta);
+                        if (u->off_f0[bb] >= FQ_BUILD_TBL_HALF) u->off_f0[bb] = (uint16_t) (u->off_f0[bb] - delta);
+                        if (u->off_q0[bb] >= FQ_BUILD_TBL_HALF) u->off_q0[bb] = (uint16_t) (u->off_q0[bb] - delta);
+                        if (u->off_dv[0][bb] >= FQ_BUILD_TBL_HALF) u->off_dv[0][bb] = (uint16_t) (u->off_dv[0][bb] - delta);
+                        if (u->off_fv[0][bb] >= FQ_BUILD_TBL_HALF) u->off_fv[0][bb] = (uint16_t) (u->off_fv[0][bb] - delta);
+                        if (u->off_qv[0][bb] >= FQ_BUILD_TBL_HALF) u->off_qv[0][bb] = (uint16_t) (u->off_qv[0][bb] - delta);
+                        if (u->off_dv[1][bb] >= FQ_BUILD_TBL_HALF) u->off_dv[1][bb] = (uint16_t) (u->off_dv[1][bb] - delta);
+                        if (u->off_fv[1][bb] >= FQ_BUILD_TBL_HALF) u->off_fv[1][bb] = (uint16_t) (u->off_fv[1][bb] - delta);
+                        if (u->off_qv[1][bb] >= FQ_BUILD_TBL_HALF) u->off_qv[1][bb] = (uint16_t) (u->off_qv[1][bb] - delta);
+                    }
+                    u->tbl_used = lo_len + hi_len;
+                    u->tbl_used_hi = 0;
+                    u->tbl_split_b = 0;
+                }
+            }
+        }
     }
 }
 
@@ -15003,6 +15157,8 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
  *      computes the 14 global + 22x16 per-band bidirectional features, evaluates the embedded
  *      multi-scale Bark ConvNet + SE model, and runs fq_build() + fq_frame_points().
  */
+static void fq_pack_frame_arena(fq_state * st, fq_frame * f);
+
 static void
 fq_prepare_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                  const III_psy_ratio ratio[2][2], int mode_ext, int resv_max)
@@ -15523,6 +15679,8 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
                 }
 
                 u->frame_seed_u = f->frame_seed_f + (unsigned int) (gr * 2 + ch) * 37u;
+                u->tbl_base = st->sc.build_tbl[gr * 2 + ch];
+                u->tbl_cap = FQ_BUILD_TBL_FLOATS;
                 fq_build(gfc, &st->p, gm, gi, l3_xmin, f->xrpow[gr][ch], u, (float) pow(2.0, f->l2_floor), 0, is_side, stereo_t_env, NULL);
                 if (did_kap_mod) {
                     for (b_t = 0; b_t < 22; b_t++) {
@@ -15546,8 +15704,91 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
         }
     }
     fq_frame_points(gfc, &st->p, &st->sc, f, st->l2_center, f->mean_bits + f->resv_max_f, st->proxy_b_ratio, st->proxy_D_ratio, &l2c);
+    fq_pack_frame_arena(st, f);
     st->l2_center = l2c;
     f->built = 1;
+}
+
+static void
+fq_pack_frame_arena(fq_state * st, fq_frame * f)
+{
+    size_t  need = 0;
+    int     ui, fits = 0;
+    size_t  head_pos = 0;
+    int     have_live = 0, k;
+
+    for (ui = 0; ui < 4; ui++) {
+        fq_unit *const u = &f->units[ui];
+        if (u->active)
+            need += (size_t) fq_unit_tbl_used(u);
+    }
+    f->arena_start = 0;
+    f->arena_end = 0;
+    if (need == 0 || !st->tbl_arena)
+        return;
+
+    for (k = 0; k < st->count; k++) {
+        const fq_frame *const qf = &st->q[(st->head + k) % st->cap];
+        if (qf != f && qf->arena_end > qf->arena_start) {
+            head_pos = qf->arena_start;
+            have_live = 1;
+            break;
+        }
+    }
+    if (!have_live) {
+        st->arena_tail = 0;
+        fits = (need <= st->arena_cap);
+    }
+    else if (st->arena_tail >= head_pos) {
+        if (st->arena_tail + need <= st->arena_cap)
+            fits = 1;
+        else if (need <= head_pos) {
+            st->arena_tail = 0;
+            fits = 1;
+        }
+    }
+    else {
+        fits = (st->arena_tail + need <= head_pos);
+    }
+
+    if (fits) {
+        f->arena_start = st->arena_tail;
+        for (ui = 0; ui < 4; ui++) {
+            fq_unit *const u = &f->units[ui];
+            if (u->active) {
+                int const used = fq_unit_tbl_used(u);
+                if (used > 0) {
+                    float *const dst = st->tbl_arena + st->arena_tail;
+                    memcpy(dst, u->tbl_base, (size_t) used * sizeof(float));
+                    if (u->tbl_heap) {
+                        free(u->tbl_heap);
+                        u->tbl_heap = NULL;
+                    }
+                    u->tbl_base = dst;
+                    u->tbl_cap = used;
+                    st->arena_tail += (size_t) used;
+                }
+            }
+        }
+        f->arena_end = st->arena_tail;
+    }
+    else {
+        for (ui = 0; ui < 4; ui++) {
+            fq_unit *const u = &f->units[ui];
+            if (u->active && u->tbl_base != u->tbl_heap) {
+                int const used = fq_unit_tbl_used(u);
+                if (used > 0) {
+                    float *const p = (float *) malloc((size_t) used * sizeof(float));
+                    if (p) {
+                        memcpy(p, u->tbl_base, (size_t) used * sizeof(float));
+                        u->tbl_heap = p;
+                        u->tbl_base = p;
+                        u->tbl_cap = used;
+                    }
+                }
+            }
+        }
+    }
 }
 
 static void
@@ -15564,16 +15805,23 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
     if (!st) {
         fq_tables_init();
         st = (fq_state *) calloc(1, sizeof(fq_state));
-        if (st)
-            st->q = (fq_frame *) calloc(Max(cfg->flame.lookahead, 0) + 1, sizeof(fq_frame));
-        if (!st || !st->q) {
+        if (st) {
+            st->cap = Max(cfg->flame.lookahead, 0) + 1;
+            st->q = (fq_frame *) calloc((size_t) st->cap, sizeof(fq_frame));
+            st->arena_cap = (size_t) st->cap * 16384u;
+            st->tbl_arena = (float *) malloc(st->arena_cap * sizeof(float));
+        }
+        if (!st || !st->q || !st->tbl_arena) {
+            if (st) {
+                free(st->tbl_arena);
+                free(st->q);
+            }
             free(st);
             gfc->sv_enc.internal_error = 1;
             return;
         }
         st->p = cfg->flame;
         st->side_mask = (st->p.side_mask == -30.0f) ? 0.001f : (float) pow(10.0, 0.1 * st->p.side_mask);
-        st->cap = Max(st->p.lookahead, 0) + 1;
         st->stereo_env = -1.0f;
         st->rdoq_b_ratio = 0.96f;
         st->est_b_ratio = 1.00f;
@@ -15695,6 +15943,7 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
         else {
             fq_analyze_units(gfc, st, f, use_ratio, use_mext);
             fq_frame_points(gfc, &st->p, &st->sc, f, st->l2_center, f->mean_bits + resv_max, st->proxy_b_ratio, st->proxy_D_ratio, &l2c);
+            fq_pack_frame_arena(st, f);
             st->l2_center = l2c;
             f->built = 1;
             st->count++;
@@ -15813,6 +16062,17 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
     st->sumBits += bits;
     st->sumBudget += f->mean_bits;
     st->nout++;
+    f->arena_start = 0;
+    f->arena_end = 0;
+    {
+        int ui;
+        for (ui = 0; ui < 4; ui++) {
+            if (f->units[ui].tbl_heap) {
+                free(f->units[ui].tbl_heap);
+                f->units[ui].tbl_heap = NULL;
+            }
+        }
+    }
     st->head = (st->head + 1) % st->cap;
     st->count--;
     ResvFrameEnd(gfc, mean_bits);
