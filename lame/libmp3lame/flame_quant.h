@@ -59,6 +59,19 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <mach/thread_act.h>
+#include <mach/thread_policy.h>
+static inline void
+fq_set_l2_affinity(int tag)
+{
+    thread_affinity_policy_data_t policy = { tag };
+    (void) thread_policy_set(pthread_mach_thread_np(pthread_self()),
+                             THREAD_AFFINITY_POLICY,
+                             (thread_policy_t) &policy,
+                             THREAD_AFFINITY_POLICY_COUNT);
+}
+#endif
 #define FQ_PARALLEL 1
 #define FQ_MAX_WORKERS 3
 typedef struct fq_pool fq_pool;
@@ -95,6 +108,9 @@ fq_pool_worker(void *arg)
     int const id = wa->id;
     int const wi = id - 1;
     uint64_t seen = 0;
+#ifdef __APPLE__
+    fq_set_l2_affinity(((int) ((uintptr_t) pool >> 6) & 0x7fff) | 1);
+#endif
     for (;;) {
         uint64_t g;
         int spins = 0;
@@ -153,6 +169,9 @@ fq_pool_init(fq_pool * pool)
     pool->n_tasks = 0;
     pool->nworkers = nw;
     pool->started = 1;
+#ifdef __APPLE__
+    fq_set_l2_affinity(((int) ((uintptr_t) pool >> 6) & 0x7fff) | 1);
+#endif
     for (i = 0; i < nw; i++) {
         pool->warg[i].pool = pool;
         pool->warg[i].id = i + 1;
