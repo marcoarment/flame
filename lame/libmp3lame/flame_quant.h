@@ -11936,9 +11936,12 @@ fq_proxy_frame_batch(const lame_internal_flags * gfc, const flame_params_t * fp,
                     float   best = u->dz[b] + lp * u->pz[b], bb = 0.0f, bd = u->dz[b];
                     int     k, v;
                     for (v = 0; v < FQ_NV; v++) {
+                        /* extra variants hold only FQ_NS_V entries: stay within the populated range */
+                        int const k_lo = (v == 0) ? 1 : Max(1, (int) u->vk_lo[v][b]);
+                        int const k_hi = (v == 0) ? km : Min(km, (int) u->vk_hi[v][b]);
                         if (v > 0 && !((hv >> v) & 1))
                             continue;
-                        for (k = 1; k < km; k++) {
+                        for (k = k_lo; k < k_hi; k++) {
                             float   c;
                             if (v > 0 && fq_u_dist(u, v, b)[k] >= FQ_BIG)
                                 continue;
