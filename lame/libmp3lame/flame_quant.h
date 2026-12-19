@@ -1316,7 +1316,7 @@ typedef struct {
     unsigned char trunc[SFBMAX]; /* the table stops where finer steps were not worth it at the floor */
     unsigned char has_v[SFBMAX]; /* bitmask of populated extra variants (bit 1=v1, 2=v2, 3=v3) */
     unsigned char vk_lo[FQ_NV][SFBMAX], vk_hi[FQ_NV][SFBMAX]; /* [lo, hi) populated k range per variant */
-#define FQ_BUILD_TBL_FLOATS 12288 /* 48 KB per-unit scratch (> worst-case 39-band short block) */
+#define FQ_BUILD_TBL_FLOATS 10240 /* 40 KB per-unit scratch (zero fq_extend malloc churn) */
 #define FQ_BUILD_TBL_HALF   (FQ_BUILD_TBL_FLOATS / 2)
     float   mxp[SFBMAX];
     float  *tbl_base;        /* points to sc->build_tbl[ui] during build, then st->tbl_arena */
@@ -1325,6 +1325,7 @@ typedef struct {
     int     tbl_used;
     int     tbl_used_hi;     /* non-zero only when mono splits bands across 2 threads */
     int     tbl_split_b;     /* band split index when tbl_used_hi > 0 */
+    unsigned char did_extend; /* 1 if fq_extend grew tables in-place (triggers compact pack) */
     uint16_t off_d0[SFBMAX], off_f0[SFBMAX], off_q0[SFBMAX];
     uint16_t off_dv[FQ_NV - 1][SFBMAX], off_fv[FQ_NV - 1][SFBMAX], off_qv[FQ_NV - 1][SFBMAX];
     /* at the current lambda (C and var live in fq_scratch to save 2.45 MB across lookahead ring): */
@@ -1471,7 +1472,7 @@ typedef struct {
     float   ath_f[2][2][22];
     int     nb_f[2][2];
     unsigned char has_kap_f[4];
-    float   kap_mul_f[4][SFBMAX];
+    float   kap_mul_f[4][22];
     size_t  arena_start, arena_end;
 } fq_frame;
 
@@ -5985,6 +5986,7 @@ fq_build_init(const lame_internal_flags * gfc, const flame_params_t * fp, const 
     u->tbl_used = 0;
     u->tbl_used_hi = 0;
     u->tbl_split_b = 0;
+    u->did_extend = 0;
     memset(u->off_d0, 0, sizeof(u->off_d0));
     memset(u->off_f0, 0, sizeof(u->off_f0));
     memset(u->off_q0, 0, sizeof(u->off_q0));
@@ -6479,6 +6481,7 @@ fq_build_bands(const lame_internal_flags * gfc, const flame_params_t * fp, const
                     float  *restrict d0 = u->tbl_base + new_d0;
                     float  *restrict f0 = u->tbl_base + new_f0;
                     if (extend && k_start > 1) {
+                        u->did_extend = 1;
                         memcpy(d0 + 1, u->tbl_base + old_d0 + 1, (size_t) (k_start - 1) * sizeof(float));
                         memcpy(f0 + 1, u->tbl_base + old_f0 + 1, (size_t) (k_start - 1) * sizeof(float));
                     }
@@ -15290,7 +15293,7 @@ fq_analyze_units_ex(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                 if (u->active) {
                     memcpy(f->saved_xmin[gr][ch], bctx.l3_xmin[ui], (size_t) gi->granule.psymax * sizeof(FLOAT));
                     if (bctx.has_kap[ui])
-                        memcpy(f->kap_mul_f[ui], bctx.kap_mul[ui], (size_t) gi->granule.psymax * sizeof(float));
+                        memcpy(f->kap_mul_f[ui], bctx.kap_mul[ui], (size_t) Min(gi->granule.psymax, 22) * sizeof(float));
                 }
             }
         }
@@ -15952,6 +15955,84 @@ fq_finalize_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f, const 
     f->built = 1;
 }
 
+static int
+fq_unit_live_floats(const fq_unit * u)
+{
+    int b, total = 0;
+    if (!u->did_extend)
+        return fq_unit_tbl_used(u);
+    for (b = 0; b < u->nb; b++) {
+        int const km = u->kmax[b];
+        int const has_p = (u->pz[b] > 0.0f);
+        if (km > 1)
+            total += ((km + 3) & ~3) * (has_p ? 3 : 2);
+        if (u->has_v[b] & 2)
+            total += FQ_NS_V * (has_p ? 3 : 2);
+        if (u->has_v[b] & 4)
+            total += FQ_NS_V * (has_p ? 3 : 2);
+    }
+    return total;
+}
+
+static void
+fq_unit_pack_to(fq_unit * u, float * dst)
+{
+    if (!u->did_extend) {
+        int const used = fq_unit_tbl_used(u);
+        if (used > 0)
+            memcpy(dst, u->tbl_base, (size_t) used * sizeof(float));
+        u->tbl_used = used;
+        return;
+    }
+    {
+        const float *const src = u->tbl_base;
+        int b, cur = 0;
+        for (b = 0; b < u->nb; b++) {
+            int const km = u->kmax[b];
+            int const has_p = (u->pz[b] > 0.0f);
+            if (km > 1) {
+                int const n = (km + 3) & ~3;
+                memcpy(dst + cur, src + u->off_d0[b], (size_t) km * sizeof(float));
+                u->off_d0[b] = (uint16_t) cur; cur += n;
+                memcpy(dst + cur, src + u->off_f0[b], (size_t) km * sizeof(float));
+                u->off_f0[b] = (uint16_t) cur; cur += n;
+                if (has_p) {
+                    memcpy(dst + cur, src + u->off_q0[b], (size_t) km * sizeof(float));
+                    u->off_q0[b] = (uint16_t) cur; cur += n;
+                }
+                else
+                    u->off_q0[b] = u->off_f0[b];
+            }
+            if (u->has_v[b] & 2) {
+                memcpy(dst + cur, src + u->off_dv[0][b], (size_t) FQ_NS_V * sizeof(float));
+                u->off_dv[0][b] = (uint16_t) cur; cur += FQ_NS_V;
+                memcpy(dst + cur, src + u->off_fv[0][b], (size_t) FQ_NS_V * sizeof(float));
+                u->off_fv[0][b] = (uint16_t) cur; cur += FQ_NS_V;
+                if (has_p) {
+                    memcpy(dst + cur, src + u->off_qv[0][b], (size_t) FQ_NS_V * sizeof(float));
+                    u->off_qv[0][b] = (uint16_t) cur; cur += FQ_NS_V;
+                }
+                else
+                    u->off_qv[0][b] = u->off_fv[0][b];
+            }
+            if (u->has_v[b] & 4) {
+                memcpy(dst + cur, src + u->off_dv[1][b], (size_t) FQ_NS_V * sizeof(float));
+                u->off_dv[1][b] = (uint16_t) cur; cur += FQ_NS_V;
+                memcpy(dst + cur, src + u->off_fv[1][b], (size_t) FQ_NS_V * sizeof(float));
+                u->off_fv[1][b] = (uint16_t) cur; cur += FQ_NS_V;
+                if (has_p) {
+                    memcpy(dst + cur, src + u->off_qv[1][b], (size_t) FQ_NS_V * sizeof(float));
+                    u->off_qv[1][b] = (uint16_t) cur; cur += FQ_NS_V;
+                }
+                else
+                    u->off_qv[1][b] = u->off_fv[1][b];
+            }
+        }
+        u->tbl_used = cur;
+        u->did_extend = 0;
+    }
+}
+
 static void
 fq_pack_frame_arena(fq_state * st, fq_frame * f)
 {
@@ -15963,7 +16044,7 @@ fq_pack_frame_arena(fq_state * st, fq_frame * f)
     for (ui = 0; ui < 4; ui++) {
         fq_unit *const u = &f->units[ui];
         if (u->active)
-            need += (size_t) fq_unit_tbl_used(u);
+            need += (size_t) fq_unit_live_floats(u);
     }
     f->arena_start = 0;
     f->arena_end = 0;
@@ -15999,10 +16080,10 @@ fq_pack_frame_arena(fq_state * st, fq_frame * f)
         for (ui = 0; ui < 4; ui++) {
             fq_unit *const u = &f->units[ui];
             if (u->active) {
-                int const used = fq_unit_tbl_used(u);
+                int const used = fq_unit_live_floats(u);
                 if (used > 0) {
                     float *const dst = st->tbl_arena + st->arena_tail;
-                    memcpy(dst, u->tbl_base, (size_t) used * sizeof(float));
+                    fq_unit_pack_to(u, dst);
                     if (u->tbl_heap) {
                         free(u->tbl_heap);
                         u->tbl_heap = NULL;
@@ -16019,11 +16100,11 @@ fq_pack_frame_arena(fq_state * st, fq_frame * f)
         for (ui = 0; ui < 4; ui++) {
             fq_unit *const u = &f->units[ui];
             if (u->active && u->tbl_base != u->tbl_heap) {
-                int const used = fq_unit_tbl_used(u);
+                int const used = fq_unit_live_floats(u);
                 if (used > 0) {
                     float *const p = (float *) malloc((size_t) used * sizeof(float));
                     if (p) {
-                        memcpy(p, u->tbl_base, (size_t) used * sizeof(float));
+                        fq_unit_pack_to(u, p);
                         u->tbl_heap = p;
                         u->tbl_base = p;
                         u->tbl_cap = used;
@@ -16086,7 +16167,9 @@ fq_batch_frame_worker(void *vctx, size_t idx)
                 const gr_info *const gi = &f->tt[gr][ch];
                 const fq_geom *const gm = &st->geom[gi->granule.block_type == SHORT_TYPE];
                 int const is_side = (ch == 1 && f->mode_ext == MPG_MD_MS_LR);
-                u->tbl_base = st->batch_tbl + ((size_t) idx * 4u + (size_t) ui) * FQ_BUILD_TBL_FLOATS;
+                size_t const u_stride = (size_t) (cfg->channels_out * 2);
+                size_t const u_slot = (size_t) gr * (size_t) cfg->channels_out + (size_t) ch;
+                u->tbl_base = st->batch_tbl + ((size_t) idx * u_stride + u_slot) * FQ_BUILD_TBL_FLOATS;
                 u->tbl_cap = FQ_BUILD_TBL_FLOATS;
                 fq_build(gfc, &st->p, gm, gi, f->saved_xmin[gr][ch], f->xrpow[gr][ch],
                          u, dstop, 0, is_side, f->stereo_t_env_f,
@@ -16147,10 +16230,10 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
             st->batch_n = bn;
             st->cap = Max(cfg->flame.lookahead, 0) + 1 + (bn - 1);
             st->q = (fq_frame *) calloc((size_t) st->cap, sizeof(fq_frame));
-            st->arena_cap = (size_t) st->cap * 16384u;
+            st->arena_cap = (size_t) st->cap * (cfg->channels_out == 1 ? 6656u : 13312u);
             st->tbl_arena = (float *) malloc(st->arena_cap * sizeof(float));
             if (bn > 1)
-                st->batch_tbl = (float *) malloc((size_t) bn * 4u * FQ_BUILD_TBL_FLOATS * sizeof(float));
+                st->batch_tbl = (float *) malloc((size_t) bn * (size_t) (cfg->channels_out * 2) * FQ_BUILD_TBL_FLOATS * sizeof(float));
         }
         if (!st || !st->q || !st->tbl_arena || (st->batch_n > 1 && !st->batch_tbl)) {
             if (st) {
