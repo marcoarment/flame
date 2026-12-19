@@ -40,6 +40,7 @@
 #include "machine.h"
 #include "encoder.h"
 #include "util.h"
+#include "gain_analysis.h"
 #include "newmdct.h"
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)
 #include <arm_neon.h>
@@ -1484,12 +1485,21 @@ mdct_sub48_ch(lame_internal_flags * gfc, int ch, const sample_t * w_ch)
 typedef struct {
     lame_internal_flags *gfc;
     const sample_t *w[2];
+    int     n_ch;
 } mdct_par_ctx;
 
 static void
 mdct_sub48_ch_worker(void *vctx, size_t idx)
 {
     mdct_par_ctx *const ctx = (mdct_par_ctx *) vctx;
+    if ((int) idx == ctx->n_ch) {
+        lame_internal_flags *const gfc = ctx->gfc;
+        if (AnalyzeSamples(gfc->sv_rpg.rgdata, gfc->rg_pend_l, gfc->rg_pend_r,
+                           (size_t) gfc->rg_pend_n, gfc->cfg.channels_out) == GAIN_ANALYSIS_ERROR)
+            gfc->rg_pend_err = 1;
+        gfc->rg_pend_n = 0;
+        return;
+    }
     mdct_sub48_ch(ctx->gfc, (int) idx, ctx->w[idx]);
 }
 
@@ -1497,16 +1507,18 @@ void
 mdct_sub48(lame_internal_flags * gfc, const sample_t * w0, const sample_t * w1)
 {
     SessionConfig_t const *const cfg = &gfc->cfg;
+    int const has_rg = (gfc->rg_pend_n > 0);
 #ifdef MDCT_NEON
     if (!enw_t_ready)
         init_enw_t();
 #endif
-    if (cfg->channels_out == 2) {
+    if (cfg->channels_out == 2 || has_rg) {
         mdct_par_ctx ctx;
         ctx.gfc = gfc;
         ctx.w[0] = w0;
         ctx.w[1] = w1;
-        flame_parallel_for(gfc, 2, &ctx, mdct_sub48_ch_worker);
+        ctx.n_ch = cfg->channels_out;
+        flame_parallel_for(gfc, (size_t) (cfg->channels_out + has_rg), &ctx, mdct_sub48_ch_worker);
     }
     else {
         mdct_sub48_ch(gfc, 0, w0);

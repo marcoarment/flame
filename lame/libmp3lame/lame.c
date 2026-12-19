@@ -2052,11 +2052,19 @@ lame_encode_buffer_sample_t(lame_internal_flags * gfc,
             return -2;
 
         /* compute ReplayGain of resampled input if requested */
-        if (cfg->findReplayGain && !cfg->decode_on_the_fly)
-            if (AnalyzeSamples
+        if (cfg->findReplayGain && !cfg->decode_on_the_fly) {
+            if (gfc->flame != NULL && n_out > 0 && esv->mf_size + n_out >= mf_needed) {
+                /* Overlap ReplayGain with mdct_sub48's parallel worker pool */
+                gfc->rg_pend_l = &mfbuf[0][esv->mf_size];
+                gfc->rg_pend_r = &mfbuf[1][esv->mf_size];
+                gfc->rg_pend_n = n_out;
+                gfc->rg_pend_err = 0;
+            }
+            else if (AnalyzeSamples
                 (gfc->sv_rpg.rgdata, &mfbuf[0][esv->mf_size], &mfbuf[1][esv->mf_size], n_out,
                  cfg->channels_out) == GAIN_ANALYSIS_ERROR)
                 return -6;
+        }
 
 
 
@@ -2095,6 +2103,18 @@ lame_encode_buffer_sample_t(lame_internal_flags * gfc,
                 buf_size = INT_MAX;
 
             ret = lame_encode_mp3_frame(gfc, mfbuf[0], mfbuf[1], mp3buf, buf_size);
+
+            if (gfc->rg_pend_n > 0) {
+                int const rg_n = gfc->rg_pend_n;
+                gfc->rg_pend_n = 0;
+                if (AnalyzeSamples(gfc->sv_rpg.rgdata, gfc->rg_pend_l, gfc->rg_pend_r,
+                                   rg_n, cfg->channels_out) == GAIN_ANALYSIS_ERROR)
+                    return -6;
+            }
+            else if (gfc->rg_pend_err) {
+                gfc->rg_pend_err = 0;
+                return -6;
+            }
 
             if (ret < 0)
                 return ret;

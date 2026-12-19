@@ -2313,15 +2313,29 @@ typedef struct {
     int     gr_out;
     FLOAT (*fftenergy4)[HBLKSIZE];
     FLOAT (*wsamp_L)[BLKSIZE];
+    III_psy_ratio (*masking_ratio)[2];
+    III_psy_ratio (*masking_MS_ratio)[2];
+    FLOAT  *energy;
+    FLOAT (*sub_short_factor)[3];
+    int   (*ns_attacks)[4];
+    int    *uselongblock;
 } vbrpsy_fft2_ctx;
 
 static void
 vbrpsy_fft2_worker(void *vctx, size_t idx)
 {
     vbrpsy_fft2_ctx *const ctx = (vbrpsy_fft2_ctx *) vctx;
-    int const chn = (int) idx;
-    vbrpsy_compute_fft_l(ctx->gfc, ctx->buffer, chn, ctx->gr_out, ctx->fftenergy4[chn], ctx->wsamp_L + chn);
-    vbrpsy_compute_loudness_approximation_l(ctx->gfc, ctx->gr_out, chn, ctx->fftenergy4[chn]);
+    if (idx == 0) {
+        vbrpsy_attack_detection(ctx->gfc, ctx->buffer, ctx->gr_out, ctx->masking_ratio,
+                                ctx->masking_MS_ratio, ctx->energy, ctx->sub_short_factor,
+                                ctx->ns_attacks, ctx->uselongblock);
+        return;
+    }
+    {
+        int const chn = (int) (idx - 1);
+        vbrpsy_compute_fft_l(ctx->gfc, ctx->buffer, chn, ctx->gr_out, ctx->fftenergy4[chn], ctx->wsamp_L + chn);
+        vbrpsy_compute_loudness_approximation_l(ctx->gfc, ctx->gr_out, chn, ctx->fftenergy4[chn]);
+    }
 }
 #endif
 
@@ -2369,11 +2383,6 @@ L3psycho_anal_vbr(lame_internal_flags * gfc,
 
     memcpy(&last_thm[0], &psv->thm[0], sizeof(last_thm));
 
-    vbrpsy_attack_detection(gfc, buffer, gr_out, masking_ratio, masking_MS_ratio, energy,
-                            sub_short_factor, ns_attacks, uselongblock);
-
-    vbrpsy_compute_block_type(cfg, uselongblock);
-
     /* LONG BLOCK CASE */
     {
 #ifdef PSY_NEON
@@ -2386,13 +2395,23 @@ L3psycho_anal_vbr(lame_internal_flags * gfc,
                 fctx.gr_out = gr_out;
                 fctx.fftenergy4 = fftenergy4;
                 fctx.wsamp_L = wsamp_L;
-                flame_parallel_for(gfc, 2, &fctx, vbrpsy_fft2_worker);
+                fctx.masking_ratio = masking_ratio;
+                fctx.masking_MS_ratio = masking_MS_ratio;
+                fctx.energy = energy;
+                fctx.sub_short_factor = sub_short_factor;
+                fctx.ns_attacks = ns_attacks;
+                fctx.uselongblock = uselongblock;
+                flame_parallel_for(gfc, 3, &fctx, vbrpsy_fft2_worker);
+                vbrpsy_compute_block_type(cfg, uselongblock);
                 for (chn = 2; chn < 4; chn++) {
                     wsamp_l = wsamp_L + (chn & 0x01);
                     vbrpsy_compute_fft_l(gfc, buffer, chn, gr_out, fftenergy4[chn], wsamp_l);
                 }
             }
             else {
+                vbrpsy_attack_detection(gfc, buffer, gr_out, masking_ratio, masking_MS_ratio, energy,
+                                        sub_short_factor, ns_attacks, uselongblock);
+                vbrpsy_compute_block_type(cfg, uselongblock);
                 for (chn = 0; chn < 4; chn++) {
                     int const ch01 = chn & 0x01;
                     wsamp_l = wsamp_L + ch01;
@@ -2402,7 +2421,14 @@ L3psycho_anal_vbr(lame_internal_flags * gfc,
             }
             vbrpsy_compute_masking_l_4ch(gfc, fftenergy4, eb, thr);
         }
-        else
+        else {
+            vbrpsy_attack_detection(gfc, buffer, gr_out, masking_ratio, masking_MS_ratio, energy,
+                                    sub_short_factor, ns_attacks, uselongblock);
+            vbrpsy_compute_block_type(cfg, uselongblock);
+#else
+        vbrpsy_attack_detection(gfc, buffer, gr_out, masking_ratio, masking_MS_ratio, energy,
+                                sub_short_factor, ns_attacks, uselongblock);
+        vbrpsy_compute_block_type(cfg, uselongblock);
 #endif
         for (chn = 0; chn < n_chn_psy; chn++) {
             int const ch01 = chn & 0x01;
@@ -2412,6 +2438,9 @@ L3psycho_anal_vbr(lame_internal_flags * gfc,
             vbrpsy_compute_loudness_approximation_l(gfc, gr_out, chn, fftenergy);
             vbrpsy_compute_masking_l(gfc, fftenergy, eb[chn], thr[chn], chn);
         }
+#ifdef PSY_NEON
+        }
+#endif
         if (cfg->mode == JOINT_STEREO) {
             if ((uselongblock[0] + uselongblock[1]) == 2) {
                 vbrpsy_compute_MS_thresholds(const_eb, thr, gdl->mld_cb, gfc->ATH->cb_l,

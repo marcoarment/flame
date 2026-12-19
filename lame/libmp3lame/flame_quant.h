@@ -15081,7 +15081,7 @@ fq_analyze_units(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                     bctx.task_ui[n_tasks++] = (unsigned char) ui;
                 }
             }
-            f->tt[gr][ch] = *gi;
+            memcpy(&f->tt[gr][ch], gi, offsetof(gr_info, quant.l3_enc));
         }
     }
     if (n_tasks > 0) {
@@ -15287,7 +15287,7 @@ fq_prepare_frame(lame_internal_flags * gfc, fq_state * st, fq_frame * f,
                 }
             }
             gfc->sv_qnt.sfb21_extra = sfb21_extra;
-            f->tt[gr][ch] = *gi;
+            memcpy(&f->tt[gr][ch], gi, offsetof(gr_info, quant.l3_enc));
         }
     }
     cfg->hf_masking_cap = orig_hfcap;
@@ -15810,13 +15810,31 @@ fq_pack_frame_arena(fq_state * st, fq_frame * f)
     }
 }
 
+typedef struct {
+    fq_state *st;
+    fq_frame *f_pack;
+    int     resv_bits;
+    int     resv_max;
+    int     budget;
+} fq_plan_pack_ctx;
+
+static void
+fq_plan_pack_worker(void *vctx, size_t idx)
+{
+    fq_plan_pack_ctx *const ctx = (fq_plan_pack_ctx *) vctx;
+    if (idx == 0)
+        ctx->budget = fq_plan(ctx->st, ctx->resv_bits, ctx->resv_max);
+    else
+        fq_pack_frame_arena(ctx->st, ctx->f_pack);
+}
+
 static void
 flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
 {
     SessionConfig_t const *const cfg = &gfc->cfg;
     III_side_info_t *const l3_side = &gfc->l3_side;
     fq_state *st = (fq_state *) gfc->flame;
-    fq_frame *f;
+    fq_frame *f, *f_defer_pack = NULL;
     int     gr, ch, mean_bits, resv_max, budget, bits;
     double  l2c, l2_used;
     float   D_used;
@@ -15962,7 +15980,7 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
         else {
             fq_analyze_units(gfc, st, f, use_ratio, use_mext);
             fq_frame_points(gfc, &st->p, &st->sc, f, st->l2_center, f->mean_bits + resv_max, st->proxy_b_ratio, st->proxy_D_ratio, &l2c);
-            fq_pack_frame_arena(st, f);
+            f_defer_pack = f;
             st->l2_center = l2c;
             f->built = 1;
             st->count++;
@@ -15970,6 +15988,8 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
     }
 
     if (st->count < st->cap) {
+        if (f_defer_pack)
+            fq_pack_frame_arena(st, f_defer_pack);
         gfc->flame_skip_output = 1;
         return;
     }
@@ -15984,7 +16004,21 @@ flame_cbr_frame(lame_internal_flags * gfc, const III_psy_ratio ratio[2][2])
     gfc->ov_enc.mode_ext = f->mode_ext;
     gfc->ov_enc.padding = f->padding;
     (void) ResvFrameBegin(gfc, &mean_bits);
-    budget = fq_plan(st, gfc->sv_enc.ResvSize, gfc->sv_enc.ResvMax);
+    if (f_defer_pack && f_defer_pack != f) {
+        fq_plan_pack_ctx pctx;
+        pctx.st = st;
+        pctx.f_pack = f_defer_pack;
+        pctx.resv_bits = gfc->sv_enc.ResvSize;
+        pctx.resv_max = gfc->sv_enc.ResvMax;
+        pctx.budget = 0;
+        fq_parallel_for(&st->pool, 2, &pctx, fq_plan_pack_worker);
+        budget = pctx.budget;
+    }
+    else {
+        if (f_defer_pack)
+            fq_pack_frame_arena(st, f_defer_pack);
+        budget = fq_plan(st, gfc->sv_enc.ResvSize, gfc->sv_enc.ResvMax);
+    }
     {
         float const previous_est = st->est_b_ratio;
         float const previous_rdoq = st->rdoq_D_ratio;
