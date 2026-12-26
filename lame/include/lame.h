@@ -671,6 +671,9 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *                 automatically gated to zero on mono and speech passages)
  *   "tau", "rho1", "rho2"           rounding variants
  *   "endval", "ptstep", "fine", "gdown", "gup", "iters"   search
+ *   "l2_min"      floor of log2(lambda) for a frame's search start (default -64;
+ *                 ordinary material stays above -45). Keep it well above -126,
+ *                 where 2^l2 leaves the range of a float
  *   "mask_blend", "mask_tonal", "mask_up", "mask_lo"   FLAME's own masking
  *                 model: how far the thresholds move from LAME's to it (0 = off)
  *                 and its tonality and spreading terms
