@@ -25,6 +25,7 @@ typedef struct {
     float   hole_lam_cap, side_kappa, side_hfcap;
     int     rdoq, sf_polish;
     int     reset_frame;
+    float   l2_min;          /* lowest log2(lambda) the next frame's search may start from */
     int     scfsi;
     int     verbose;
     int     side_cut;        /* balance-gated energy-preserving HF side folding start sfb (0=off, e.g. 15) */
