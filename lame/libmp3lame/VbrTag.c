@@ -1,4 +1,10 @@
 /*
+ * Modified on 2026-12-31 for FLAME
+ * (https://github.com/marcoarment/flame): the Info tag of a CBR stream states
+ * a stream size that CoreAudio derives the right frame count from, in
+ * lame_get_lametag_frame(). See CHANGES.patch.
+ */
+/*
  *      Xing VBR tagging for LAME.
  *
  *      Copyright (c) 1999 A.L. Faber
@@ -762,7 +768,30 @@ lame_get_lametag_frame(lame_global_flags const *gfp, unsigned char *buffer, size
         uint64_t const bytes = gfc->VBR_seek_table.nBytesWritten + gfc->VBR_seek_table.TotalFrameSize;
         stream_size = bytes < 0xFFFFFFFFu ? (uint32_t) bytes : 0xFFFFFFFFu;
     }
-    put_be32(&buffer[nStreamIndex], stream_size);
+    {
+        /* CoreAudio (macOS, iOS) takes the frame count of a CBR stream not
+           from the field above but from this size, less this frame, divided
+           by the exact frame size of the bitrate, rounded up. The padding
+           bits come early, so the audio frames are often a fraction of a
+           byte larger than their count times the exact size: at 44.1 kHz for
+           4 of 5 lengths at 80 kbps and for half at 96 and 160 kbps. CoreAudio
+           then finds one frame too many and reports 1152 samples that are not
+           there, and a reader that asks for all of them fails at the end of
+           the file when the end padding is shorter than a frame. With exactly
+           count times size it also rounds up at times (at 32 kHz, where no
+           frame is padded). So a CBR stream states a size below that. The
+           music length in the LAME tag keeps the true size. */
+        uint32_t stated_size = stream_size;
+        if (cfg->vbr == vbr_off && !cfg->free_format && cfg->samplerate_out > 0) {
+            uint64_t const exact = (uint64_t) gfc->VBR_seek_table.nVbrNumFrames
+                * ((cfg->version + 1) * 72000) * (uint64_t) cfg->avg_bitrate;
+            uint64_t const rate = (uint64_t) cfg->samplerate_out;
+            uint64_t const most = (exact + rate - 1) / rate + gfc->VBR_seek_table.TotalFrameSize;
+            if (most > 0 && (uint64_t) stated_size >= most)
+                stated_size = (uint32_t) (most - 1);
+        }
+        put_be32(&buffer[nStreamIndex], stated_size);
+    }
     nStreamIndex += 4;
 
     /* Put TOC */
