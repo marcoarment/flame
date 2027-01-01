@@ -1,3 +1,5 @@
+__Note: FLAME has been superseded by [Velvet MP3](https://github.com/marcoarment/velvet-mp3), which achieves even higher quality with a complete public-domain rewrite.__
+
 # FLAME
 
 FLAME is [Forecast](https://overcast.fm/forecast)’s modifications of the [LAME](https://lame.sourceforge.io/) MP3 encoder, optimized for podcasts. 
