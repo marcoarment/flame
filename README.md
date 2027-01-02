@@ -45,7 +45,7 @@ These are set with `lame_set_flame_option(gfp, name, value)` before `lame_init_p
 | `"max_flush"` | | The most bytes that `lame_encode_flush` may have to write. The encoder looks only as far ahead as this allows. 0: no limit, so about six seconds (224 frames), for a slightly better sound. Default: 7200 in the library, 0 in `lame`, which has room for it |
 | `"live"` | `--live` | 1: hold back about one second of output at most (36 frames). 0: as much as `"max_flush"` allows. Default: 0 |
 | `"threads"` | `--threads n` | Processor cores to use, 0 for all. The output is the same for any number. Default: 1 in the library, 0 in `lame` |
-| `"flush_partial"` | | What a flush does if its buffer is too small, see below. Default: 0, or 1 if configured with `--enable-partial-flush` |
+| `"flush_partial"` | | What a flush does if its buffer is too small, see below. Default: 1 |
 | `"reset_frame"` | | The frame with this index takes nothing from the bit reservoir, so that the stream can be cut in front of it. Works in all modes. Needs an output at the sample rate of the input, and an even number below 32 kHz |
 | `"velvet"` | `--encoder velvet\|old` | 1: Velvet (default). 0: the previous encoder |
 
@@ -54,10 +54,10 @@ All other names belong to the previous encoder. They are accepted, and Velvet ig
 ## Differences from LAME
 
 - **A large last buffer pays.** As LAME documents, 7200 bytes are enough for `lame_encode_flush`, if the calls before had buffers of the documented size too. To keep to that, Velvet looks less far ahead: 13 frames at 128 kbps and 44.1 kHz, 29 at 64 kbps, 3 at 320 kbps and with ABR, instead of 224. [Measured](https://github.com/marcoarment/velvet-mp3/blob/main/DESIGN.md#a-limit-for-the-end) with a model of the ear, CBR loses about 0.2 points by that, where twice the bitrate is worth 32 to 40; single clips lose up to 2.4, and with ABR up to 8. VBR loses nothing. So set `"max_flush"` to 0 if you can, above all for ABR, and give the flush `LAME_FLAME_FLUSH_BUFFER_SIZE` bytes. An ID3v1 tag needs 128 bytes more than the 7200 at a few of the highest bitrates.
-- **A last buffer that is too small gets nothing.** The flush then returns -1 and prints the size that it needs. Nothing is lost at that point: a second call with a larger buffer gets everything. With `"flush_partial"`, the flush returns as much as fits, and the next calls return the rest, until one returns 0.
+- **A last buffer that is too small gets what fits.** The next calls of the flush return the rest, until one returns 0. If nobody asks for it, `lame_close` reports how many bytes were lost. With `"flush_partial"` set to 0, the flush returns -1 instead and writes nothing, and a second call with a larger buffer gets everything.
 - **Output comes in bursts.** `lame_encode_buffer` returns nothing for a while and then many frames. What does not fit into the buffer waits for the next call and is no error.
 - **The delay is 1104 samples**, not 576. `lame_get_encoder_delay` and the tag say so, and players that read the tag play the exact length. Programs with a fixed 576 in them cut at the wrong place.
-- **The sample rate that is chosen without `lame_set_out_samplerate`** depends only on the bitrate: 32 kbps and more gives at least 32 kHz (44.1 kHz for input at 22.05 kHz), less gives 8 to 24 kHz. LAME keeps a low input rate. CBR at 144 kbps exists only below 32 kHz.
+- **The sample rate that is chosen without `lame_set_out_samplerate`** is that of the input more often. As with LAME it is never above it, but LAME also lowers it at low bitrates, such as to 24 kHz for 64 kbps in stereo. Velvet does so only below 32 kbps. Input above 48 kHz becomes 48 or 44.1 kHz. CBR at 144 kbps exists only below 32 kHz.
 - **Nothing but standard bitrates.** `lame_init_params` returns an error for free format, for the reserved emphasis 2, and for a minimum bitrate above the maximum. Limits between two standard bitrates are moved outwards to the next one. They are always kept, also in silence. MPEG-2.5 goes up to 160 kbps, as MPEG-2 does.
 - **The tag frame** is already filled in part while the stream is written. Before, it was an empty frame until `lame_mp3_tags_fid`. So a stream that cannot be rewritten, as in a pipe, tells players the delay, but not the length.
 - **CBR and ABR presets do not turn the volume down.** LAME’s lower the input by up to 5% against clipping.
@@ -290,7 +290,6 @@ make
 
 - `--with-velvet=/path/to/libvelvetmp3.a` uses a finished library instead of Rust, for example one built on another computer with `cargo rustc --release --lib --crate-type staticlib` in `lame/velvet/capi`.
 - `--without-velvet` builds only the previous encoder and needs no Rust.
-- `--enable-partial-flush` makes `"flush_partial"` the default.
 - `VELVET_TARGET=...` names Rust’s target if it does not follow from `--host`.
 
 The Visual Studio, Watcom and other project files that LAME comes with do not know Velvet and build only the previous encoder.

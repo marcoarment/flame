@@ -17,9 +17,6 @@
 /* alot of debug output */
 #undef DEBUG
 
-/* Define to 1 if a flush into a small buffer returns what fits by default. */
-#undef FLUSH_PARTIAL
-
 /* Define to 1 if you have 'alloca', as a function or macro. */
 #undef HAVE_ALLOCA
 

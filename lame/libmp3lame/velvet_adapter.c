@@ -927,7 +927,8 @@ choose_settings(lame_global_flags * gfp, velvet_config * c)
     if (gfp->free_format)
         return refuse(gfc, "the Velvet encoder makes no free format streams");
 
-    /* rates: what Velvet does not take is first brought to an MP3 rate */
+    /* Rates: what Velvet does not take is first brought to an MP3 rate. As with LAME, an output rate that is not set is
+       never above that of the input. Velvet by itself would take MPEG-1 for a low input rate. */
     base = gfp->samplerate_in;
     if (!velvet_takes(base)) {
         if (gfp->samplerate_out)
@@ -935,8 +936,10 @@ choose_settings(lame_global_flags * gfp, velvet_config * c)
         else if (base > 48000)
             base = base % 44100 == 0 ? 44100 : 48000;
         else
-            base = map2MP3Frequency(base);
+            base = Max(8000, floorMP3Frequency(base));
     }
+    if (gfp->samplerate_out == 0 && base < 32000)
+        gfp->samplerate_out = base;
     *c = velvet_defaults((uint32_t) base, (uint32_t) channels);
     c->threads = gfp->velvet_threads > 0 ? (uint32_t) gfp->velvet_threads : 0;
     c->live = gfp->velvet_live;

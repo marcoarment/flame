@@ -223,30 +223,20 @@ diff -ruN --exclude=.DS_Store a/USAGE b/USAGE
  Variable Bit Rate (ABR)
 diff -ruN --exclude=.DS_Store a/config.h.in b/config.h.in
 --- a/config.h.in	2027-01-02 10:46:51
-+++ b/config.h.in	2027-01-02 10:24:35
-@@ -17,6 +17,9 @@
- /* alot of debug output */
- #undef DEBUG
- 
-+/* Define to 1 if a flush into a small buffer returns what fits by default. */
-+#undef FLUSH_PARTIAL
-+
- /* Define to 1 if you have 'alloca', as a function or macro. */
- #undef HAVE_ALLOCA
- 
-@@ -180,6 +183,9 @@
- 
++++ b/config.h.in	2027-01-02 13:23:11
+@@ -181,6 +181,9 @@
  /* Define to 1 if the build generates libmp3lame/vcsrevision.h. */
  #undef HAVE_VCSREVISION_H
-+
+ 
 +/* Define to 1 if the library contains the Velvet MP3 encoder. */
 +#undef HAVE_VELVET
- 
++
  /* Define to 1 if you have the <wchar.h> header file. */
  #undef HAVE_WCHAR_H
+ 
 diff -ruN --exclude=.DS_Store a/configure b/configure
 --- a/configure	2027-01-02 10:46:51
-+++ b/configure	2027-01-02 10:25:09
++++ b/configure	2027-01-02 13:23:11
 @@ -725,6 +725,12 @@
  GREP
  SED
@@ -260,16 +250,15 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
  GIT
  SVNVERSION
  DOT
-@@ -838,6 +844,8 @@
+@@ -838,6 +844,7 @@
  enable_silent_rules
  enable_maintainer_mode
  with_dot
 +with_velvet
-+enable_partial_flush
  enable_shared
  enable_static
  enable_pic
-@@ -882,6 +890,8 @@
+@@ -882,6 +889,8 @@
  PKG_CONFIG
  PKG_CONFIG_PATH
  PKG_CONFIG_LIBDIR
@@ -278,17 +267,7 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
  LT_SYS_LIBRARY_PATH
  GTK_CFLAGS
  GTK_LIBS
-@@ -1528,6 +1538,9 @@
-   --enable-maintainer-mode
-                           enable make rules and dependencies not useful (and
-                           sometimes confusing) to the casual installer
-+  --enable-partial-flush  let lame_encode_flush return as much as fits, and
-+                          the rest when it is called again, instead of an
-+                          error, if the buffer is too small (default: no)
-   --enable-shared[=PKGS]  build shared libraries [default=yes]
-   --enable-static[=PKGS]  build static libraries [default=yes]
-   --enable-pic[=PKGS]     try to use only PIC/non-PIC objects [default=use
-@@ -1573,6 +1586,10 @@
+@@ -1573,6 +1582,10 @@
    --without-PACKAGE       do not use PACKAGE (same as --with-PACKAGE=no)
    --with-dot=PATH         path to Graphviz's dot tool, used by Doxygen for
                            diagrams (default: autodetect on PATH)
@@ -299,7 +278,7 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
    --with-gnu-ld           assume the C compiler uses GNU ld [default=no]
    --with-sysroot[=DIR]    Search for dependent libraries within DIR (or the
                            compiler's sysroot if not specified).
-@@ -1597,6 +1614,10 @@
+@@ -1597,6 +1610,10 @@
                directories to add to pkg-config's search path
    PKG_CONFIG_LIBDIR
                path overriding pkg-config's built-in search path
@@ -310,7 +289,7 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
    LT_SYS_LIBRARY_PATH
                User-defined run-time library search path.
    GTK_CFLAGS  C compiler flags for GTK, overriding pkg-config
-@@ -5890,6 +5911,552 @@
+@@ -5890,6 +5907,537 @@
  fi
  
  
@@ -325,15 +304,6 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
 +fi
 +
 +
-+
-+# Check whether --enable-partial-flush was given.
-+if test ${enable_partial_flush+y}
-+then :
-+  enableval=$enable_partial_flush;
-+else case e in #(
-+  e) enable_partial_flush=no ;;
-+esac
-+fi
 +
 +VELVET_LIB=
 +case $with_velvet in #(
@@ -641,12 +611,6 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
 +
 +printf '%s\n' "#define HAVE_VELVET 1" >>confdefs.h
 +
-+  if test "x$enable_partial_flush" = xyes
-+then :
-+
-+printf '%s\n' "#define FLUSH_PARTIAL 1" >>confdefs.h
-+
-+fi
 +    { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for library containing pthread_create" >&5
 +printf %s "checking for library containing pthread_create... " >&6; }
 +if test ${ac_cv_search_pthread_create+y}
@@ -863,7 +827,7 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
  case $host_os in
    *cygwin* ) CYGWIN=yes;;
           * ) CYGWIN=no;;
-@@ -16005,7 +16572,7 @@
+@@ -16005,7 +16553,7 @@
  		if ./libtool --tag=CC --mode=compile ${CC} ${CFLAGS} -c conftest_el.c \
  			>&5 2>&1 &&
  		   ./libtool --tag=CC --mode=link ${CC} ${CFLAGS} ${LDFLAGS} \
@@ -872,7 +836,7 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
  			-export-symbols conftest_el.sym conftest_el.lo \
  			>&5 2>&1; then
  			lame_cv_export_list=yes
-@@ -22637,6 +23204,10 @@
+@@ -22637,6 +23185,10 @@
    as_fn_error $? "conditional \"MAINTAINER_MODE\" was never defined.
  Usually this means the macro was only invoked conditionally." "$LINENO" 5
  fi
@@ -883,7 +847,7 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
  if test -z "${WITH_EXPORT_LIST_TRUE}" && test -z "${WITH_EXPORT_LIST_FALSE}"; then
    as_fn_error $? "conditional \"WITH_EXPORT_LIST\" was never defined.
  Usually this means the macro was only invoked conditionally." "$LINENO" 5
-@@ -24946,6 +25517,7 @@
+@@ -24946,6 +25498,7 @@
  echo "      mp3rtp .............. ${prog_mp3rtp}"
  echo ""
  echo "    features"
@@ -893,14 +857,14 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
  echo "      analyzer hooks ...... ${CONFIG_ANALYZER:-no}"
 diff -ruN --exclude=.DS_Store a/configure.ac b/configure.ac
 --- a/configure.ac	2027-01-02 10:46:51
-+++ b/configure.ac	2027-01-02 10:46:09
++++ b/configure.ac	2027-01-02 13:23:08
 @@ -1,3 +1,5 @@
 +dnl Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
 +dnl the options for the Velvet encoder. See CHANGES.patch.
  dnl $Id$
  dnl
  dnl
-@@ -55,6 +57,52 @@
+@@ -55,6 +57,46 @@
  
  dnl check environment
  AC_SEARCH_LIBS([strerror],[cposix])
@@ -913,10 +877,6 @@ diff -ruN --exclude=.DS_Store a/configure.ac b/configure.ac
 +  [], [with_velvet=yes])
 +AC_ARG_VAR([CARGO], [the cargo program of a Rust toolchain, 1.82 or later])
 +AC_ARG_VAR([VELVET_TARGET], [the target that cargo builds Velvet MP3 for, if it does not follow from --host])
-+AC_ARG_ENABLE([partial-flush],
-+  [AS_HELP_STRING([--enable-partial-flush],
-+    [let lame_encode_flush return as much as fits, and the rest when it is called again, instead of an error, if the buffer is too small (default: no)])],
-+  [], [enable_partial_flush=no])
 +VELVET_LIB=
 +AS_CASE([$with_velvet],
 +  [no], [],
@@ -941,8 +901,6 @@ diff -ruN --exclude=.DS_Store a/configure.ac b/configure.ac
 +    AS_IF([test ! -f "$VELVET_LIB"], [AC_MSG_ERROR([there is no $VELVET_LIB])])])
 +AS_IF([test "x$with_velvet" != xno], [
 +  AC_DEFINE([HAVE_VELVET], [1], [Define to 1 if the library contains the Velvet MP3 encoder.])
-+  AS_IF([test "x$enable_partial_flush" = xyes],
-+    [AC_DEFINE([FLUSH_PARTIAL], [1], [Define to 1 if a flush into a small buffer returns what fits by default.])])
 +  dnl what Rust's library calls
 +  AC_SEARCH_LIBS([pthread_create], [pthread])
 +  AC_SEARCH_LIBS([dladdr], [dl])
@@ -953,7 +911,7 @@ diff -ruN --exclude=.DS_Store a/configure.ac b/configure.ac
  AC_USE_SYSTEM_EXTENSIONS
  case $host_os in
    *cygwin* ) CYGWIN=yes;;
-@@ -89,7 +137,7 @@
+@@ -89,7 +131,7 @@
  		if ./libtool --tag=CC --mode=compile ${CC} ${CFLAGS} -c conftest_el.c \
  			>&AS_MESSAGE_LOG_FD 2>&1 &&
  		   ./libtool --tag=CC --mode=link ${CC} ${CFLAGS} ${LDFLAGS} \
@@ -962,7 +920,7 @@ diff -ruN --exclude=.DS_Store a/configure.ac b/configure.ac
  			-export-symbols conftest_el.sym conftest_el.lo \
  			>&AS_MESSAGE_LOG_FD 2>&1; then
  			lame_cv_export_list=yes
-@@ -1754,6 +1802,7 @@
+@@ -1754,6 +1796,7 @@
  echo "      mp3rtp .............. ${prog_mp3rtp}"
  echo ""
  echo "    features"
@@ -1349,7 +1307,7 @@ diff -ruN --exclude=.DS_Store a/include/Makefile.in b/include/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 --- a/include/lame.h	2027-01-02 10:46:51
-+++ b/include/lame.h	2027-01-02 13:00:54
++++ b/include/lame.h	2027-01-02 13:23:25
 @@ -1,4 +1,12 @@
  /*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, 2026-12-12, and 2026-12-17 for FLAME
@@ -1363,7 +1321,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   *	Interface to MP3 LAME encoding engine
   *
   *	Copyright (c) 1999 Mark Taylor
-@@ -599,6 +607,136 @@
+@@ -599,6 +607,135 @@
  int CDECL lame_set_ATHlower(lame_global_flags *, float);
  float CDECL lame_get_ATHlower(const lame_global_flags *);
  
@@ -1428,11 +1386,10 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 + *                 the same for any number. More than 1 helps little
 + *                 with "live" or "max_flush".
 + *   "flush_partial" what a flush does if its buffer is too small for everything:
-+ *                 0 = it returns -1 and writes nothing, and a second call with
-+ *                 a larger buffer gets everything (default, unless the library
-+ *                 was configured with --enable-partial-flush); 1 = it returns
-+ *                 what fits, and the next calls return the rest, until one
-+ *                 returns 0. Can be set at any time.
++ *                 1 = it returns what fits, and the next calls return the
++ *                 rest, until one returns 0 (default); 0 = it returns -1 and
++ *                 writes nothing, and a second call with a larger buffer gets
++ *                 everything. Can be set at any time.
 + *   "reset_frame" the frame with this index (0 = off) starts with an empty
 + *                 bit reservoir, so the stream can be cut in front of it. It
 + *                 needs an output at the sample rate of the input, and an even
@@ -1500,7 +1457,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
  /* select ATH adaptive adjustment type */
  int CDECL lame_set_athaa_type( lame_global_flags *, int);
  int CDECL lame_get_athaa_type( const lame_global_flags *);
-@@ -795,8 +933,11 @@
+@@ -795,8 +932,11 @@
   *
   *     mp3buf_size in bytes = 1.25 * nsamples * max(1, out_rate / in_rate) + 7200
   *
@@ -1514,7 +1471,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   * The formula does not apply to free format, because free format allows
   * higher bitrates. For any settings, including free format,
   * lame_get_maximum_number_of_samples() returns how many samples fit into a
-@@ -812,12 +953,13 @@
+@@ -812,12 +952,13 @@
   * @param nsamples     number of samples per channel.
   * @param mp3buf       receives the encoded MP3 stream.
   * @param mp3buf_size  size of @p mp3buf in bytes. If it is 0, LAME does not
@@ -1531,7 +1488,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   *         @li -2 malloc() problem.
   *         @li -3 lame_init_params() not called.
   *         @li -4 a problem in the psychoacoustic model.
-@@ -1008,9 +1150,16 @@
+@@ -1008,9 +1149,16 @@
   * REQUIRED:
   * lame_encode_flush encodes the PCM samples still in the internal buffers,
   * pads the last frame with zeros, and returns the last MP3 frames.
@@ -1542,16 +1499,25 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 + * before had buffers of the size that lame_encode_buffer() asks for. If the
 + * option "max_flush" was changed (see lame_set_flame_option), it should have
 + * that size instead, or LAME_FLAME_FLUSH_BUFFER_SIZE bytes if that is 0.
-+ * If the buffer is too small, the call writes nothing and returns -1. Nothing
-+ * is lost: call it again with a larger one. With the option "flush_partial"
-+ * it returns what fits instead, and the next calls return the rest, until one
-+ * returns 0.
++ * If the buffer is too small, the call returns what fits, and the next calls
++ * return the rest, until one returns 0. lame_close() reports an error if
++ * nobody asked for the rest. With the option "flush_partial" set to 0, the
++ * call writes nothing instead and returns -1: call it again with a larger one.
 + * With a size of 0 the call writes everything without a check.
 + * For LAME's own encoder and free format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
   * and 128 more when an ID3v1 tag is written; a frame is
   * 144000 * kbps / samplerate + 1 bytes for MPEG-1 and
   * 72000 * kbps / samplerate + 1 bytes for MPEG-2 and 2.5, samplerate
-@@ -1034,10 +1183,13 @@
+@@ -1019,7 +1167,7 @@
+  * It also writes the ID3v1 tag into the stream, if there is one.
+  *
+  * return code = number of bytes written to mp3buf. Can be 0.  -1 when
+- * mp3buf is too small for them, or NULL.  -2 malloc() problem.  -3 if
++ * mp3buf is NULL, or too small without "flush_partial".  -2 malloc() problem.  -3 if
+  * lame_init_params() was not called.  -6 the ReplayGain analysis failed.
+  * -13 as for lame_encode_buffer().
+  */
+@@ -1034,10 +1182,13 @@
   * buffers.  It pads the last frame with ancillary data, so that it is a
   * complete MP3 frame.
   *
@@ -17706,7 +17672,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/id3tag.c b/libmp3lame/id3tag.c
  }
 diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
 --- a/libmp3lame/lame.c	2027-01-02 10:46:51
-+++ b/libmp3lame/lame.c	2027-01-02 12:58:16
++++ b/libmp3lame/lame.c	2027-01-02 13:23:25
 @@ -1,5 +1,11 @@
  /* -*- mode: C; mode: fold -*- */
  /*
@@ -18167,8 +18133,8 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
 +  \param mp3buffer       where the last MP3 data is written. 7200 bytes hold
 +                         all of it, or as many as the option "max_flush"
 +                         says: see \c lame_set_flame_option().
-+                         If it does not fit, nothing is written and nothing is
-+                         lost: a second call with a larger buffer gets it.
++                         If it does not fit, the next calls return the rest,
++                         until one returns 0.
    \param mp3buffer_size  size of \a mp3buffer in bytes. 0 means that LAME
                           does not check the size.
    \return the number of bytes written to \a mp3buffer, which can be 0. A
@@ -18193,7 +18159,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
      while (frames_left > 0 && imp3 >= 0) {
          int const frame_num = gfc->ov_enc.frame_number;
          int     bunch = mf_needed - esv->mf_size;
-@@ -2830,7 +3060,62 @@
+@@ -2830,7 +3060,60 @@
      gfp->attackthre = -1;
      gfp->attackthre_s = -1;
  
@@ -18246,9 +18212,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
 +    gfp->velvet = 1;
 +    gfp->velvet_max_flush = 7200; /* what LAME has always asked callers to have room for */
 +    gfp->velvet_threads = 1;    /* as LAME always did: callers may run many encoders at once */
-+# ifdef FLUSH_PARTIAL
 +    gfp->velvet_flush_partial = 1;
-+# endif
 +#endif
 +
      gfp->scale = 1;
@@ -20566,8 +20530,8 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/vector/Makefile.in b/libmp3lame/vecto
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_adapter.c
 --- a/libmp3lame/velvet_adapter.c	1969-12-31 19:00:00
-+++ b/libmp3lame/velvet_adapter.c	2027-01-02 13:00:54
-@@ -0,0 +1,1291 @@
++++ b/libmp3lame/velvet_adapter.c	2027-01-02 13:23:08
+@@ -0,0 +1,1294 @@
 +/*
 + * velvet_adapter.c: the Velvet MP3 encoder behind LAME's API.
 + *
@@ -21497,7 +21461,8 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +    if (gfp->free_format)
 +        return refuse(gfc, "the Velvet encoder makes no free format streams");
 +
-+    /* rates: what Velvet does not take is first brought to an MP3 rate */
++    /* Rates: what Velvet does not take is first brought to an MP3 rate. As with LAME, an output rate that is not set is
++       never above that of the input. Velvet by itself would take MPEG-1 for a low input rate. */
 +    base = gfp->samplerate_in;
 +    if (!velvet_takes(base)) {
 +        if (gfp->samplerate_out)
@@ -21505,8 +21470,10 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +        else if (base > 48000)
 +            base = base % 44100 == 0 ? 44100 : 48000;
 +        else
-+            base = map2MP3Frequency(base);
++            base = Max(8000, floorMP3Frequency(base));
 +    }
++    if (gfp->samplerate_out == 0 && base < 32000)
++        gfp->samplerate_out = base;
 +    *c = velvet_defaults((uint32_t) base, (uint32_t) channels);
 +    c->threads = gfp->velvet_threads > 0 ? (uint32_t) gfp->velvet_threads : 0;
 +    c->live = gfp->velvet_live;
@@ -22509,8 +22476,8 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_short_mp3.sh b/test/unit/test_sho
      skip "this build cannot decode MP3 input"
 diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.c
 --- a/test/unit/test_velvet.c	1969-12-31 19:00:00
-+++ b/test/unit/test_velvet.c	2027-01-02 12:58:04
-@@ -0,0 +1,840 @@
++++ b/test/unit/test_velvet.c	2027-01-02 13:23:08
+@@ -0,0 +1,867 @@
 +/**
 + * @file
 + * @brief Tests of the Velvet encoder behind LAME's API. They use public functions only.
@@ -22802,6 +22769,32 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.
 +        }
 +    }
 +    free(big);
++}
++
++/** @brief Without an output rate, a low input rate is kept, and no rate is raised. */
++static void
++test_automatic_rate(LAME_UNUSED void **state)
++{
++    static const int rates[] = { 7350, 8000, 11025, 12000, 15000, 16000, 22050, 24000, 30000, 32000, 37800, 44100, 48000, 96000 };
++    size_t  i;
++    int     mode, k;
++
++    for (i = 0; i < sizeof rates / sizeof rates[0]; i++)
++        for (mode = 0; mode < 3; mode++)
++            for (k = 32; k <= 320; k *= 2) {
++                lame_t const gf = lame_init();
++                int     out;
++                assert_int_equal(lame_set_in_samplerate(gf, rates[i]), 0);
++                assert_int_equal(lame_set_VBR(gf, mode == 0 ? vbr_off : mode == 1 ? vbr_abr : vbr_mtrh), 0);
++                assert_int_equal(lame_set_brate(gf, k), 0);
++                assert_int_equal(lame_set_VBR_mean_bitrate_kbps(gf, k), 0);
++                assert_int_equal(lame_init_params(gf), 0);
++                out = lame_get_out_samplerate(gf);
++                assert_true(out <= rates[i] || rates[i] < 8000);
++                if (rates[i] >= 8000 && rates[i] <= 24000 && rates[i] != 15000)
++                    assert_int_equal(out, rates[i]);
++                lame_close(gf);
++            }
 +}
 +
 +/** @brief The limit for the flush can be changed, and one that is too small is refused. */
@@ -23331,6 +23324,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.
 +        cmocka_unit_test(test_buffers_and_pieces),
 +        cmocka_unit_test(test_flush_buffer_size),
 +        cmocka_unit_test(test_documented_sizes),
++        cmocka_unit_test(test_automatic_rate),
 +        cmocka_unit_test(test_max_flush),
 +        cmocka_unit_test(test_partial_flush),
 +        cmocka_unit_test(test_sample_formats),

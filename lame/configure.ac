@@ -66,10 +66,6 @@ AS_HELP_STRING([--without-velvet], [contain only the encoder that FLAME made fro
   [], [with_velvet=yes])
 AC_ARG_VAR([CARGO], [the cargo program of a Rust toolchain, 1.82 or later])
 AC_ARG_VAR([VELVET_TARGET], [the target that cargo builds Velvet MP3 for, if it does not follow from --host])
-AC_ARG_ENABLE([partial-flush],
-  [AS_HELP_STRING([--enable-partial-flush],
-    [let lame_encode_flush return as much as fits, and the rest when it is called again, instead of an error, if the buffer is too small (default: no)])],
-  [], [enable_partial_flush=no])
 VELVET_LIB=
 AS_CASE([$with_velvet],
   [no], [],
@@ -94,8 +90,6 @@ AS_CASE([$with_velvet],
     AS_IF([test ! -f "$VELVET_LIB"], [AC_MSG_ERROR([there is no $VELVET_LIB])])])
 AS_IF([test "x$with_velvet" != xno], [
   AC_DEFINE([HAVE_VELVET], [1], [Define to 1 if the library contains the Velvet MP3 encoder.])
-  AS_IF([test "x$enable_partial_flush" = xyes],
-    [AC_DEFINE([FLUSH_PARTIAL], [1], [Define to 1 if a flush into a small buffer returns what fits by default.])])
   dnl what Rust's library calls
   AC_SEARCH_LIBS([pthread_create], [pthread])
   AC_SEARCH_LIBS([dladdr], [dl])

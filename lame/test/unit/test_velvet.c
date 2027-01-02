@@ -291,6 +291,32 @@ test_documented_sizes(LAME_UNUSED void **state)
     free(big);
 }
 
+/** @brief Without an output rate, a low input rate is kept, and no rate is raised. */
+static void
+test_automatic_rate(LAME_UNUSED void **state)
+{
+    static const int rates[] = { 7350, 8000, 11025, 12000, 15000, 16000, 22050, 24000, 30000, 32000, 37800, 44100, 48000, 96000 };
+    size_t  i;
+    int     mode, k;
+
+    for (i = 0; i < sizeof rates / sizeof rates[0]; i++)
+        for (mode = 0; mode < 3; mode++)
+            for (k = 32; k <= 320; k *= 2) {
+                lame_t const gf = lame_init();
+                int     out;
+                assert_int_equal(lame_set_in_samplerate(gf, rates[i]), 0);
+                assert_int_equal(lame_set_VBR(gf, mode == 0 ? vbr_off : mode == 1 ? vbr_abr : vbr_mtrh), 0);
+                assert_int_equal(lame_set_brate(gf, k), 0);
+                assert_int_equal(lame_set_VBR_mean_bitrate_kbps(gf, k), 0);
+                assert_int_equal(lame_init_params(gf), 0);
+                out = lame_get_out_samplerate(gf);
+                assert_true(out <= rates[i] || rates[i] < 8000);
+                if (rates[i] >= 8000 && rates[i] <= 24000 && rates[i] != 15000)
+                    assert_int_equal(out, rates[i]);
+                lame_close(gf);
+            }
+}
+
 /** @brief The limit for the flush can be changed, and one that is too small is refused. */
 static void
 test_max_flush(LAME_UNUSED void **state)
@@ -818,6 +844,7 @@ main(void)
         cmocka_unit_test(test_buffers_and_pieces),
         cmocka_unit_test(test_flush_buffer_size),
         cmocka_unit_test(test_documented_sizes),
+        cmocka_unit_test(test_automatic_rate),
         cmocka_unit_test(test_max_flush),
         cmocka_unit_test(test_partial_flush),
         cmocka_unit_test(test_sample_formats),

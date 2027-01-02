@@ -668,11 +668,10 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *                 the same for any number. More than 1 helps little
  *                 with "live" or "max_flush".
  *   "flush_partial" what a flush does if its buffer is too small for everything:
- *                 0 = it returns -1 and writes nothing, and a second call with
- *                 a larger buffer gets everything (default, unless the library
- *                 was configured with --enable-partial-flush); 1 = it returns
- *                 what fits, and the next calls return the rest, until one
- *                 returns 0. Can be set at any time.
+ *                 1 = it returns what fits, and the next calls return the
+ *                 rest, until one returns 0 (default); 0 = it returns -1 and
+ *                 writes nothing, and a second call with a larger buffer gets
+ *                 everything. Can be set at any time.
  *   "reset_frame" the frame with this index (0 = off) starts with an empty
  *                 bit reservoir, so the stream can be cut in front of it. It
  *                 needs an output at the sample rate of the input, and an even
@@ -1154,10 +1153,10 @@ int CDECL lame_encode_buffer_interleaved_int(
  * before had buffers of the size that lame_encode_buffer() asks for. If the
  * option "max_flush" was changed (see lame_set_flame_option), it should have
  * that size instead, or LAME_FLAME_FLUSH_BUFFER_SIZE bytes if that is 0.
- * If the buffer is too small, the call writes nothing and returns -1. Nothing
- * is lost: call it again with a larger one. With the option "flush_partial"
- * it returns what fits instead, and the next calls return the rest, until one
- * returns 0.
+ * If the buffer is too small, the call returns what fits, and the next calls
+ * return the rest, until one returns 0. lame_close() reports an error if
+ * nobody asked for the rest. With the option "flush_partial" set to 0, the
+ * call writes nothing instead and returns -1: call it again with a larger one.
  * With a size of 0 the call writes everything without a check.
  * For LAME's own encoder and free format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
  * and 128 more when an ID3v1 tag is written; a frame is
@@ -1168,7 +1167,7 @@ int CDECL lame_encode_buffer_interleaved_int(
  * It also writes the ID3v1 tag into the stream, if there is one.
  *
  * return code = number of bytes written to mp3buf. Can be 0.  -1 when
- * mp3buf is too small for them, or NULL.  -2 malloc() problem.  -3 if
+ * mp3buf is NULL, or too small without "flush_partial".  -2 malloc() problem.  -3 if
  * lame_init_params() was not called.  -6 the ReplayGain analysis failed.
  * -13 as for lame_encode_buffer().
  */

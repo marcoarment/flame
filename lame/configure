@@ -845,7 +845,6 @@ enable_silent_rules
 enable_maintainer_mode
 with_dot
 with_velvet
-enable_partial_flush
 enable_shared
 enable_static
 enable_pic
@@ -1538,9 +1537,6 @@ Optional Features:
   --enable-maintainer-mode
                           enable make rules and dependencies not useful (and
                           sometimes confusing) to the casual installer
-  --enable-partial-flush  let lame_encode_flush return as much as fits, and
-                          the rest when it is called again, instead of an
-                          error, if the buffer is too small (default: no)
   --enable-shared[=PKGS]  build shared libraries [default=yes]
   --enable-static[=PKGS]  build static libraries [default=yes]
   --enable-pic[=PKGS]     try to use only PIC/non-PIC objects [default=use
@@ -5923,15 +5919,6 @@ fi
 
 
 
-# Check whether --enable-partial-flush was given.
-if test ${enable_partial_flush+y}
-then :
-  enableval=$enable_partial_flush;
-else case e in #(
-  e) enable_partial_flush=no ;;
-esac
-fi
-
 VELVET_LIB=
 case $with_velvet in #(
   no) :
@@ -6238,12 +6225,6 @@ then :
 
 printf '%s\n' "#define HAVE_VELVET 1" >>confdefs.h
 
-  if test "x$enable_partial_flush" = xyes
-then :
-
-printf '%s\n' "#define FLUSH_PARTIAL 1" >>confdefs.h
-
-fi
     { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for library containing pthread_create" >&5
 printf %s "checking for library containing pthread_create... " >&6; }
 if test ${ac_cv_search_pthread_create+y}
