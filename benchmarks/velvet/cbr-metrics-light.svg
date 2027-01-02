@@ -1,0 +1,391 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="642" viewBox="0 0 920 642" role="img">
+  <title>Balanced CBR · ViSQOL Audio ↑, CDPAM × 1,000 ↓, Spectral error · dB ↓, Magnitude NMR · dB ↓</title>
+  <rect width="100%" height="100%" fill="#ffffff" rx="12" />
+  <polyline points="72,29 100,29" stroke="#c52254" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="72" cy="29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100" cy="29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <text x="110" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Velvet MP3</text>
+  <polyline points="267,29 295,29" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="267" cy="29" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="295" cy="29" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <text x="305" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">LAME</text>
+  <polyline points="420,29 448,29" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="420" cy="29" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="448" cy="29" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <text x="458" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">FLAME</text>
+  <polyline points="573,29 601,29" stroke="#8644bf" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4" />
+  <circle cx="573" cy="29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="601" cy="29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <text x="611" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">HE-AAC</text>
+  <polyline points="733,29 761,29" stroke="#008372" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" />
+  <circle cx="733" cy="29" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="761" cy="29" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <text x="771" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Opus (VBR)</text>
+  <text x="65" y="76" fill="#1f2328" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">ViSQOL Audio ↑</text>
+  <polyline points="65,282.0 433,282.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="287.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">1.5</text>
+  <polyline points="65,255.71 433,255.71" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="260.71000000000004" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">2</text>
+  <polyline points="65,229.43 433,229.43" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="234.43" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">2.5</text>
+  <polyline points="65,203.14 433,203.14" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="208.14" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">3</text>
+  <polyline points="65,176.86 433,176.86" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="181.86" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">3.5</text>
+  <polyline points="65,150.57 433,150.57" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="155.57" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4</text>
+  <polyline points="65,124.29 433,124.29" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="129.29000000000002" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.5</text>
+  <polyline points="65,98.0 433,98.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="103.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">5</text>
+  <text x="65.0" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">32</text>
+  <text x="129.8" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">48</text>
+  <text x="175.78" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">64</text>
+  <text x="240.58" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">96</text>
+  <text x="286.56" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">128</text>
+  <text x="351.36" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">192</text>
+  <text x="433.0" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="65.0,139.86 100.66,136.1 129.8,129.35 154.44,125.88 175.78,123.01 211.44,121.06 240.58,119.47 265.22,118.39 286.56,117.0 322.22,115.12 351.36,114.84 376.0,114.75 397.34,114.64 433.0,114.52" stroke="#008372" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" />
+  <circle cx="65.0" cy="139.86" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="136.1" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="129.35" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="125.88" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="123.01" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="121.06" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="119.47" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="118.39" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="117.0" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="115.12" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="114.84" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="114.75" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="114.64" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="114.52" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,172.61 100.66,139.3 129.8,141.66 154.44,129.19 175.78,128.25 211.44,127.37" stroke="#8644bf" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4" />
+  <circle cx="65.0" cy="172.61" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="139.3" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="141.66" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="129.19" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="128.25" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="127.37" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,208.6 100.66,185.31 129.8,168.58 154.44,151.36 175.78,138.04 211.44,130.54 240.58,129.93 265.22,126.6 286.56,124.53 322.22,122.45 351.36,119.04 376.0,117.18 397.34,116.38 433.0,114.98" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="65.0" cy="208.6" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="185.31" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="168.58" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="151.36" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="138.04" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="130.54" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="129.93" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="126.6" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="124.53" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="122.45" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="119.04" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="117.18" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="116.38" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="114.98" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,262.04 100.66,257.15 129.8,252.95 154.44,225.16 175.78,210.33 211.44,173.66 240.58,143.39 265.22,135.93 286.56,126.91 322.22,124.01 351.36,120.86 376.0,119.28 397.34,118.06 433.0,116.68" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="65.0" cy="262.04" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="257.15" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="252.95" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="225.16" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="210.33" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="173.66" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="143.39" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="135.93" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="126.91" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="124.01" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="120.86" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="119.28" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="118.06" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="116.68" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,178.02 100.66,155.62 129.8,147.54 154.44,141.29 175.78,134.93 211.44,130.63 240.58,127.99 265.22,126.17 286.56,124.94 322.22,122.94 351.36,121.38 376.0,120.23 397.34,119.29 433.0,117.9" stroke="#c52254" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="65.0" cy="178.02" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="155.62" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="147.54" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="141.29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="134.93" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="130.63" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="127.99" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="126.17" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="124.94" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="122.94" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="121.38" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="120.23" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="119.29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="117.9" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <text x="520" y="76" fill="#1f2328" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">CDPAM × 1,000 ↓   (log scale)</text>
+  <polyline points="520,282.0 888,282.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="287.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.8</text>
+  <polyline points="520,253.55 888,253.55" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="258.55" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">2</text>
+  <polyline points="520,225.11 888,225.11" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="230.11" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">5</text>
+  <polyline points="520,203.59 888,203.59" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="208.59" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">10</text>
+  <polyline points="520,175.14 888,175.14" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="180.14" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">25</text>
+  <polyline points="520,153.62 888,153.62" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="158.62" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">50</text>
+  <polyline points="520,132.11 888,132.11" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="137.11" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">100</text>
+  <polyline points="520,98.0 888,98.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="103.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">300</text>
+  <text x="520.0" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">32</text>
+  <text x="584.8" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">48</text>
+  <text x="630.78" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">64</text>
+  <text x="695.58" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">96</text>
+  <text x="741.56" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">128</text>
+  <text x="806.36" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">192</text>
+  <text x="888.0" y="306" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="520.0,161.79 555.66,168.55 584.8,173.27 609.44,179.68 630.78,184.02 666.44,191.51 695.58,197.21 720.22,204.74 741.56,211.27 777.22,216.91 806.36,225.0 831.0,231.56 852.34,237.31 888.0,247.36" stroke="#008372" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" />
+  <circle cx="520.0" cy="161.79" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="168.55" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="173.27" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="179.68" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="184.02" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="191.51" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="197.21" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="204.74" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="211.27" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="216.91" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="225.0" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="231.56" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="237.31" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="247.36" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,145.49 555.66,150.39 584.8,148.2 609.44,153.04 630.78,156.42 666.44,160.62" stroke="#8644bf" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4" />
+  <circle cx="520.0" cy="145.49" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="150.39" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="148.2" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="153.04" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="156.42" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="160.62" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,117.14 555.66,128.08 584.8,139.63 609.44,149.84 630.78,168.57 666.44,185.19 695.58,187.65 720.22,198.41 741.56,207.45 777.22,231.9 806.36,243.41 831.0,251.77 852.34,260.11 888.0,276.24" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="520.0" cy="117.14" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="128.08" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="139.63" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="149.84" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="168.57" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="185.19" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="187.65" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="198.41" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="207.45" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="231.9" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="243.41" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="251.77" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="260.11" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="276.24" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,103.28 555.66,105.75 584.8,106.65 609.44,123.61 630.78,145.47 666.44,168.53 695.58,183.45 720.22,189.67 741.56,192.88 777.22,202.62 806.36,213.72 831.0,225.03 852.34,234.18 888.0,245.29" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="520.0" cy="103.28" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="105.75" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="106.65" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="123.61" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="145.47" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="168.53" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="183.45" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="189.67" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="192.88" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="202.62" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="213.72" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="225.03" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="234.18" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="245.29" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,121.61 555.66,134.3 584.8,147.34 609.44,157.63 630.78,165.92 666.44,181.59 695.58,195.35 720.22,204.09 741.56,211.28 777.22,227.07 806.36,237.52 831.0,247.39 852.34,256.47 888.0,276.85" stroke="#c52254" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="520.0" cy="121.61" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="134.3" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="147.34" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="157.63" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="165.92" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="181.59" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="195.35" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="204.09" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="211.28" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="227.07" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="237.52" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="247.39" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="256.47" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="276.85" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <text x="65" y="348" fill="#1f2328" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Spectral error · dB ↓   (log scale)</text>
+  <polyline points="65,554.0 433,554.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="559.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.05</text>
+  <polyline points="65,532.71 433,532.71" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="537.71" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.1</text>
+  <polyline points="65,511.43 433,511.43" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="516.4300000000001" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.2</text>
+  <polyline points="65,483.29 433,483.29" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="488.29" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.5</text>
+  <polyline points="65,462.0 433,462.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="467.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">1</text>
+  <polyline points="65,440.71 433,440.71" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="445.71" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">2</text>
+  <polyline points="65,412.57 433,412.57" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="417.57" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">5</text>
+  <polyline points="65,391.29 433,391.29" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="396.29" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">10</text>
+  <polyline points="65,370.0 433,370.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="375.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">20</text>
+  <text x="65.0" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">32</text>
+  <text x="129.8" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">48</text>
+  <text x="175.78" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">64</text>
+  <text x="240.58" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">96</text>
+  <text x="286.56" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">128</text>
+  <text x="351.36" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">192</text>
+  <text x="433.0" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="65.0,438.97 100.66,443.6 129.8,447.68 154.44,450.54 175.78,453.55 211.44,460.85 240.58,465.96 265.22,470.75 286.56,475.06 322.22,481.62 351.36,487.53 376.0,492.74 397.34,497.67 433.0,508.37" stroke="#008372" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" />
+  <circle cx="65.0" cy="438.97" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="443.6" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="447.68" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="450.54" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="453.55" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="460.85" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="465.96" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="470.75" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="475.06" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="481.62" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="487.53" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="492.74" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="497.67" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="508.37" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,420.79 100.66,425.25 129.8,429.36 154.44,433.55 175.78,440.69 211.44,454.04" stroke="#8644bf" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4" />
+  <circle cx="65.0" cy="420.79" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="425.25" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="429.36" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="433.55" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="440.69" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="454.04" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,385.09 100.66,394.73 129.8,405.66 154.44,421.06 175.78,432.97 211.44,449.21 240.58,460.42 265.22,468.15 286.56,475.93 322.22,491.74 351.36,504.83 376.0,515.33 397.34,524.75 433.0,541.29" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="65.0" cy="385.09" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="394.73" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="405.66" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="421.06" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="432.97" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="449.21" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="460.42" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="468.15" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="475.93" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="491.74" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="504.83" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="515.33" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="524.75" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="541.29" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,375.98 100.66,380.46 129.8,384.23 154.44,390.95 175.78,396.17 211.44,414.14 240.58,436.86 265.22,452.83 286.56,460.01 322.22,472.14 351.36,487.22 376.0,497.27 397.34,506.8 433.0,516.2" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="65.0" cy="375.98" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="380.46" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="384.23" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="390.95" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="396.17" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="414.14" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="436.86" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="452.83" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="460.01" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="472.14" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="487.22" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="497.27" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="506.8" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="516.2" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="65.0,394.56 100.66,409.33 129.8,420.41 154.44,429.98 175.78,438.81 211.44,454.47 240.58,466.75 265.22,476.73 286.56,484.89 322.22,499.27 351.36,511.16 376.0,522.02 397.34,532.04 433.0,549.04" stroke="#c52254" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="65.0" cy="394.56" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="100.66" cy="409.33" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="129.8" cy="420.41" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="154.44" cy="429.98" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="175.78" cy="438.81" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="211.44" cy="454.47" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="240.58" cy="466.75" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="265.22" cy="476.73" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="286.56" cy="484.89" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="322.22" cy="499.27" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="351.36" cy="511.16" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="376.0" cy="522.02" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="397.34" cy="532.04" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="433.0" cy="549.04" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <text x="520" y="348" fill="#1f2328" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Magnitude NMR · dB ↓</text>
+  <polyline points="520,554.0 888,554.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="559.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">-30</text>
+  <polyline points="520,527.71 888,527.71" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="532.71" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">-25</text>
+  <polyline points="520,501.43 888,501.43" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="506.43" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">-20</text>
+  <polyline points="520,475.14 888,475.14" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="480.14" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">-15</text>
+  <polyline points="520,448.86 888,448.86" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="453.86" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">-10</text>
+  <polyline points="520,422.57 888,422.57" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="427.57" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">-5</text>
+  <polyline points="520,396.29 888,396.29" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="401.29" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0</text>
+  <polyline points="520,370.0 888,370.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="375.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">5</text>
+  <text x="520.0" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">32</text>
+  <text x="584.8" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">48</text>
+  <text x="630.78" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">64</text>
+  <text x="695.58" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">96</text>
+  <text x="741.56" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">128</text>
+  <text x="806.36" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">192</text>
+  <text x="888.0" y="578" fill="#53616f" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="520.0,391.75 555.66,397.97 584.8,404.67 609.44,409.8 630.78,415.25 666.44,423.86 695.58,431.96 720.22,440.03 741.56,448.28 777.22,461.23 806.36,474.04 831.0,486.0 852.34,496.88 888.0,515.27" stroke="#008372" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" />
+  <circle cx="520.0" cy="391.75" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="397.97" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="404.67" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="409.8" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="415.25" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="423.86" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="431.96" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="440.03" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="448.28" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="461.23" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="474.04" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="486.0" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="496.88" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="515.27" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,381.37 555.66,388.91 584.8,393.57 609.44,399.29 630.78,404.32 666.44,411.6" stroke="#8644bf" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4" />
+  <circle cx="520.0" cy="381.37" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="388.91" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="393.57" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="399.29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="404.32" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="411.6" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,378.2 555.66,385.67 584.8,392.99 609.44,400.42 630.78,404.4 666.44,415.98 695.58,429.8 720.22,439.58 741.56,448.37 777.22,464.33 806.36,480.76 831.0,495.91 852.34,510.24 888.0,533.86" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="520.0" cy="378.2" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="385.67" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="392.99" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="400.42" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="404.4" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="415.98" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="429.8" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="439.58" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="448.37" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="464.33" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="480.76" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="495.91" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="510.24" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="533.86" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,371.05 555.66,377.06 584.8,381.96 609.44,387.68 630.78,392.66 666.44,403.63 695.58,413.84 720.22,420.61 741.56,425.27 777.22,437.77 806.36,452.61 831.0,465.97 852.34,479.68 888.0,492.96" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="520.0" cy="371.05" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="377.06" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="381.96" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="387.68" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="392.66" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="403.63" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="413.84" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="420.61" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="425.27" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="437.77" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="452.61" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="465.97" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="479.68" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="492.96" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <polyline points="520.0,377.43 555.66,385.72 584.8,393.46 609.44,400.4 630.78,406.58 666.44,418.54 695.58,429.4 720.22,439.54 741.56,448.86 777.22,466.19 806.36,482.5 831.0,497.47 852.34,511.08 888.0,531.94" stroke="#c52254" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="520.0" cy="377.43" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="555.66" cy="385.72" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="584.8" cy="393.46" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="609.44" cy="400.4" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="630.78" cy="406.58" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="666.44" cy="418.54" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="695.58" cy="429.4" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="720.22" cy="439.54" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="741.56" cy="448.86" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="777.22" cy="466.19" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="806.36" cy="482.5" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="831.0" cy="497.47" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="852.34" cy="511.08" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="888.0" cy="531.94" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <text x="460" y="624" fill="#53616f" font-size="15" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Target bitrate (kbps, log scale)</text>
+</svg>

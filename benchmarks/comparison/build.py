@@ -1,4 +1,4 @@
-"""Regenerate the self-contained page, SVGs and README tables from the checked-in CSVs."""
+"""Regenerate the self-contained page, SVGs and tables of PREVIOUS-ENCODER.md from the checked-in CSVs."""
 
 import csv
 import json
@@ -211,7 +211,7 @@ def publish(data):
             out.write_text(svg(data["groups"]["all"], keys, dark))
         out = HERE.parent / ("encoding-speed" + ("-dark" if dark else "-light") + ".svg")
         out.write_text(speed_svg(data["speed"], dark))
-    readme = ROOT / "README.md"
+    readme = ROOT / "PREVIOUS-ENCODER.md"
     text = readme.read_text()
     rows = ["| " + " | ".join(row) + " |" for row in data["speed"]]
     rows.insert(1, "|:---|" + "---:|" * len(SPEED_CODECS))
@@ -454,7 +454,7 @@ def tables(data):
         )
         + " on the stock LAME scale.",
         "",
-        "### How often does FLAME score better than stock LAME?",
+        "### How often does the previous FLAME score better than stock LAME?",
         "",
         "Each cell counts the clips where FLAME scored strictly better at the same bitrate. Ties are excluded. The interactive page also shows ties and losses and lets you choose a different comparison encoder.",
         "",

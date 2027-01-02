@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="642" viewBox="0 0 920 642" role="img">
+  <title>Music VBR · ViSQOL Audio ↑, CDPAM × 1,000 ↓, Zimtohrli × 1,000 ↓, Spectral error · dB ↓</title>
+  <rect width="100%" height="100%" fill="#0d1117" rx="12" />
+  <polyline points="253,29 281,29" stroke="#ff789d" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="253" cy="29" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="281" cy="29" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <text x="291" y="35" fill="#f0f3f6" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Velvet MP3</text>
+  <polyline points="425,29 453,29" stroke="#b7bfd0" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="425" cy="29" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="453" cy="29" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <text x="463" y="35" fill="#f0f3f6" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">LAME</text>
+  <polyline points="560,29 588,29" stroke="#62b3ff" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="560" cy="29" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="588" cy="29" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <text x="598" y="35" fill="#f0f3f6" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Opus</text>
+  <text x="65" y="76" fill="#f0f3f6" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">ViSQOL Audio ↑</text>
+  <polyline points="65,282.0 433,282.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="287.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.2</text>
+  <polyline points="65,251.33 433,251.33" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="256.33000000000004" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.3</text>
+  <polyline points="65,220.67 433,220.67" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="225.67" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.4</text>
+  <polyline points="65,190.0 433,190.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="195.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.5</text>
+  <polyline points="65,159.33 433,159.33" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="164.33" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.6</text>
+  <polyline points="65,128.67 433,128.67" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="133.67" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.7</text>
+  <polyline points="65,98.0 433,98.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="103.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4.8</text>
+  <text x="65.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">160</text>
+  <text x="157.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">200</text>
+  <polyline points="269.01,98 269.01,282" stroke="#b7c1ce" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5" />
+  <text x="269.01" y="306" fill="#f0f3f6" font-size="14" font-weight="700" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">V0</text>
+  <text x="341.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">280</text>
+  <text x="433.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="68.82,134.27 105.14,132.53 117.74,132.11 141.51,131.58 178.01,130.9 214.57,130.47 250.88,129.85 269.01,129.5 287.12,129.19 358.17,128.53 427.56,128.1" stroke="#62b3ff" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="68.82" cy="134.27" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="105.14" cy="132.53" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="117.74" cy="132.11" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="141.51" cy="131.58" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="178.01" cy="130.9" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="214.57" cy="130.47" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="250.88" cy="129.85" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="269.01" cy="129.5" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="287.12" cy="129.19" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="358.17" cy="128.53" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="427.56" cy="128.1" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="77.44,258.84 117.84,217.39 190.81,191.75 269.01,168.8" stroke="#b7bfd0" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="77.44" cy="258.84" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="117.84" cy="217.39" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="190.81" cy="191.75" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="269.01" cy="168.8" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="96.37,247.67 117.85,242.83 139.58,235.7 208.62,183.43 268.91,150.33 285.25,147.42" stroke="#ff789d" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="96.37" cy="247.67" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="117.85" cy="242.83" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="139.58" cy="235.7" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="208.62" cy="183.43" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="268.91" cy="150.33" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="285.25" cy="147.42" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <text x="520" y="76" fill="#f0f3f6" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">CDPAM × 1,000 ↓</text>
+  <polyline points="520,282.0 888,282.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="287.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">2</text>
+  <polyline points="520,245.2 888,245.2" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="250.2" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">4</text>
+  <polyline points="520,208.4 888,208.4" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="213.4" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">6</text>
+  <polyline points="520,171.6 888,171.6" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="176.6" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">8</text>
+  <polyline points="520,134.8 888,134.8" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="139.8" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">10</text>
+  <polyline points="520,98.0 888,98.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="103.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">12</text>
+  <text x="520.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">160</text>
+  <text x="612.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">200</text>
+  <polyline points="724.01,98 724.01,282" stroke="#b7c1ce" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5" />
+  <text x="724.01" y="306" fill="#f0f3f6" font-size="14" font-weight="700" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">V0</text>
+  <text x="796.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">280</text>
+  <text x="888.0" y="306" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="523.82,173.59 560.14,187.59 572.74,195.56 596.51,202.07 633.01,209.59 669.57,220.2 705.88,231.96 724.01,240.23 742.12,241.25 813.17,252.14 882.56,264.0" stroke="#62b3ff" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="523.82" cy="173.59" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="560.14" cy="187.59" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="572.74" cy="195.56" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="596.51" cy="202.07" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="633.01" cy="209.59" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="669.57" cy="220.2" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="705.88" cy="231.96" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="724.01" cy="240.23" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="742.12" cy="241.25" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="813.17" cy="252.14" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="882.56" cy="264.0" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="532.44,110.77 572.84,168.14 645.81,217.23 724.01,249.88" stroke="#b7bfd0" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="532.44" cy="110.77" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="572.84" cy="168.14" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="645.81" cy="217.23" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="724.01" cy="249.88" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="551.37,199.65 572.85,211.73 594.58,218.17 663.62,242.06 723.91,252.71 740.25,256.64" stroke="#ff789d" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="551.37" cy="199.65" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="572.85" cy="211.73" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="594.58" cy="218.17" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="663.62" cy="242.06" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="723.91" cy="252.71" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="740.25" cy="256.64" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <text x="65" y="348" fill="#f0f3f6" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Zimtohrli × 1,000 ↓</text>
+  <polyline points="65,554.0 433,554.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="559.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0</text>
+  <polyline points="65,517.2 433,517.2" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="522.2" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.1</text>
+  <polyline points="65,480.4 433,480.4" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="485.4" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.2</text>
+  <polyline points="65,443.6 433,443.6" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="448.6" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.3</text>
+  <polyline points="65,406.8 433,406.8" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="411.8" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.4</text>
+  <polyline points="65,370.0 433,370.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="53" y="375.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.5</text>
+  <text x="65.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">160</text>
+  <text x="157.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">200</text>
+  <polyline points="269.01,370 269.01,554" stroke="#b7c1ce" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5" />
+  <text x="269.01" y="578" fill="#f0f3f6" font-size="14" font-weight="700" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">V0</text>
+  <text x="341.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">280</text>
+  <text x="433.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="68.82,481.25 105.14,494.03 117.74,497.88 141.51,504.29 178.01,511.75 214.57,517.47 250.88,522.82 269.01,525.62 287.12,528.13 358.17,535.52 427.56,540.46" stroke="#62b3ff" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="68.82" cy="481.25" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="105.14" cy="494.03" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="117.74" cy="497.88" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="141.51" cy="504.29" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="178.01" cy="511.75" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="214.57" cy="517.47" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="250.88" cy="522.82" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="269.01" cy="525.62" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="287.12" cy="528.13" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="358.17" cy="535.52" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="427.56" cy="540.46" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="77.44,392.73 117.84,452.94 190.81,495.61 269.01,520.71" stroke="#b7bfd0" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="77.44" cy="392.73" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="117.84" cy="452.94" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="190.81" cy="495.61" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="269.01" cy="520.71" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="96.37,437.48 117.85,448.69 139.58,459.82 208.62,516.56 268.91,533.3 285.25,535.46" stroke="#ff789d" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="96.37" cy="437.48" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="117.85" cy="448.69" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="139.58" cy="459.82" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="208.62" cy="516.56" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="268.91" cy="533.3" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="285.25" cy="535.46" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <text x="520" y="348" fill="#f0f3f6" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Spectral error · dB ↓</text>
+  <polyline points="520,554.0 888,554.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="559.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.1</text>
+  <polyline points="520,523.33 888,523.33" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="528.33" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.2</text>
+  <polyline points="520,492.67 888,492.67" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="497.67" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.3</text>
+  <polyline points="520,462.0 888,462.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="467.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.4</text>
+  <polyline points="520,431.33 888,431.33" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="436.33" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.5</text>
+  <polyline points="520,400.67 888,400.67" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="405.67" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.6</text>
+  <polyline points="520,370.0 888,370.0" stroke="#323c48" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="508" y="375.0" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">0.7</text>
+  <text x="520.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">160</text>
+  <text x="612.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">200</text>
+  <polyline points="724.01,370 724.01,554" stroke="#b7c1ce" fill="none" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5" />
+  <text x="724.01" y="578" fill="#f0f3f6" font-size="14" font-weight="700" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">V0</text>
+  <text x="796.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">280</text>
+  <text x="888.0" y="578" fill="#b7c1ce" font-size="14" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">320</text>
+  <polyline points="523.82,400.13 560.14,415.1 572.74,419.75 596.51,428.72 633.01,440.16 669.57,451.14 705.88,461.02 724.01,465.48 742.12,469.52 813.17,487.21 882.56,501.62" stroke="#62b3ff" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="523.82" cy="400.13" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="560.14" cy="415.1" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="572.74" cy="419.75" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="596.51" cy="428.72" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="633.01" cy="440.16" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="669.57" cy="451.14" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="705.88" cy="461.02" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="724.01" cy="465.48" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="742.12" cy="469.52" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="813.17" cy="487.21" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="882.56" cy="501.62" r="2.8" fill="#62b3ff" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="532.44,420.02 572.84,447.71 645.81,484.99 724.01,511.61" stroke="#b7bfd0" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="532.44" cy="420.02" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="572.84" cy="447.71" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="645.81" cy="484.99" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="724.01" cy="511.61" r="2.8" fill="#b7bfd0" stroke="#0d1117" stroke-width="0.8" />
+  <polyline points="551.37,485.76 572.85,495.92 594.58,504.87 663.62,524.62 723.91,534.07 740.25,537.14" stroke="#ff789d" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="551.37" cy="485.76" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="572.85" cy="495.92" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="594.58" cy="504.87" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="663.62" cy="524.62" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="723.91" cy="534.07" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <circle cx="740.25" cy="537.14" r="3.7" fill="#ff789d" stroke="#0d1117" stroke-width="0.8" />
+  <text x="460" y="624" fill="#b7c1ce" font-size="15" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Actual file bitrate (kbps)   ·   V0 marks the average bitrate of LAME V0</text>
+</svg>

@@ -1,16 +1,100 @@
 # FLAME
 
-FLAME is [Forecast](https://overcast.fm/forecast)’s version of the [LAME](https://lame.sourceforge.io/) MP3 encoder, optimized for podcasts.
+FLAME is the [Velvet MP3](https://github.com/marcoarment/velvet-mp3) encoder inside [LAME](https://lame.sourceforge.io/). Programs that use `libmp3lame` or the `lame` command get Velvet’s quality and speed without being changed.
 
-It has the C interface, the command line, the ID3 tags and the decoder of LAME 4.1. The encoding itself is done by [Velvet MP3](https://github.com/marcoarment/velvet-mp3), an independent encoder written in Rust, which FLAME contains in [`lame/velvet`](lame/velvet). Programs that use `libmp3lame` or `lame` keep working, with the differences listed under [Differences from LAME](#differences-from-lame).
+- **Velvet MP3 does all the encoding.** It is an independent encoder, written from scratch in Rust, and it scores above LAME at every CBR bitrate tested. Its source is in [`lame/velvet`](lame/velvet).
+- **LAME 4.1 provides everything around it:** the C interface, the command line, ID3 tags, ReplayGain and the decoder.
+- **The result is standard MP3,** in CBR, ABR and VBR, from 8 to 48 kHz.
 
-Before, FLAME used a much modified version of LAME’s own encoder. It is still in the source, for comparisons only. **The charts and measurements on this page describe that previous encoder. They say nothing about Velvet.**
+[Forecast](https://overcast.fm/forecast) encodes podcasts with this library, and this repository contains the source of its `libmp3lame.dylib`. If you don’t need LAME’s interface, use [Velvet MP3](https://github.com/marcoarment/velvet-mp3) directly: it is smaller, in the public domain, and has its own C, Rust, Swift and browser interfaces.
 
-This repository contains the source for Forecast’s `libmp3lame.dylib`. FLAME’s modifications and most of this documentation were written by AI.
+Listen for yourself: [blind test](https://marcoarment.github.io/velvet-mp3-comparisons/) · [encode in the browser](https://marcoarment.github.io/velvet-mp3/encoder/)
+
+FLAME’s modifications and most of this documentation were written by AI.
+
+## Quality
+
+These are Velvet’s measurements. They apply to FLAME because both write the same audio frames: we compared `lame` with `velvetmp3` in 41 combinations of settings and sample rates, and every frame was identical. Programs that use the library with its default settings get [slightly less](#what-the-librarys-default-costs).
+
+All scores are predictions by models of hearing, not listening tests.
+
+### Constant bitrate
+
+At **64 kbps**, Velvet scores about as well as LAME at **91 kbps**, and at **128 kbps** as well as LAME at **184 kbps**. The graph estimates the bitrate that LAME needs for the same score, from four measures on 24 clips of speech, music and speech over music. “FLAME” in these graphs is [FLAME’s previous encoder](#the-previous-encoder), not the current one.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/velvet/cbr-dark.svg">
+  <img alt="LAME-equivalent bitrate for Velvet MP3, LAME, the previous FLAME, HE-AAC and Opus (VBR) at targets from 32 to 320 kbps" src="benchmarks/velvet/cbr-light.svg">
+</picture>
+
+The four measures one by one. Arrows show which direction is better:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/velvet/cbr-metrics-dark.svg">
+  <img alt="ViSQOL, CDPAM, spectral error and magnitude NMR by target bitrate on the 24 clips" src="benchmarks/velvet/cbr-metrics-light.svg">
+</picture>
+
+A separate test used 77 to 80 clips per bitrate that were never used for tuning. Its score is a blend of 15 measures on a scale from 0 to 100, on which twice the bitrate is worth about 40 points at 48 kbps and 32 at 128. Both encoders kept the sample rate of the input:
+
+| kbps | Points above LAME | Clips where Velvet leads |
+|---:|---:|---:|
+| 32 | +12.8 | 71 of 78 |
+| 48 | +24.9 | 79 of 80 |
+| 64 | +22.4 | 78 of 78 |
+| 80 | +18.9 | 78 of 78 |
+| 96 | +15.7 | 77 of 77 |
+| 128 | +14.2 | 77 of 77 |
+| 192 | +12.7 | 78 of 78 |
+| 320 | +11.9 | 77 of 77 |
+
+At the lowest bitrates, LAME does better if it may lower the sample rate, as it does by default: in an earlier test of that, Velvet’s lead was 1.8 points at 32 kbps (44 of 78 clips) and 9.4 at 40. From 192 kbps up, nearly everything is hard to tell from the original anyway. LAME still wins on some clips, mostly with fast, dense attacks such as castanets and hi-hats.
+
+### Variable bitrate
+
+With the quality set so that all files together are as large as LAME’s, Velvet leads by 7.7 points against `-V 0` (90 of 91 clips), 8.4 against `-V 2` (88 of 91) and 10.6 against `-V 4` (90 of 91). At the same `-V` number, its files are 4 to 7% larger than LAME’s from `-V 0` to `-V 4`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/velvet/music-high-dark.svg">
+  <img alt="Four quality measures for Velvet MP3, LAME and Opus at high VBR rates, with a reference line at LAME V0" src="benchmarks/velvet/music-high-light.svg">
+</picture>
+
+### More results
+
+- [Interactive graphs](https://marcoarment.github.io/velvet-mp3/VELVET-COMPARISON.html#cbr), by measure, kind of clip and single encode
+- [All bitrates and a second model](https://github.com/marcoarment/velvet-mp3#listener-model-results), and [MPEG-2 and MPEG-2.5](https://github.com/marcoarment/velvet-mp3#lower-sample-rates), where Velvet is compared with the better of LAME 4.1 and 3.100
+- [Methods and data](https://github.com/marcoarment/velvet-mp3/blob/main/benchmarks/README.md)
+
+### What the library’s default costs
+
+LAME promises programs that 7200 bytes are enough for the end of a file. To keep that promise, the library looks less far ahead than `lame` and Forecast do. Compared with the results above, on 273 clips per bitrate in points of the same kind:
+
+| CBR | Average | Worst clip |
+|---:|---:|---:|
+| 64 kbps | -0.22 | -2.4 |
+| 96 kbps | -0.18 | -1.6 |
+| 128 kbps | -0.19 | -2.4 |
+
+ABR loses 0.4 on average at 64 kbps and 0.1 at 128, but 7.9 on its worst clip. VBR loses nothing, and its files are 1% larger. A program with room for a larger last buffer avoids this with one line: see [`"max_flush"`](#options-for-the-encoder).
+
+## Speed
+
+Multiples of real time on an Apple M6 with 12 cores, for a 20-minute stereo file at 44.1 kHz, as the median of five runs with reading and writing of the files. `velvetmp3` is Velvet’s own command, so the difference is what LAME’s interface costs:
+
+| Setting | FLAME, 1 thread | `velvetmp3`, 1 thread | FLAME, all cores | `velvetmp3`, all cores |
+|:---|---:|---:|---:|---:|
+| `-b 64` | 231 | 237 | 681 | 703 |
+| `-b 128` | 202 | 207 | 631 | 652 |
+| `-b 320` | 197 | 202 | 621 | 641 |
+| `-V 0` | 300 | 311 | 1,051 | 1,172 |
+| `-V 2` | 407 | 427 | 1,218 | 1,380 |
+
+Velvet’s [own measurements](https://github.com/marcoarment/velvet-mp3#speed) compare it with stock LAME 4.1, on an Apple M5 Max and with another recording. With one thread each, Velvet reached 218 times real time against LAME’s 185 at 64 kbps, 195 against 137 at 128 kbps, 176 against 117 at 320 kbps, and 249 against 252 at `-V 0`. With all 18 cores it reached 765 to 1,185.
+
+`lame` uses all cores. The library uses one unless told otherwise, as LAME does, because many programs run several encoders at once.
 
 ## Using FLAME
 
-Build it as described under [Source and building](#source-and-building), and encode a 64 kbps podcast with
+[Build it](#source-and-building), and encode a 64 kbps podcast with
 
 ```sh
 lame/frontend/lame -b 64 input.wav output.mp3
@@ -53,7 +137,7 @@ All other names belong to the previous encoder. They are accepted, and Velvet ig
 
 ## Differences from LAME
 
-- **A large last buffer pays.** As LAME documents, 7200 bytes are enough for `lame_encode_flush`, if the calls before had buffers of the documented size too. To keep to that, Velvet looks less far ahead: 13 frames at 128 kbps and 44.1 kHz, 29 at 64 kbps, 3 at 320 kbps and with ABR, instead of 224. [Measured](https://github.com/marcoarment/velvet-mp3/blob/main/DESIGN.md#a-limit-for-the-end) with a model of the ear, CBR loses about 0.2 points by that, where twice the bitrate is worth 32 to 40; single clips lose up to 2.4, and with ABR up to 8. VBR loses nothing. So set `"max_flush"` to 0 if you can, above all for ABR, and give the flush `LAME_FLAME_FLUSH_BUFFER_SIZE` bytes. An ID3v1 tag needs 128 bytes more than the 7200 at a few of the highest bitrates.
+- **A large last buffer pays.** As LAME documents, 7200 bytes are enough for `lame_encode_flush`, if the calls before had buffers of the documented size too. To keep to that, Velvet looks less far ahead: 13 frames at 128 kbps and 44.1 kHz, 29 at 64 kbps, 3 at 320 kbps and with ABR, instead of 224. This [costs a little quality](#what-the-librarys-default-costs). So set `"max_flush"` to 0 if you can, above all for ABR, and give the flush `LAME_FLAME_FLUSH_BUFFER_SIZE` bytes. An ID3v1 tag needs 128 bytes more than the 7200 at a few of the highest bitrates.
 - **A last buffer that is too small gets what fits.** The next calls of the flush return the rest, until one returns 0. If nobody asks for it, `lame_close` reports how many bytes were lost. With `"flush_partial"` set to 0, the flush returns -1 instead and writes nothing, and a second call with a larger buffer gets everything.
 - **Output comes in bursts.** `lame_encode_buffer` returns nothing for a while and then many frames. What does not fit into the buffer waits for the next call and is no error.
 - **The delay is 1104 samples**, not 576. `lame_get_encoder_delay` and the tag say so, and players that read the tag play the exact length. Programs with a fixed 576 in them cut at the wrong place.
@@ -121,145 +205,7 @@ Where a function begins with `lame_set_`, the line is also about the `lame_get_`
 
 ## The previous encoder
 
-Everything from here to [Source and building](#source-and-building) describes FLAME’s previous encoder, which `lame --encoder old` and the option `"velvet"` = 0 select.
-
-### Quality of the previous encoder compared to LAME
-
-For each of the cross-codec measures (outlined in greater detail below), we estimate the bitrate at which stock LAME reaches the same mean score on the same material. The graph shows the median of those estimates:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/equivalent-bitrate-dark.svg">
-  <img alt="Estimated equivalent stock LAME bitrate by target bitrate on the balanced set" src="benchmarks/equivalent-bitrate-light.svg">
-</picture>
-
-[Download the interactive comparison](https://raw.githubusercontent.com/marcoarment/flame/main/FLAME-COMPARISON.html) and open it in a browser, or open [the file in this repository](FLAME-COMPARISON.html) locally.
-
-In short:
-
-* The previous FLAME effectively matches LAME's 128k quality at 96k, and is extremely competitive even at 80k and 64k.
-* It closes much of the gap between MP3 and the much more advanced [Opus](https://opus-codec.org/), while still generating standard MP3 files.
-
-The vast majority of major podcasts are encoded at 128k today.
-
-With that encoder, they could perceptually match their current quality at 96k, and most listeners wouldn't notice any difference at 80k. Speech podcasts without complex stereo music even encode well at 64k.
-
-And it's faster, too.
-
-### Settings of the previous encoder
-
-The CLI, library and Forecast share the same CBR defaults, selected from the bitrate, output channel count and sample rate during `lame_init_params()`. Explicit settings take precedence, including zero-valued overrides. Forecast separately handles tags, progress and reservoir resets when joining independently encoded segments.
-
-At 44.1 and 48 kHz, FLAME keeps the input sample rate and runs its quantizer through 160 kbps per output channel. Input above 48 kHz is resampled to 48 kHz, or to 44.1 kHz if it is a multiple of that, and encoded the same way. Input below 44.1 kHz is left to LAME’s standard encoder. At 32 kHz or above that bitrate per channel it uses the fallback CBR loop (the `"enabled"` option allows explicit quantizer activation at 32 kHz, or setting `"enabled"` to `0` disables FLAME and restores LAME’s standard CBR defaults). VBR and ABR modes are unchanged.
-
-### What it changes in LAME
-
-- **Default CBR tuning.** `lame_init_params()` applies FLAME’s CBR defaults automatically for `vbr_off`, covering frequency cutoffs, masking, transient detection, joint stereo, noise shaping and the reservoir.
-- **Rate–distortion optimization.** The quantizer estimates the bit cost and audible error of multiple ways to encode each frequency band. It searches global gain, scalefactors, rounding, subblock gains and other coding choices together, sharing a bit budget across channels and both granules of the frame.
-- **48 frames of lookahead.** A dynamic program estimates how much each byte in the MP3 bit reservoir will help later frames. This lets the encoder save bits during easy passages for difficult sounds such as the start of a theme song.
-- **Exact Huffman costs.** The encoder checks the cost of changing individual coefficients, pairs and groups of four. It can complete sparse `count1` groups, trim trailing zeros, reconsider region boundaries and refine short blocks.
-- **Scalefactor representation.** FLAME checks whether shorter scalefactor representations free more bits. It can also search for scalefactors the two granules can share using MP3’s `scfsi` flags, but this is off by default: a decoder that starts mid-stream, as after a seek, can skip the first granule and apply stale scalefactors to the second, which in FFmpeg and Chrome produces bursts well above full scale.
-- **Perceptual weighting.** The error model accounts for tonality, masking across frequency bands, and how far noise lies above or below the masking threshold. It penalizes conspicuous gaps in the spectrum and rapid switching between coded and silent bands.
-- **Speech and stereo.** The encoder can move bits from a nearly silent stereo difference channel to the center. It also supports frequency-dependent mid/side decisions and energy-preserving folding of high-frequency stereo information where the channel balance permits.
-- **Transients.** Attack detection and handling of start and stop windows let the encoder respond to short, sharp sounds while retaining frequency resolution elsewhere. Mixed long and short blocks are available but off by default, because Chrome’s MP3 decoder renders them as full-scale bursts.
-- **Treble detail.** For diffuse sounds such as cymbals, FLAME can preserve energy across a band even when it cannot represent every coefficient accurately. It uses sparse groups of four, temporal dithering and separate treatment for short blocks. At 64 and 80 kbps stereo this also applies to the side channel.
-- **High tuning for stereo.** At 64 and 80 kbps, at 44.1 and 48 kHz, the preset concentrates diffuse treble energy on stronger coefficients, protects the midrange and gives extra weight to frequencies above 12 kHz, especially in the side channel. Requested low-pass cutoffs are 18.5 and 19 kHz respectively, with a 1 kHz transition. These cutoffs do not guarantee audible detail all the way to those frequencies.
-- **Optional neural weighting.** The source includes a multiscale convolutional model trained on podcast material, with separate predictions for stereo and reservoir allocation. The shared preset leaves neural weighting off.
-- **Decoder compatibility.** For CBR frames where a tiny final granule could trigger error concealment in mpg123, FLAME retries allocation with four bytes of headroom.
-- **ARM acceleration.** NEON routines accelerate psychoacoustic analysis, transforms, quantization and the bit search. The universal macOS build also includes LAME’s Intel SIMD routines, and on Intel FLAME’s quantizer runs the same vector code as on ARM, compiled to SSE, so both make the same decisions up to floating-point rounding.
-- **Library controls.** The [public header](lame/include/lame.h) exposes tuning for high-frequency masking, near-mono side reduction, short-block thresholds, noise shaping and the CBR bit budget. The [quantizer source](lame/libmp3lame/flame_quant.h) describes the search and lookahead in detail.
-
-### Detailed quality comparison of the previous encoder
-
-The test covers **271 excerpts and 3,958 encodes**. The charts below use a balanced set of 24 uncompressed stereo excerpts, eight each of speech, music and speech over music. FLAME and stock LAME 4.1 beta 1 use joint stereo CBR at quality 2 and the original 44.1 or 48 kHz sample rate. Apple MP3 uses Compressor 6.0 with CBR and joint stereo enabled at the same sample rate. Opus 1.6.1 uses VBR at complexity 10. We tested these four encoders at all 14 standard MPEG-1 Layer III bitrates from 32 to 320 kbps. Apple HE-AAC v1 covers 32 through 80 kbps.
-
-The page also reports three groups separately at **64 and 80 kbps**.
-
-| Group | Excerpts | What it measures |
-|:---|---:|:---|
-| WAV and FLAC library | 133 | One passage per source file |
-| Stereo width | 9 | Narrow, intermediate and wide stereo passages from a 48 kHz mix |
-| Top 500 podcasts | 105 | The additional loss from encoding an already compressed feed MP3 again |
-
-For the Top 500 group, the reference is decoded podcast audio. That test cannot measure any damage from the first compression. The results describe our collection, which includes material used during encoder development. They are objective estimates, and small differences may be inaudible.
-
-#### Cross-codec measurements
-
-ViSQOL Audio estimates perceived quality. CDPAM estimates perceptual distance. Log-spectral distance (LSD) measures changes in the spectral envelope. Magnitude Bark noise-to-mask ratio (NMR) estimates how large spectral errors are relative to masking. Each measure has different limits. For example, the CDPAM input sample rate is 22.05 kHz, so it cannot directly evaluate the highest octave.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/quality-metrics-dark.svg">
-  <img alt="ViSQOL, CDPAM, spectral envelope error and magnitude Bark noise-to-mask ratio on the balanced set" src="benchmarks/quality-metrics-light.svg">
-</picture>
-
-<!-- results -->
-
-| Target | Encoder | ViSQOL ↑ | CDPAM ×1,000 ↓ | LSD (dB) ↓ | Mag. NMR (dB) ↓ |
-|---:|:---|---:|---:|---:|---:|
-| 64 kbps | FLAME | 4.238 | 30.89 | 2.57 | -1.54 |
-| 64 kbps | Stock LAME | 2.863 | 65.01 | 8.53 | 0.69 |
-| 64 kbps | Apple MP3 | 3.701 | 64.94 | 6.87 | 0.93 |
-| 64 kbps | Opus | 4.524 | 18.78 | 1.32 | -3.61 |
-| 64 kbps | HE-AAC | 4.425 | 44.44 | 1.99 | -1.63 |
-| 80 kbps | FLAME | 4.381 | 18.09 | 1.52 | -3.75 |
-| 80 kbps | Stock LAME | 3.561 | 30.94 | 4.75 | -1.40 |
-| 80 kbps | Apple MP3 | 4.145 | 26.37 | 3.81 | -1.08 |
-| 80 kbps | Opus | 4.561 | 14.75 | 1.04 | -5.25 |
-| 80 kbps | HE-AAC | 4.442 | 40.15 | 1.34 | -2.92 |
-
-On the balanced set, FLAME’s combined estimate is **87 kbps** at 64 kbps and **105 kbps** at 80 kbps on the stock LAME scale.
-
-#### How often does the previous FLAME score better than stock LAME?
-
-Each cell counts the clips where FLAME scored strictly better at the same bitrate. Ties are excluded. The interactive page also shows ties and losses and lets you choose a different comparison encoder.
-
-| Group | Target | Clips | ViSQOL | CDPAM | LSD | Mag. NMR |
-|:---|---:|---:|---:|---:|---:|---:|
-| Balanced | 64 kbps | 24 | 24 | 22 | 24 | 24 |
-| Balanced | 80 kbps | 24 | 24 | 21 | 24 | 24 |
-| WAV / FLAC library | 64 kbps | 133 | 133 | 92 | 133 | 133 |
-| WAV / FLAC library | 80 kbps | 133 | 133 | 115 | 132 | 133 |
-| Stereo width | 64 kbps | 9 | 9 | 4 | 9 | 9 |
-| Stereo width | 80 kbps | 9 | 9 | 9 | 9 | 9 |
-| Top 500 transcodes | 64 kbps | 105 | 105 | 86 | 105 | 104 |
-| Top 500 transcodes | 80 kbps | 105 | 105 | 92 | 105 | 105 |
-
-<!-- /results -->
-
-#### MP3-only diagnostics
-
-HAAQI, wideband PESQ and waveform Bark NMR compare FLAME, stock LAME and Apple MP3. They are excluded from the combined estimate. PESQ is designed for speech, and waveform NMR is sensitive to phase changes that a listener might barely notice.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/mp3-metrics-dark.svg">
-  <img alt="HAAQI, PESQ wideband and waveform Bark NMR for FLAME, stock LAME and Apple MP3" src="benchmarks/mp3-metrics-light.svg">
-</picture>
-
-[Methods and reproduction](benchmarks/comparison/README.md) · [All group means](benchmarks/comparison/means.csv) · [Per-clip measurements](benchmarks/comparison/scores.csv) · [Sample manifest](benchmarks/comparison/samples.csv)
-
-### Encoding speed of the previous encoder
-
-Speed is measured in multiples of real time on the same Apple M6. Higher is faster. Each figure is the median of five runs after a warm-up. The stereo test combines all three 44.1 kHz reels into one 253-second file. The mono test uses the 92-second speech reel.
-
-FLAME, stock LAME and Opus include CLI startup and file I/O. Opus uses VBR at complexity 10. The MP3 encoders use CBR. Apple MP3 uses Compressor 6.0’s per-file processing time, which excludes batch submission, queueing and preflight.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/encoding-speed-dark.svg">
-  <img alt="Encoding speed in multiples of real time for FLAME, stock LAME, Apple MP3 and Opus" src="benchmarks/encoding-speed-light.svg">
-</picture>
-
-<!-- speed -->
-
-| Target | FLAME | Stock LAME | Apple MP3 | Opus |
-|:---|---:|---:|---:|---:|
-| 64 kbps stereo | 213.4× | 187.3× | 289.8× | 164.8× |
-| 80 kbps stereo | 200.2× | 186.5× | 276.5× | 157.9× |
-| 128 kbps stereo | 174.8× | 110.0× | 284.6× | 142.3× |
-| 48 kbps mono | 317.5× | 333.5× | 386.6× | 138.1× |
-| 64 kbps mono | 309.9× | 295.1× | 334.5× | 266.0× |
-
-<!-- /speed -->
-
-[Individual timings](benchmarks/comparison/timing.csv)
+Before Velvet, FLAME was a much modified version of LAME’s own encoder. It is still in the source for comparisons: choose it with `lame --encoder old` or by setting the option `"velvet"` to 0. [Its design and measurements](PREVIOUS-ENCODER.md) are on a page of their own.
 
 ## Source and building
 
