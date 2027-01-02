@@ -246,6 +246,7 @@ FQV float32x4_t fqv_tbl_f32(uint8x16x4_t t, uint32x4_t i) { return (float32x4_t)
 #define FQ_DZMAX 2           /* largest value of a band that is also tried with wider dead zones */
 #define FQ_SUB 2             /* the plan interpolates this many steps between points */
 #define FQ_CLIMB 0.25        /* step, in log2(lambda), of the search for the quantization of a frame */
+#define FQ_L2_TOP 40.0       /* highest log2(lambda) the next frame's search may start from */
 #define FQ_DEPTH 3.0         /* the tables first serve lambdas down to this far below where the last frame was ... */
 #define FQ_DEEPER 2.0        /* ... and this much further each time that is not enough */
 #define FQ_TOPBITS 1.25f     /* the sampled curve of a frame reaches at least this many times its own bits */
@@ -11203,6 +11204,13 @@ fq_frame_points(const lame_internal_flags * gfc, const flame_params_t * fp, fq_s
            still gaining there: this is not near silence, the bitrate is high
            for the material. The next frame looks further down. */
         *l2_mean = f->pt_l2[0];
+    /* A curve of one point means every lambda sampled gave the same bits and distortion
+       (very quiet audio). It says nothing about lambda, but the tests above would read it
+       as "look further down" and lower the centre frame after frame, until 2^l2 underflows. */
+    if (f->npts < 2)
+        *l2_mean = l2c;
+    /* Keep the centre where 2^l2 is an ordinary float, whatever led it here. */
+    *l2_mean = Min(Max(*l2_mean, (double) fp->l2_min), FQ_L2_TOP);
 }
 
 static void

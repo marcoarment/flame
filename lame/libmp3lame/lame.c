@@ -3054,6 +3054,7 @@ lame_init_old(lame_global_flags * gfp)
     gfp->flame.rdoq = 1;
     gfp->flame.sf_polish = 1;
     gfp->flame.ptstep = 0.5f;
+    gfp->flame.l2_min = -64.0f;
     gfp->flame.fine = 0.01f;
     gfp->flame.gdown = 10;
     gfp->flame.gup = 4;
