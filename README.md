@@ -1,18 +1,16 @@
-__Note: FLAME has been superseded by [Velvet MP3](https://github.com/marcoarment/velvet-mp3), which achieves even higher quality with a complete public-domain rewrite.__
-
 # FLAME
 
-FLAME is the [Velvet MP3](https://github.com/marcoarment/velvet-mp3) encoder inside [LAME](https://lame.sourceforge.io/). Programs that use `libmp3lame` or the `lame` command get Velvet’s quality and speed without being changed.
+A fast, high-quality MP3 encoder that matches or outperforms all other known MP3 encoders in quality and speed, especially sound quality at lower bitrates.
 
-- **Velvet MP3 does all the encoding.** It is an independent encoder, written from scratch in Rust, and it scores above LAME at every CBR bitrate tested. Its source is in [`lame/velvet`](lame/velvet).
-- **LAME 4.1 provides everything around it:** the C interface, the command line, ID3 tags, ReplayGain and the decoder.
-- **The result is standard MP3,** in CBR, ABR and VBR, from 8 to 48 kHz.
+FLAME wraps the [Velvet MP3](https://github.com/marcoarment/velvet-mp3) encoder in [LAME](https://lame.sourceforge.io/), as a drop-in replacement for `libmp3lame` or the `lame` command. (If you don’t need LAME’s interface, use Velvet directly.)
 
-[Forecast](https://overcast.fm/forecast) encodes podcasts with this library, and this repository contains the source of its `libmp3lame.dylib`. If you don’t need LAME’s interface, use [Velvet MP3](https://github.com/marcoarment/velvet-mp3) directly: it is smaller, in the public domain, and has its own C, Rust, Swift and browser interfaces.
+- **Velvet MP3 encodes the audio.** It's a new public-domain encoder, written in Rust, that scores above LAME especially in CBR.
+- **FLAME wraps it in LAME 4.1's interface:** the C API, the command-line binary, ID3 tags, ReplayGain, and the decoder.
+- **The result is standard MP3,** playable in every standard MP3 player.
 
-Listen for yourself: [blind test](https://marcoarment.github.io/velvet-mp3-comparisons/) · [encode in the browser](https://marcoarment.github.io/velvet-mp3/encoder/)
+Listen for yourself: [Blind test](https://marcoarment.github.io/velvet-mp3-comparisons/) · [Browser encoder](https://marcoarment.github.io/velvet-mp3/encoder/)
 
-FLAME’s modifications and most of this documentation were written by AI.
+FLAME, Velvet MP3, and most of this documentation were written by AI, and directed and tested by humans.
 
 ## Quality
 
