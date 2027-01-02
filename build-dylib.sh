@@ -15,6 +15,7 @@ trap 'rm -rf "$BUILD"' EXIT
 build() { # arch, host triplet, min macOS
     cp -R "$SRC" "$BUILD/$1"
     cd "$BUILD/$1"
+    if [ -f Makefile ]; then make distclean > /dev/null; fi   # the command-line encoder was built in ./lame
     chmod +x configure config.guess config.sub install-sh missing depcomp compile
     export MACOSX_DEPLOYMENT_TARGET="$3"   # for cargo
     CC="clang -arch $1 -mmacosx-version-min=$3" ./configure --host="$2" --enable-shared --disable-static \
