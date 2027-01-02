@@ -1,3 +1,5 @@
+__Note: FLAME has been superseded by [Velvet MP3](https://github.com/marcoarment/velvet-mp3), which achieves even higher quality with a complete public-domain rewrite.__
+
 # FLAME
 
 FLAME is the [Velvet MP3](https://github.com/marcoarment/velvet-mp3) encoder inside [LAME](https://lame.sourceforge.io/). Programs that use `libmp3lame` or the `lame` command get Velvet’s quality and speed without being changed.
