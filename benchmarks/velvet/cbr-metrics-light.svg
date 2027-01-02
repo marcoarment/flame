@@ -1,26 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="642" viewBox="0 0 920 642" role="img">
   <title>Balanced CBR · ViSQOL Audio ↑, CDPAM × 1,000 ↓, Spectral error · dB ↓, Magnitude NMR · dB ↓</title>
   <rect width="100%" height="100%" fill="#ffffff" rx="12" />
-  <polyline points="72,29 100,29" stroke="#c52254" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="72" cy="29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="100" cy="29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
-  <text x="110" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Velvet MP3</text>
-  <polyline points="267,29 295,29" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
-  <circle cx="267" cy="29" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="295" cy="29" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
-  <text x="305" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">LAME</text>
-  <polyline points="420,29 448,29" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="420" cy="29" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="448" cy="29" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <text x="458" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">FLAME</text>
-  <polyline points="573,29 601,29" stroke="#8644bf" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4" />
-  <circle cx="573" cy="29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="601" cy="29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
-  <text x="611" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">HE-AAC</text>
-  <polyline points="733,29 761,29" stroke="#008372" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" />
-  <circle cx="733" cy="29" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="761" cy="29" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
-  <text x="771" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Opus (VBR)</text>
+  <polyline points="156,29 184,29" stroke="#c52254" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="156" cy="29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="184" cy="29" r="3.7" fill="#c52254" stroke="#ffffff" stroke-width="0.8" />
+  <text x="194" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Velvet MP3</text>
+  <polyline points="338,29 366,29" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
+  <circle cx="338" cy="29" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="366" cy="29" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
+  <text x="376" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">LAME</text>
+  <polyline points="480,29 508,29" stroke="#8644bf" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4" />
+  <circle cx="480" cy="29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="508" cy="29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
+  <text x="518" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">HE-AAC</text>
+  <polyline points="636,29 664,29" stroke="#008372" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" />
+  <circle cx="636" cy="29" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <circle cx="664" cy="29" r="2.8" fill="#008372" stroke="#ffffff" stroke-width="0.8" />
+  <text x="674" y="35" fill="#1f2328" font-size="16" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Opus (VBR)</text>
   <text x="65" y="76" fill="#1f2328" font-size="17" font-weight="600" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">ViSQOL Audio ↑</text>
   <polyline points="65,282.0 433,282.0" stroke="#dce2e9" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
   <text x="53" y="287.0" fill="#53616f" font-size="14" font-weight="400" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">1.5</text>
@@ -67,21 +63,6 @@
   <circle cx="154.44" cy="129.19" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="175.78" cy="128.25" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="211.44" cy="127.37" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
-  <polyline points="65.0,208.6 100.66,185.31 129.8,168.58 154.44,151.36 175.78,138.04 211.44,130.54 240.58,129.93 265.22,126.6 286.56,124.53 322.22,122.45 351.36,119.04 376.0,117.18 397.34,116.38 433.0,114.98" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="65.0" cy="208.6" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="100.66" cy="185.31" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="129.8" cy="168.58" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="154.44" cy="151.36" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="175.78" cy="138.04" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="211.44" cy="130.54" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="240.58" cy="129.93" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="265.22" cy="126.6" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="286.56" cy="124.53" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="322.22" cy="122.45" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="351.36" cy="119.04" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="376.0" cy="117.18" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="397.34" cy="116.38" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="433.0" cy="114.98" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
   <polyline points="65.0,262.04 100.66,257.15 129.8,252.95 154.44,225.16 175.78,210.33 211.44,173.66 240.58,143.39 265.22,135.93 286.56,126.91 322.22,124.01 351.36,120.86 376.0,119.28 397.34,118.06 433.0,116.68" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
   <circle cx="65.0" cy="262.04" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="100.66" cy="257.15" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
@@ -158,21 +139,6 @@
   <circle cx="609.44" cy="153.04" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="630.78" cy="156.42" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="666.44" cy="160.62" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
-  <polyline points="520.0,117.14 555.66,128.08 584.8,139.63 609.44,149.84 630.78,168.57 666.44,185.19 695.58,187.65 720.22,198.41 741.56,207.45 777.22,231.9 806.36,243.41 831.0,251.77 852.34,260.11 888.0,276.24" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="520.0" cy="117.14" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="555.66" cy="128.08" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="584.8" cy="139.63" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="609.44" cy="149.84" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="630.78" cy="168.57" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="666.44" cy="185.19" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="695.58" cy="187.65" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="720.22" cy="198.41" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="741.56" cy="207.45" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="777.22" cy="231.9" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="806.36" cy="243.41" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="831.0" cy="251.77" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="852.34" cy="260.11" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="888.0" cy="276.24" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
   <polyline points="520.0,103.28 555.66,105.75 584.8,106.65 609.44,123.61 630.78,145.47 666.44,168.53 695.58,183.45 720.22,189.67 741.56,192.88 777.22,202.62 806.36,213.72 831.0,225.03 852.34,234.18 888.0,245.29" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
   <circle cx="520.0" cy="103.28" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="555.66" cy="105.75" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
@@ -251,21 +217,6 @@
   <circle cx="154.44" cy="433.55" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="175.78" cy="440.69" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="211.44" cy="454.04" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
-  <polyline points="65.0,385.09 100.66,394.73 129.8,405.66 154.44,421.06 175.78,432.97 211.44,449.21 240.58,460.42 265.22,468.15 286.56,475.93 322.22,491.74 351.36,504.83 376.0,515.33 397.34,524.75 433.0,541.29" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="65.0" cy="385.09" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="100.66" cy="394.73" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="129.8" cy="405.66" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="154.44" cy="421.06" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="175.78" cy="432.97" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="211.44" cy="449.21" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="240.58" cy="460.42" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="265.22" cy="468.15" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="286.56" cy="475.93" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="322.22" cy="491.74" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="351.36" cy="504.83" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="376.0" cy="515.33" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="397.34" cy="524.75" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="433.0" cy="541.29" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
   <polyline points="65.0,375.98 100.66,380.46 129.8,384.23 154.44,390.95 175.78,396.17 211.44,414.14 240.58,436.86 265.22,452.83 286.56,460.01 322.22,472.14 351.36,487.22 376.0,497.27 397.34,506.8 433.0,516.2" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
   <circle cx="65.0" cy="375.98" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="100.66" cy="380.46" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
@@ -342,21 +293,6 @@
   <circle cx="609.44" cy="399.29" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="630.78" cy="404.32" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="666.44" cy="411.6" r="2.8" fill="#8644bf" stroke="#ffffff" stroke-width="0.8" />
-  <polyline points="520.0,378.2 555.66,385.67 584.8,392.99 609.44,400.42 630.78,404.4 666.44,415.98 695.58,429.8 720.22,439.58 741.56,448.37 777.22,464.33 806.36,480.76 831.0,495.91 852.34,510.24 888.0,533.86" stroke="#bf6507" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="520.0" cy="378.2" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="555.66" cy="385.67" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="584.8" cy="392.99" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="609.44" cy="400.42" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="630.78" cy="404.4" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="666.44" cy="415.98" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="695.58" cy="429.8" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="720.22" cy="439.58" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="741.56" cy="448.37" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="777.22" cy="464.33" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="806.36" cy="480.76" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="831.0" cy="495.91" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="852.34" cy="510.24" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
-  <circle cx="888.0" cy="533.86" r="2.8" fill="#bf6507" stroke="#ffffff" stroke-width="0.8" />
   <polyline points="520.0,371.05 555.66,377.06 584.8,381.96 609.44,387.68 630.78,392.66 666.44,403.63 695.58,413.84 720.22,420.61 741.56,425.27 777.22,437.77 806.36,452.61 831.0,465.97 852.34,479.68 888.0,492.96" stroke="#60697c" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4" />
   <circle cx="520.0" cy="371.05" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />
   <circle cx="555.66" cy="377.06" r="2.8" fill="#60697c" stroke="#ffffff" stroke-width="0.8" />

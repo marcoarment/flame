@@ -20,14 +20,14 @@ All scores are predictions by models of hearing, not listening tests.
 
 ### Constant bitrate
 
-At **64 kbps**, Velvet scores about as well as LAME at **91 kbps**, and at **128 kbps** as well as LAME at **184 kbps**. The graph estimates the bitrate that LAME needs for the same score, from four measures on 24 clips of speech, music and speech over music. “FLAME” in these graphs is [FLAME’s previous encoder](#the-previous-encoder), not the current one.
+At **64 kbps**, Velvet scores about as well as LAME at **91 kbps**, and at **128 kbps** as well as LAME at **184 kbps**. The graph estimates the bitrate that LAME needs for the same score, from four measures on 24 clips of speech, music and speech over music.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/velvet/cbr-dark.svg">
-  <img alt="LAME-equivalent bitrate for Velvet MP3, LAME, the previous FLAME, HE-AAC and Opus (VBR) at targets from 32 to 320 kbps" src="benchmarks/velvet/cbr-light.svg">
+  <img alt="LAME-equivalent bitrate for Velvet MP3, LAME, HE-AAC and Opus (VBR) at targets from 32 to 320 kbps" src="benchmarks/velvet/cbr-light.svg">
 </picture>
 
-The four measures one by one. Arrows show which direction is better:
+The four measures one by one. At 64 kbps, Velvet beats LAME on all four; Opus (VBR) leads both, with 6% more bits. Arrows show which direction is better:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/velvet/cbr-metrics-dark.svg">
