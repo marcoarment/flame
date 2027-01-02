@@ -1,4 +1,8 @@
 /*
+ * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+ * a buffer for the last output that holds all that Velvet keeps back. See CHANGES.patch.
+ */
+/*
  *      Command line frontend program
  *
  *      Copyright (c) 1999 Mark Taylor

@@ -1,4 +1,8 @@
 /*
+ * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+ * keeps the scale that the caller set. See CHANGES.patch.
+ */
+/*
  * presets.c -- Apply presets
  *
  *	Copyright (c) 2002-2008 Gabriel Bouvigne

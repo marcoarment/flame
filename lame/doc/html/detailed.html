@@ -175,8 +175,24 @@
             </td>
         </tr>
         <tr>
+            <td>--encoder velvet|old</td>
+            <td>Velvet MP3 (default), which ignores the options for psychoacoustics, noise shaping and quality, or
+                LAME's own encoder as FLAME had it, for comparisons only
+            </td>
+        </tr>
+        <tr>
+            <td>--live</td>
+            <td>Hold back about one second of output instead of six, at a small loss in quality
+            </td>
+        </tr>
+        <tr>
+            <td>--threads n</td>
+            <td>Processor cores to use, 0 (default) for all. The output is the same for any number
+            </td>
+        </tr>
+        <tr>
             <td><a href="#freeformat">--freeformat</a></td>
-            <td>Produce a free format bitstream instead of the 
+            <td>Needs --encoder old. Produce a free format bitstream instead of the 
                 standard one. Supported bitrates between 8 and 640 kbps. Scarce support by
                 decoders.
             </td>

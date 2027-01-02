@@ -3,7 +3,8 @@
  * (https://github.com/marcoarment/flame): declarations of the FLAME
  * quantizer option (lame_set_flame_option) and of the tuning options
  * hf_masking_cap, near_mono_side_reduction, short_threshold_lrm,
- * cbr_keep_bit_budget and noise_shaping_amp. See CHANGES.patch.
+ * cbr_keep_bit_budget and noise_shaping_amp. On 2027-01-02: options for
+ * the Velvet encoder and what differs with it. See CHANGES.patch.
  */
 /*
  *	Interface to MP3 LAME encoding engine

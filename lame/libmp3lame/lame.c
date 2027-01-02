@@ -3,7 +3,7 @@
  * Modified on 2026-12-04, 2026-12-05, 2026-12-11, 2026-12-12, 2026-12-16 and 2026-12-17 for FLAME
  * (https://github.com/marcoarment/flame): defaults and setup of the options
  * added to lame.h; the flush also pushes out the frames still in FLAME's
- * queue. See CHANGES.patch.
+ * queue. On 2027-01-02: hands over to the Velvet encoder. See CHANGES.patch.
  */
 /*
  *      LAME MP3 encoding engine

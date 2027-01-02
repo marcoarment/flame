@@ -2,7 +2,8 @@
  * Modified on 2026-12-16 for FLAME
  * (https://github.com/marcoarment/flame): fast multi-byte putbits path and
  * 64-bit buffered Huffman bit writing in Huffmancode() and
- * huffman_coder_count1(). See CHANGES.patch.
+ * huffman_coder_count1(). On 2027-01-02: do_gain_analysis()
+ * is no longer static. See CHANGES.patch.
  */
 /*
  *      MP3 bitstream Output interface for LAME

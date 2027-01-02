@@ -1,4 +1,8 @@
 /*
+ * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+ * declares do_gain_analysis(). See CHANGES.patch.
+ */
+/*
  *	MP3 bitstream Output interface for LAME
  *
  *	Copyright (c) 1999 Takehiro TOMINAGA

@@ -221,8 +221,23 @@ using
 .B \-m m
 will always produce a mono .mp3 file from both mono and stereo input. 
 .TP
+.BI \-\-encoder " name"
+.B velvet
+(default) encodes with Velvet MP3, which ignores the options for
+psychoacoustics, noise shaping and quality.
+.B old
+selects LAME's own encoder as FLAME had it, for comparisons only.
+.TP
+.B \-\-live
+Hold back about one second of output instead of six, at a small loss in quality.
+.TP
+.BI \-\-threads " n"
+Processor cores to use, 0 (default) for all.
+The output is the same for any number.
+.TP
 .B \-\-freeformat
-Produces a free format bitstream.
+Produces a free format bitstream. Needs
+.BR "\-\-encoder old" .
 With this option,
 .B \-b
 takes any bitrate from 8 to 640 kbps.

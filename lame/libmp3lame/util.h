@@ -1,7 +1,7 @@
 /*
  * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): configuration and state for FLAME
- * and the options added to lame.h. See CHANGES.patch.
+ * and the options added to lame.h. On 2027-01-02: state of the Velvet encoder. See CHANGES.patch.
  */
 /*
  *      lame utility library include file

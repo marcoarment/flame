@@ -1,6 +1,7 @@
 /*
  * Modified on 2026-12-04 and 2026-12-05 for FLAME
- * (https://github.com/marcoarment/flame): frees FLAME's state. See
+ * (https://github.com/marcoarment/flame): frees FLAME's state. On 2027-01-02: frees the Velvet
+ * encoder. See
  * CHANGES.patch.
  */
 /*

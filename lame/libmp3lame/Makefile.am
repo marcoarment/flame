@@ -1,5 +1,5 @@
 ## $Id$
-## Modified on 2026-12-04 and 2026-12-05 for FLAME (https://github.com/marcoarment/flame): lists flame_quant.h. See CHANGES.patch.
+## Modified on 2026-12-04 and 2026-12-05 for FLAME (https://github.com/marcoarment/flame): lists flame_quant.h. On 2027-01-02: adds the Velvet encoder. See CHANGES.patch.
 
 include $(top_srcdir)/Makefile.am.global
 

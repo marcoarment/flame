@@ -1,3 +1,5 @@
+## Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+## packs the Velvet encoder. See CHANGES.patch.
 ## $Id$
 
 include $(top_srcdir)/Makefile.am.global

@@ -1,4 +1,8 @@
 /*
+ * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+ * tags go through the queue of the Velvet encoder. See CHANGES.patch.
+ */
+/*
  * id3tag.c -- Write ID3 version 1 and 2 tags.
  *
  * Copyright (C) 2000 Don Melton

@@ -279,8 +279,23 @@ Constant Bit Rate (CBR)
 
 --comp ratio    Choose bitrate to obtain the specified compression ratio
 
+Encoder (FLAME)
+
+Velvet MP3 does the encoding. It ignores the options for psychoacoustics,
+noise shaping and quality (-q, -h, -f), and makes no free format streams.
+
+--live          hold back about one second of output instead of six, at a
+                small loss in quality
+
+--threads n     processor cores to use. default: 0, all. The output is the
+                same for any number.
+
+--encoder name  velvet (default), or old for LAME's own encoder as FLAME had
+                it, which is there for comparisons only
+
+
 --freeformat    Produce a free format bitstream instead of the standard
-                one. Supported bitrates between 8 and 640 kbps. Scarce
+                one. Needs --encoder old. Supported bitrates between 8 and 640 kbps. Scarce
                 support by decoders.
 
 Variable Bit Rate (ABR)

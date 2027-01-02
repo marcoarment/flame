@@ -2,7 +2,8 @@
  * Modified on 2026-12-31 for FLAME
  * (https://github.com/marcoarment/flame): the Info tag of a CBR stream states
  * a stream size that CoreAudio derives the right frame count from, in
- * lame_get_lametag_frame(). See CHANGES.patch.
+ * lame_get_lametag_frame(). On 2027-01-02: hands over to the
+ * Velvet encoder. See CHANGES.patch.
  */
 /*
  *      Xing VBR tagging for LAME.

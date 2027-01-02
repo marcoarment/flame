@@ -1,3 +1,5 @@
+dnl Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+dnl the options for the Velvet encoder. See CHANGES.patch.
 dnl $Id$
 dnl
 dnl

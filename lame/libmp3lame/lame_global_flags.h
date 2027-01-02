@@ -1,7 +1,7 @@
 /*
  * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): fields for the options added to
- * lame.h. See CHANGES.patch.
+ * lame.h. On 2027-01-02: fields for the Velvet encoder. See CHANGES.patch.
  */
 #ifndef LAME_GLOBAL_FLAGS_H
 #define LAME_GLOBAL_FLAGS_H

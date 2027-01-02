@@ -2,7 +2,8 @@
 /*
  * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
  * (https://github.com/marcoarment/flame): setters and getters for the
- * options added to lame.h. See CHANGES.patch.
+ * options added to lame.h. On 2027-01-02: options for the Velvet
+ * encoder. See CHANGES.patch.
  */
 /*
  * set/get functions for lame_global_flags

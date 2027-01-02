@@ -1,4 +1,8 @@
 /*
+ * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+ * the options --encoder, --live and --threads. See CHANGES.patch.
+ */
+/*
  *      Command line parsing related functions
  *
  *      Copyright (c) 1999 Mark Taylor

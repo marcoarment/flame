@@ -1,3 +1,7 @@
+/*
+ * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
+ * analyses LAME's own encoder. See CHANGES.patch.
+ */
 /**
  *  \file mp3x_session.c
  *  \brief mp3x analyzer session - implementation.
