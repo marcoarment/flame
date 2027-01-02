@@ -3352,6 +3352,12 @@ lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
     VELVET_SWITCH("live", velvet_live)
     VELVET_SWITCH("flush_partial", velvet_flush_partial)
 # undef VELVET_SWITCH
+    if (!strcmp(name, "max_flush")) {
+        if (!(value >= 0 && value <= INT_MAX))
+            return -1;
+        gfp->velvet_max_flush = (int) value;
+        return 0;
+    }
     if (!strcmp(name, "threads")) {
         if (!(value >= 0 && value <= 1024))
             return -1;

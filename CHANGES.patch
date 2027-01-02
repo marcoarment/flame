@@ -1,6 +1,6 @@
 diff -ruN --exclude=.DS_Store a/ACM/ADbg/Makefile.in b/ACM/ADbg/Makefile.in
 --- a/ACM/ADbg/Makefile.in	2027-01-02 10:46:51
-+++ b/ACM/ADbg/Makefile.in	2027-01-02 10:46:51
++++ b/ACM/ADbg/Makefile.in	2027-01-02 10:25:09
 @@ -139,6 +139,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -28,7 +28,7 @@ diff -ruN --exclude=.DS_Store a/ACM/ADbg/Makefile.in b/ACM/ADbg/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/ACM/Makefile.in b/ACM/Makefile.in
 --- a/ACM/Makefile.in	2027-01-02 10:46:51
-+++ b/ACM/Makefile.in	2027-01-02 10:46:51
++++ b/ACM/Makefile.in	2027-01-02 10:25:09
 @@ -197,6 +197,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -56,7 +56,7 @@ diff -ruN --exclude=.DS_Store a/ACM/Makefile.in b/ACM/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/ACM/ddk/Makefile.in b/ACM/ddk/Makefile.in
 --- a/ACM/ddk/Makefile.in	2027-01-02 10:46:51
-+++ b/ACM/ddk/Makefile.in	2027-01-02 10:46:52
++++ b/ACM/ddk/Makefile.in	2027-01-02 10:25:09
 @@ -139,6 +139,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -84,7 +84,7 @@ diff -ruN --exclude=.DS_Store a/ACM/ddk/Makefile.in b/ACM/ddk/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/ACM/tinyxml/Makefile.in b/ACM/tinyxml/Makefile.in
 --- a/ACM/tinyxml/Makefile.in	2027-01-02 10:46:51
-+++ b/ACM/tinyxml/Makefile.in	2027-01-02 10:46:52
++++ b/ACM/tinyxml/Makefile.in	2027-01-02 10:25:09
 @@ -139,6 +139,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -112,7 +112,7 @@ diff -ruN --exclude=.DS_Store a/ACM/tinyxml/Makefile.in b/ACM/tinyxml/Makefile.i
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/Dll/Makefile.in b/Dll/Makefile.in
 --- a/Dll/Makefile.in	2027-01-02 10:46:51
-+++ b/Dll/Makefile.in	2027-01-02 10:46:52
++++ b/Dll/Makefile.in	2027-01-02 10:25:09
 @@ -139,6 +139,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -140,7 +140,7 @@ diff -ruN --exclude=.DS_Store a/Dll/Makefile.in b/Dll/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/Makefile.am b/Makefile.am
 --- a/Makefile.am	2027-01-02 10:46:51
-+++ b/Makefile.am	2027-01-02 10:46:52
++++ b/Makefile.am	2027-01-02 10:46:09
 @@ -1,3 +1,5 @@
 +## Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
 +## packs the Velvet encoder. See CHANGES.patch.
@@ -158,7 +158,7 @@ diff -ruN --exclude=.DS_Store a/Makefile.am b/Makefile.am
  	maintainer/analyze/baseline.txt \
 diff -ruN --exclude=.DS_Store a/Makefile.in b/Makefile.in
 --- a/Makefile.in	2027-01-02 10:46:51
-+++ b/Makefile.in	2027-01-02 10:46:52
++++ b/Makefile.in	2027-01-02 10:25:09
 @@ -231,6 +231,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -195,7 +195,7 @@ diff -ruN --exclude=.DS_Store a/Makefile.in b/Makefile.in
  	maintainer/analyze/baseline.txt \
 diff -ruN --exclude=.DS_Store a/USAGE b/USAGE
 --- a/USAGE	2027-01-02 10:46:51
-+++ b/USAGE	2027-01-02 10:46:52
++++ b/USAGE	2027-01-02 10:46:09
 @@ -279,8 +279,23 @@
  
  --comp ratio    Choose bitrate to obtain the specified compression ratio
@@ -223,7 +223,7 @@ diff -ruN --exclude=.DS_Store a/USAGE b/USAGE
  Variable Bit Rate (ABR)
 diff -ruN --exclude=.DS_Store a/config.h.in b/config.h.in
 --- a/config.h.in	2027-01-02 10:46:51
-+++ b/config.h.in	2027-01-02 10:46:52
++++ b/config.h.in	2027-01-02 10:24:35
 @@ -17,6 +17,9 @@
  /* alot of debug output */
  #undef DEBUG
@@ -246,7 +246,7 @@ diff -ruN --exclude=.DS_Store a/config.h.in b/config.h.in
  #undef HAVE_WCHAR_H
 diff -ruN --exclude=.DS_Store a/configure b/configure
 --- a/configure	2027-01-02 10:46:51
-+++ b/configure	2027-01-02 10:46:52
++++ b/configure	2027-01-02 10:25:09
 @@ -725,6 +725,12 @@
  GREP
  SED
@@ -893,7 +893,7 @@ diff -ruN --exclude=.DS_Store a/configure b/configure
  echo "      analyzer hooks ...... ${CONFIG_ANALYZER:-no}"
 diff -ruN --exclude=.DS_Store a/configure.ac b/configure.ac
 --- a/configure.ac	2027-01-02 10:46:51
-+++ b/configure.ac	2027-01-02 10:46:52
++++ b/configure.ac	2027-01-02 10:46:09
 @@ -1,3 +1,5 @@
 +dnl Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
 +dnl the options for the Velvet encoder. See CHANGES.patch.
@@ -972,7 +972,7 @@ diff -ruN --exclude=.DS_Store a/configure.ac b/configure.ac
  echo "      analyzer hooks ...... ${CONFIG_ANALYZER:-no}"
 diff -ruN --exclude=.DS_Store a/doc/Makefile.in b/doc/Makefile.in
 --- a/doc/Makefile.in	2027-01-02 10:46:51
-+++ b/doc/Makefile.in	2027-01-02 10:46:52
++++ b/doc/Makefile.in	2027-01-02 10:25:09
 @@ -197,6 +197,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -1000,7 +1000,7 @@ diff -ruN --exclude=.DS_Store a/doc/Makefile.in b/doc/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/doc/html/Makefile.in b/doc/html/Makefile.in
 --- a/doc/html/Makefile.in	2027-01-02 10:46:51
-+++ b/doc/html/Makefile.in	2027-01-02 10:46:52
++++ b/doc/html/Makefile.in	2027-01-02 10:25:09
 @@ -167,6 +167,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -1028,7 +1028,7 @@ diff -ruN --exclude=.DS_Store a/doc/html/Makefile.in b/doc/html/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/doc/html/detailed.html b/doc/html/detailed.html
 --- a/doc/html/detailed.html	2027-01-02 10:46:51
-+++ b/doc/html/detailed.html	2027-01-02 10:46:52
++++ b/doc/html/detailed.html	2027-01-02 10:46:09
 @@ -175,8 +175,24 @@
              </td>
          </tr>
@@ -1057,7 +1057,7 @@ diff -ruN --exclude=.DS_Store a/doc/html/detailed.html b/doc/html/detailed.html
              </td>
 diff -ruN --exclude=.DS_Store a/doc/man/Makefile.in b/doc/man/Makefile.in
 --- a/doc/man/Makefile.in	2027-01-02 10:46:51
-+++ b/doc/man/Makefile.in	2027-01-02 10:46:52
++++ b/doc/man/Makefile.in	2027-01-02 10:25:09
 @@ -166,6 +166,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -1085,7 +1085,7 @@ diff -ruN --exclude=.DS_Store a/doc/man/Makefile.in b/doc/man/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/doc/man/lame.1 b/doc/man/lame.1
 --- a/doc/man/lame.1	2027-01-02 10:46:51
-+++ b/doc/man/lame.1	2027-01-02 10:46:52
++++ b/doc/man/lame.1	2027-01-02 10:46:09
 @@ -221,8 +221,23 @@
  .B \-m m
  will always produce a mono .mp3 file from both mono and stereo input. 
@@ -1113,7 +1113,7 @@ diff -ruN --exclude=.DS_Store a/doc/man/lame.1 b/doc/man/lame.1
  takes any bitrate from 8 to 640 kbps.
 diff -ruN --exclude=.DS_Store a/dshow/Makefile.in b/dshow/Makefile.in
 --- a/dshow/Makefile.in	2027-01-02 10:46:51
-+++ b/dshow/Makefile.in	2027-01-02 10:46:52
++++ b/dshow/Makefile.in	2027-01-02 10:25:09
 @@ -139,6 +139,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -1141,7 +1141,7 @@ diff -ruN --exclude=.DS_Store a/dshow/Makefile.in b/dshow/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/frontend/Makefile.in b/frontend/Makefile.in
 --- a/frontend/Makefile.in	2027-01-02 10:46:51
-+++ b/frontend/Makefile.in	2027-01-02 10:46:52
++++ b/frontend/Makefile.in	2027-01-02 10:25:09
 @@ -228,6 +228,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -1169,7 +1169,7 @@ diff -ruN --exclude=.DS_Store a/frontend/Makefile.in b/frontend/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/frontend/lame_main.c b/frontend/lame_main.c
 --- a/frontend/lame_main.c	2027-01-02 10:46:51
-+++ b/frontend/lame_main.c	2027-01-02 10:46:52
++++ b/frontend/lame_main.c	2027-01-02 10:46:09
 @@ -1,4 +1,8 @@
  /*
 + * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
@@ -1223,7 +1223,7 @@ diff -ruN --exclude=.DS_Store a/frontend/lame_main.c b/frontend/lame_main.c
          return ENCODE_OUTPUT_FAILED;
 diff -ruN --exclude=.DS_Store a/frontend/mp3x_session.c b/frontend/mp3x_session.c
 --- a/frontend/mp3x_session.c	2027-01-02 10:46:51
-+++ b/frontend/mp3x_session.c	2027-01-02 10:46:52
++++ b/frontend/mp3x_session.c	2027-01-02 10:46:09
 @@ -1,3 +1,7 @@
 +/*
 + * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
@@ -1254,7 +1254,7 @@ diff -ruN --exclude=.DS_Store a/frontend/mp3x_session.c b/frontend/mp3x_session.
      /* parse_args runs against the FULL original argv. It sets Cat-1
 diff -ruN --exclude=.DS_Store a/frontend/parse.c b/frontend/parse.c
 --- a/frontend/parse.c	2027-01-02 10:46:51
-+++ b/frontend/parse.c	2027-01-02 10:46:52
++++ b/frontend/parse.c	2027-01-02 12:58:04
 @@ -1,4 +1,8 @@
  /*
 + * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
@@ -1314,14 +1314,14 @@ diff -ruN --exclude=.DS_Store a/frontend/parse.c b/frontend/parse.c
      unusable_number = 0;
 +
 +    /* this program has room for everything that the encoder holds back */
-+    (void) lame_set_flame_option(gfp, "live", 0);
++    (void) lame_set_flame_option(gfp, "max_flush", 0);
 +    (void) lame_set_flame_option(gfp, "threads", 0);
  
      /* process args */
      for (i = 0; ++i < argc;) {
 diff -ruN --exclude=.DS_Store a/include/Makefile.in b/include/Makefile.in
 --- a/include/Makefile.in	2027-01-02 10:46:51
-+++ b/include/Makefile.in	2027-01-02 10:46:52
++++ b/include/Makefile.in	2027-01-02 10:25:09
 @@ -185,6 +185,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -1349,7 +1349,7 @@ diff -ruN --exclude=.DS_Store a/include/Makefile.in b/include/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 --- a/include/lame.h	2027-01-02 10:46:51
-+++ b/include/lame.h	2027-01-02 10:46:52
++++ b/include/lame.h	2027-01-02 13:00:54
 @@ -1,4 +1,12 @@
  /*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-11, 2026-12-12, and 2026-12-17 for FLAME
@@ -1363,7 +1363,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   *	Interface to MP3 LAME encoding engine
   *
   *	Copyright (c) 1999 Mark Taylor
-@@ -599,6 +607,128 @@
+@@ -599,6 +607,136 @@
  int CDECL lame_set_ATHlower(lame_global_flags *, float);
  float CDECL lame_get_ATHlower(const lame_global_flags *);
  
@@ -1415,11 +1415,18 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 + *   "velvet"      1 = Velvet MP3 encodes (default), 0 = LAME's own encoder as
 + *                 FLAME had it before, for comparisons only. 1 gets -1 if the
 + *                 library was built without Velvet.
-+ *   "live"        1 = hold back about one second of output (default), 0 = about
-+ *                 six, for a slightly better sound. What is held back comes
-+ *                 out of lame_encode_flush(), which then needs a larger buffer.
++ *   "max_flush"   the most bytes that lame_encode_flush() may have to write, 7200
++ *                 by default, as LAME documents. 0 = no limit: the encoder then
++ *                 looks about six seconds ahead, which sounds slightly better,
++ *                 most of all with ABR, and the flush needs a buffer of
++ *                 LAME_FLAME_FLUSH_BUFFER_SIZE bytes. 7200 works with all
++ *                 settings. If a smaller limit does not, lame_init_params()
++ *                 returns an error.
++ *   "live"        1 = hold back about one second of output at most, 0 = as much
++ *                 as "max_flush" allows (default)
 + *   "threads"     processor cores to use, 1 by default; 0 = all. The output is
-+ *                 the same for any number. More than 1 helps little with "live".
++ *                 the same for any number. More than 1 helps little
++ *                 with "live" or "max_flush".
 + *   "flush_partial" what a flush does if its buffer is too small for everything:
 + *                 0 = it returns -1 and writes nothing, and a second call with
 + *                 a larger buffer gets everything (default, unless the library
@@ -1429,7 +1436,8 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 + *   "reset_frame" the frame with this index (0 = off) starts with an empty
 + *                 bit reservoir, so the stream can be cut in front of it. It
 + *                 needs an output at the sample rate of the input, and an even
-+ *                 number below 32 kHz.
++ *                 number below 32 kHz. If the input ends before that frame,
++ *                 "max_flush" does not hold.
 + *
 + * All other options belong to LAME's own encoder. Velvet ignores them, as it
 + * does the settings of the psychoacoustic model and of the quantization.
@@ -1480,9 +1488,9 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 + *   "verbose"
 + */
 +/* The most frames that the encoder holds back: 192 that it decides on together, and 32 more that it
-+ * looks at. With "live" they are 36. */
++ * looks at. With "max_flush" or "live" they are fewer. */
 +#define LAME_FLAME_LOOKAHEAD_FRAMES 224
-+/* A buffer of this size holds all that lame_encode_flush() can write: 7200 bytes, and a frame of the
++/* A buffer of this size holds all that lame_encode_flush() can write without "max_flush": 7200 bytes, and a frame of the
 + * largest size (320 kbit/s at 32 kHz) for each frame that is held back. */
 +#define LAME_FLAME_FLUSH_BUFFER_SIZE (7200 + LAME_FLAME_LOOKAHEAD_FRAMES * 1441)
 +int CDECL lame_set_flame_option(lame_global_flags *, const char *name, double value);
@@ -1492,7 +1500,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
  /* select ATH adaptive adjustment type */
  int CDECL lame_set_athaa_type( lame_global_flags *, int);
  int CDECL lame_get_athaa_type( const lame_global_flags *);
-@@ -795,8 +925,11 @@
+@@ -795,8 +933,11 @@
   *
   *     mp3buf_size in bytes = 1.25 * nsamples * max(1, out_rate / in_rate) + 7200
   *
@@ -1506,7 +1514,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   * The formula does not apply to free format, because free format allows
   * higher bitrates. For any settings, including free format,
   * lame_get_maximum_number_of_samples() returns how many samples fit into a
-@@ -812,12 +945,13 @@
+@@ -812,12 +953,13 @@
   * @param nsamples     number of samples per channel.
   * @param mp3buf       receives the encoded MP3 stream.
   * @param mp3buf_size  size of @p mp3buf in bytes. If it is 0, LAME does not
@@ -1523,17 +1531,17 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   *         @li -2 malloc() problem.
   *         @li -3 lame_init_params() not called.
   *         @li -4 a problem in the psychoacoustic model.
-@@ -1008,9 +1142,16 @@
+@@ -1008,9 +1150,16 @@
   * REQUIRED:
   * lame_encode_flush encodes the PCM samples still in the internal buffers,
   * pads the last frame with zeros, and returns the last MP3 frames.
 - * 'mp3buf' should be at least 7200 bytes long
 - * to hold all possible emitted data at the standard bitrates. For free
 - * format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
-+ * 'mp3buf' should be LAME_FLAME_FLUSH_BUFFER_SIZE bytes long, which always
-+ * holds everything. LAME's 7200 bytes are not enough: the encoder holds back
-+ * up to 36 frames, and up to 224 without the option "live" (see
-+ * lame_set_flame_option). A frame has 418 bytes at 128 kbit/s and 44.1 kHz.
++ * 'mp3buf' should be 7200 bytes long, which holds everything if the calls
++ * before had buffers of the size that lame_encode_buffer() asks for. If the
++ * option "max_flush" was changed (see lame_set_flame_option), it should have
++ * that size instead, or LAME_FLAME_FLUSH_BUFFER_SIZE bytes if that is 0.
 + * If the buffer is too small, the call writes nothing and returns -1. Nothing
 + * is lost: call it again with a larger one. With the option "flush_partial"
 + * it returns what fits instead, and the next calls return the rest, until one
@@ -1543,7 +1551,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   * and 128 more when an ID3v1 tag is written; a frame is
   * 144000 * kbps / samplerate + 1 bytes for MPEG-1 and
   * 72000 * kbps / samplerate + 1 bytes for MPEG-2 and 2.5, samplerate
-@@ -1034,10 +1175,13 @@
+@@ -1034,10 +1183,13 @@
   * buffers.  It pads the last frame with ancillary data, so that it is a
   * complete MP3 frame.
   *
@@ -1554,7 +1562,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
 + * 'mp3buf' should be as large as for lame_encode_flush(), and a buffer that
 + * is too small has the same effect.
 + *
-+ * The file ends one or two frames before the end of the samples passed so
++ * The file ends up to two frames before the end of the samples passed so
 + * far. The next file, or lame_encode_flush(), starts with the samples that
 + * are left. If the encoder resamples, this is not possible: the file then
 + * ends with all its samples and a padded frame, and the next one starts anew.
@@ -1563,7 +1571,7 @@ diff -ruN --exclude=.DS_Store a/include/lame.h b/include/lame.h
   * continue to encode new PCM samples and write the MP3 data to a different
 diff -ruN --exclude=.DS_Store a/include/libmp3lame.sym b/include/libmp3lame.sym
 --- a/include/libmp3lame.sym	2027-01-02 10:46:51
-+++ b/include/libmp3lame.sym	2027-01-02 10:46:52
++++ b/include/libmp3lame.sym	2026-12-15 20:32:33
 @@ -119,6 +119,19 @@
  lame_set_ATHtype
  lame_get_ATHtype
@@ -1586,7 +1594,7 @@ diff -ruN --exclude=.DS_Store a/include/libmp3lame.sym b/include/libmp3lame.sym
  lame_get_athaa_type
 diff -ruN --exclude=.DS_Store a/libmp3lame/Makefile.am b/libmp3lame/Makefile.am
 --- a/libmp3lame/Makefile.am	2027-01-02 10:46:51
-+++ b/libmp3lame/Makefile.am	2027-01-02 10:46:52
++++ b/libmp3lame/Makefile.am	2027-01-02 10:46:09
 @@ -1,4 +1,5 @@
  ## $Id$
 +## Modified on 2026-12-04 and 2026-12-05 for FLAME (https://github.com/marcoarment/flame): lists flame_quant.h. On 2027-01-02: adds the Velvet encoder. See CHANGES.patch.
@@ -1656,7 +1664,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/Makefile.am b/libmp3lame/Makefile.am
  # from, for the version string of an alpha or beta build: "svn-r6830" or
 diff -ruN --exclude=.DS_Store a/libmp3lame/Makefile.in b/libmp3lame/Makefile.in
 --- a/libmp3lame/Makefile.in	2027-01-02 10:46:51
-+++ b/libmp3lame/Makefile.in	2027-01-02 10:46:52
++++ b/libmp3lame/Makefile.in	2027-01-02 10:41:37
 @@ -141,15 +141,16 @@
    }
  am__installdirs = "$(DESTDIR)$(libdir)" "$(DESTDIR)$(pkgconfigdir)"
@@ -1824,7 +1832,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/Makefile.in b/libmp3lame/Makefile.in
  	@rev=; \
 diff -ruN --exclude=.DS_Store a/libmp3lame/VbrTag.c b/libmp3lame/VbrTag.c
 --- a/libmp3lame/VbrTag.c	2027-01-02 10:46:51
-+++ b/libmp3lame/VbrTag.c	2027-01-02 10:46:52
++++ b/libmp3lame/VbrTag.c	2027-01-02 10:46:09
 @@ -1,4 +1,11 @@
  /*
 + * Modified on 2026-12-31 for FLAME
@@ -1900,7 +1908,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/VbrTag.c b/libmp3lame/VbrTag.c
      /* Seek to end of file */
 diff -ruN --exclude=.DS_Store a/libmp3lame/bitstream.c b/libmp3lame/bitstream.c
 --- a/libmp3lame/bitstream.c	2027-01-02 10:46:51
-+++ b/libmp3lame/bitstream.c	2027-01-02 10:46:52
++++ b/libmp3lame/bitstream.c	2027-01-02 10:46:09
 @@ -1,4 +1,11 @@
  /*
 + * Modified on 2026-12-16 for FLAME
@@ -2102,7 +2110,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/bitstream.c b/libmp3lame/bitstream.c
  {
 diff -ruN --exclude=.DS_Store a/libmp3lame/bitstream.h b/libmp3lame/bitstream.h
 --- a/libmp3lame/bitstream.h	2027-01-02 10:46:51
-+++ b/libmp3lame/bitstream.h	2027-01-02 10:46:52
++++ b/libmp3lame/bitstream.h	2027-01-02 10:46:09
 @@ -1,4 +1,8 @@
  /*
 + * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
@@ -2122,7 +2130,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/bitstream.h b/libmp3lame/bitstream.h
  int     init_bit_stream_w(lame_internal_flags * gfc);
 diff -ruN --exclude=.DS_Store a/libmp3lame/encoder.c b/libmp3lame/encoder.c
 --- a/libmp3lame/encoder.c	2027-01-02 10:46:51
-+++ b/libmp3lame/encoder.c	2027-01-02 10:46:52
++++ b/libmp3lame/encoder.c	2026-12-17 17:16:02
 @@ -1,4 +1,9 @@
  /*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-13, and 2026-12-17 for FLAME
@@ -2179,7 +2187,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/encoder.c b/libmp3lame/encoder.c
      *   Stage 5: bitstream formatting       *
 diff -ruN --exclude=.DS_Store a/libmp3lame/fft.c b/libmp3lame/fft.c
 --- a/libmp3lame/fft.c	2027-01-02 10:46:51
-+++ b/libmp3lame/fft.c	2027-01-02 10:46:52
++++ b/libmp3lame/fft.c	2026-12-16 22:47:19
 @@ -1,4 +1,10 @@
  /*
 + * Modified on 2026-12-11 and 2026-12-16 for FLAME
@@ -2395,7 +2403,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/fft.c b/libmp3lame/fft.c
          gfc->fft_fht = fht_SSE2;
 diff -ruN --exclude=.DS_Store a/libmp3lame/flame_quant.h b/libmp3lame/flame_quant.h
 --- a/libmp3lame/flame_quant.h	2027-01-02 10:46:51
-+++ b/libmp3lame/flame_quant.h	2027-01-02 10:46:52
++++ b/libmp3lame/flame_quant.h	2026-12-20 10:06:32
 @@ -0,0 +1,14713 @@
 +/*
 + * flame_quant.h -- rate-distortion optimized CBR quantization with lookahead.
@@ -17112,7 +17120,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/flame_quant.h b/libmp3lame/flame_quan
 +}
 diff -ruN --exclude=.DS_Store a/libmp3lame/gain_analysis.c b/libmp3lame/gain_analysis.c
 --- a/libmp3lame/gain_analysis.c	2027-01-02 10:46:51
-+++ b/libmp3lame/gain_analysis.c	2027-01-02 10:46:52
++++ b/libmp3lame/gain_analysis.c	2026-12-16 22:47:18
 @@ -1,4 +1,10 @@
  /*
 + * Modified on 2026-12-16 for FLAME
@@ -17623,7 +17631,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/gain_analysis.c b/libmp3lame/gain_ana
          rgData->rsum += sum_r;
 diff -ruN --exclude=.DS_Store a/libmp3lame/id3tag.c b/libmp3lame/id3tag.c
 --- a/libmp3lame/id3tag.c	2027-01-02 10:46:51
-+++ b/libmp3lame/id3tag.c	2027-01-02 10:46:52
++++ b/libmp3lame/id3tag.c	2027-01-02 10:46:09
 @@ -1,4 +1,8 @@
  /*
 + * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
@@ -17698,7 +17706,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/id3tag.c b/libmp3lame/id3tag.c
  }
 diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
 --- a/libmp3lame/lame.c	2027-01-02 10:46:51
-+++ b/libmp3lame/lame.c	2027-01-02 10:46:52
++++ b/libmp3lame/lame.c	2027-01-02 12:58:16
 @@ -1,5 +1,11 @@
  /* -*- mode: C; mode: fold -*- */
  /*
@@ -18156,9 +18164,9 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
    \param gfp             the encoder instance.
 -  \param mp3buffer       where the last MP3 data is written. At least 7200
 -                         bytes, which holds everything a flush can write.
-+  \param mp3buffer       where the last MP3 data is written.
-+                         \c LAME_FLAME_FLUSH_BUFFER_SIZE bytes hold all of
-+                         it, 7200 do not: the encoder holds back many frames.
++  \param mp3buffer       where the last MP3 data is written. 7200 bytes hold
++                         all of it, or as many as the option "max_flush"
++                         says: see \c lame_set_flame_option().
 +                         If it does not fit, nothing is written and nothing is
 +                         lost: a second call with a larger buffer gets it.
    \param mp3buffer_size  size of \a mp3buffer in bytes. 0 means that LAME
@@ -18236,7 +18244,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
 +
 +#ifdef HAVE_VELVET
 +    gfp->velvet = 1;
-+    gfp->velvet_live = 1;
++    gfp->velvet_max_flush = 7200; /* what LAME has always asked callers to have room for */
 +    gfp->velvet_threads = 1;    /* as LAME always did: callers may run many encoders at once */
 +# ifdef FLUSH_PARTIAL
 +    gfp->velvet_flush_partial = 1;
@@ -18250,7 +18258,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame.c b/libmp3lame/lame.c
  
 diff -ruN --exclude=.DS_Store a/libmp3lame/lame_global_flags.h b/libmp3lame/lame_global_flags.h
 --- a/libmp3lame/lame_global_flags.h	2027-01-02 10:46:51
-+++ b/libmp3lame/lame_global_flags.h	2027-01-02 10:46:52
++++ b/libmp3lame/lame_global_flags.h	2027-01-02 12:58:04
 @@ -1,9 +1,58 @@
 +/*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, 2026-12-12, and 2026-12-13 for FLAME
@@ -18310,7 +18318,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame_global_flags.h b/libmp3lame/lame
  #ifndef lame_internal_flags_defined
  #define lame_internal_flags_defined
  struct lame_internal_flags;
-@@ -152,6 +201,33 @@
+@@ -152,6 +201,34 @@
  
      float   attackthre;      /* attack threshold for L/R/M channel */
      float   attackthre_s;    /* attack threshold for S channel */
@@ -18338,6 +18346,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame_global_flags.h b/libmp3lame/lame
 +    /* The Velvet encoder, see lame_set_flame_option() */
 +    int     velvet;               /* 1: Velvet encodes, 0: LAME's own encoder */
 +    int     velvet_live;          /* 1: hold back about one second instead of six */
++    int     velvet_max_flush;     /* most bytes that a flush may have to write, 0: any number */
 +    int     velvet_threads;       /* 0: all processor cores */
 +    int     velvet_flush_partial; /* 1: a flush into a small buffer returns what fits instead of -1 */
 +    float   user_scale;           /* as `scale`, but without the change that a preset makes to it */
@@ -18346,7 +18355,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/lame_global_flags.h b/libmp3lame/lame
      struct {
 diff -ruN --exclude=.DS_Store a/libmp3lame/newmdct.c b/libmp3lame/newmdct.c
 --- a/libmp3lame/newmdct.c	2027-01-02 10:46:51
-+++ b/libmp3lame/newmdct.c	2027-01-02 10:46:52
++++ b/libmp3lame/newmdct.c	2026-12-16 22:47:19
 @@ -1,4 +1,10 @@
  /*
 + * Modified on 2026-12-11 and 2026-12-16 for FLAME
@@ -18733,7 +18742,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/newmdct.c b/libmp3lame/newmdct.c
          }
 diff -ruN --exclude=.DS_Store a/libmp3lame/presets.c b/libmp3lame/presets.c
 --- a/libmp3lame/presets.c	2027-01-02 10:46:51
-+++ b/libmp3lame/presets.c	2027-01-02 10:46:52
++++ b/libmp3lame/presets.c	2027-01-02 10:46:09
 @@ -1,4 +1,8 @@
  /*
 + * Modified on 2027-01-02 for FLAME (https://github.com/marcoarment/flame):
@@ -18754,7 +18763,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/presets.c b/libmp3lame/presets.c
      if (abr_switch_map[r].masking_adj > 0) {
 diff -ruN --exclude=.DS_Store a/libmp3lame/psymodel.c b/libmp3lame/psymodel.c
 --- a/libmp3lame/psymodel.c	2027-01-02 10:46:51
-+++ b/libmp3lame/psymodel.c	2027-01-02 10:46:52
++++ b/libmp3lame/psymodel.c	2026-12-16 22:49:05
 @@ -1,4 +1,11 @@
  /*
 + * Modified on 2026-12-11, 2026-12-13, and 2026-12-16 for FLAME
@@ -19752,7 +19761,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/psymodel.c b/libmp3lame/psymodel.c
          int     type;
 diff -ruN --exclude=.DS_Store a/libmp3lame/quantize.c b/libmp3lame/quantize.c
 --- a/libmp3lame/quantize.c	2027-01-02 10:46:51
-+++ b/libmp3lame/quantize.c	2027-01-02 10:46:52
++++ b/libmp3lame/quantize.c	2026-12-11 08:13:58
 @@ -1,4 +1,10 @@
  /*
 + * Modified on 2026-12-04, 2026-12-05, and 2026-12-11 for FLAME
@@ -19896,7 +19905,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/quantize.c b/libmp3lame/quantize.c
          for (ch = 0; ch < cfg->channels_out; ch++) {
 diff -ruN --exclude=.DS_Store a/libmp3lame/quantize_pvt.c b/libmp3lame/quantize_pvt.c
 --- a/libmp3lame/quantize_pvt.c	2027-01-02 10:46:51
-+++ b/libmp3lame/quantize_pvt.c	2027-01-02 10:46:52
++++ b/libmp3lame/quantize_pvt.c	2026-12-16 22:47:19
 @@ -1,4 +1,10 @@
  /*
 + * Modified on 2026-12-04, 2026-12-05, and 2026-12-16 for FLAME
@@ -20088,7 +20097,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/quantize_pvt.c b/libmp3lame/quantize_
              cod_info->granule.energy_above_cutoff[gsfb+b] = (en0 > xmin+1e-14f) ? 1 : 0;
 diff -ruN --exclude=.DS_Store a/libmp3lame/quantize_pvt.h b/libmp3lame/quantize_pvt.h
 --- a/libmp3lame/quantize_pvt.h	2027-01-02 10:46:51
-+++ b/libmp3lame/quantize_pvt.h	2027-01-02 10:46:52
++++ b/libmp3lame/quantize_pvt.h	2026-12-10 17:50:19
 @@ -1,4 +1,9 @@
  /*
 + * Modified on 2026-12-04 and 2026-12-05 for FLAME
@@ -20110,7 +20119,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/quantize_pvt.h b/libmp3lame/quantize_
  void    iteration_init(lame_internal_flags * gfc);
 diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 --- a/libmp3lame/set_get.c	2027-01-02 10:46:51
-+++ b/libmp3lame/set_get.c	2027-01-02 10:46:52
++++ b/libmp3lame/set_get.c	2027-01-02 12:58:04
 @@ -1,5 +1,11 @@
  /* -*- mode: C; mode: fold -*- */
  /*
@@ -20163,7 +20172,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
          gfp->lowpasswidth = lowpasswidth;
          return 0;
      }
-@@ -3324,9 +3335,148 @@
+@@ -3324,9 +3335,154 @@
    \return 0 on success. -1 if the instance is not usable.
  */
  int
@@ -20184,6 +20193,12 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
 +    VELVET_SWITCH("live", velvet_live)
 +    VELVET_SWITCH("flush_partial", velvet_flush_partial)
 +# undef VELVET_SWITCH
++    if (!strcmp(name, "max_flush")) {
++        if (!(value >= 0 && value <= INT_MAX))
++            return -1;
++        gfp->velvet_max_flush = (int) value;
++        return 0;
++    }
 +    if (!strcmp(name, "threads")) {
 +        if (!(value >= 0 && value <= 1024))
 +            return -1;
@@ -20312,7 +20327,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
          gfp->attackthre = lrm;
          return 0;
      }
-@@ -3614,6 +3764,10 @@
+@@ -3614,6 +3770,10 @@
      if (is_lame_global_flags_valid(gfp)) {
          lame_internal_flags const *const gfc = gfp->internal_flags;
          if (is_lame_internal_flags_valid(gfc)) {
@@ -20323,7 +20338,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
              return gfc->sv_enc.mf_samples_to_encode;
          }
      }
-@@ -3640,6 +3794,10 @@
+@@ -3640,6 +3800,10 @@
          lame_internal_flags const *const gfc = gfp->internal_flags;
          if (is_lame_internal_flags_valid(gfc)) {
              int     size;
@@ -20334,7 +20349,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
              compute_flushbits(gfc, &size);
              return size;
          }
-@@ -3802,6 +3960,10 @@
+@@ -3802,6 +3966,10 @@
              unsigned long pcm_samples_to_encode = gfp->num_samples;
              unsigned long end_padding = 0;
              int frames = 0;
@@ -20345,7 +20360,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
  
              /* compare against the documented unknown sentinel (lame.h:
                 default = 2^32-1); the (0ul-1ul) test alone matches it only
-@@ -4293,6 +4455,7 @@
+@@ -4293,6 +4461,7 @@
  {
      if (is_lame_global_flags_valid(gfp) && double_is_finite(msfix)) {
          /* default = 0 */
@@ -20353,7 +20368,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
          gfp->msfix = msfix;
      }
  }
-@@ -4334,6 +4497,67 @@
+@@ -4334,6 +4503,67 @@
      return 0;
  }
  
@@ -20423,7 +20438,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/set_get.c b/libmp3lame/set_get.c
  lame_set_preset_notune(lame_global_flags * gfp, int preset_notune)
 diff -ruN --exclude=.DS_Store a/libmp3lame/util.c b/libmp3lame/util.c
 --- a/libmp3lame/util.c	2027-01-02 10:46:51
-+++ b/libmp3lame/util.c	2027-01-02 10:46:52
++++ b/libmp3lame/util.c	2027-01-02 10:46:09
 @@ -1,4 +1,10 @@
  /*
 + * Modified on 2026-12-04 and 2026-12-05 for FLAME
@@ -20468,7 +20483,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/util.c b/libmp3lame/util.c
          if (gfc->sv_enc.blackfilt[i] != NULL) {
 diff -ruN --exclude=.DS_Store a/libmp3lame/util.h b/libmp3lame/util.h
 --- a/libmp3lame/util.h	2027-01-02 10:46:51
-+++ b/libmp3lame/util.h	2027-01-02 10:46:52
++++ b/libmp3lame/util.h	2027-01-02 10:46:09
 @@ -1,4 +1,9 @@
  /*
 + * Modified on 2026-12-04, 2026-12-05, 2026-12-10, and 2026-12-13 for FLAME
@@ -20523,7 +20538,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/util.h b/libmp3lame/util.h
                          sample_t *const mfbuf[2],
 diff -ruN --exclude=.DS_Store a/libmp3lame/vector/Makefile.in b/libmp3lame/vector/Makefile.in
 --- a/libmp3lame/vector/Makefile.in	2027-01-02 10:46:51
-+++ b/libmp3lame/vector/Makefile.in	2027-01-02 10:46:52
++++ b/libmp3lame/vector/Makefile.in	2027-01-02 10:25:09
 @@ -260,6 +260,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -20551,8 +20566,8 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/vector/Makefile.in b/libmp3lame/vecto
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_adapter.c
 --- a/libmp3lame/velvet_adapter.c	1969-12-31 19:00:00
-+++ b/libmp3lame/velvet_adapter.c	2027-01-02 10:46:52
-@@ -0,0 +1,1257 @@
++++ b/libmp3lame/velvet_adapter.c	2027-01-02 13:00:54
+@@ -0,0 +1,1291 @@
 +/*
 + * velvet_adapter.c: the Velvet MP3 encoder behind LAME's API.
 + *
@@ -21165,14 +21180,18 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +{
 +    adapter *const va = gfc->va;
 +    uint64_t const whole = va->samples / PAIR;
++    uint64_t const out = (va->position + va->pair_frames - 1) / va->pair_frames;
++    uint64_t next = whole > 0 ? whole - 1 : 0; /* a part looks at one pair of input behind its end */
 +
-+    /* a part looks at one pair of input behind its end */
-+    if (va->stage != OPEN || whole < 2 || whole - 1 <= va->start)
++    /* an encoder that looks only a little ahead can have returned later ones already */
++    if (next < out)
++        next = out;
++    if (va->stage != OPEN || next <= va->start)
 +        return 0;
-+    va->limit = (whole - 1) * va->pair_frames;
++    va->limit = next * va->pair_frames;
 +    if (finish(gfc, &va->encoder) < 0)
 +        return va->failed;
-+    va->start = whole - 1;
++    va->start = next;
 +    va->position = va->limit;
 +    va->limit = 0;
 +    va->pure = 0;
@@ -21596,6 +21615,31 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +    return 0;
 +}
 +
++/* Limits what a flush has to write. That is what Velvet holds back, and also an ID3v1 tag and the end of what the
++   resampler of FLAME holds: for these a little less is left to Velvet, if the settings allow it. */
++static void
++limit_flush(lame_global_flags const *gfp, adapter * va)
++{
++    lame_internal_flags const *const gfc = gfp->internal_flags;
++    uint32_t const limit = (uint32_t) gfp->velvet_max_flush;
++    uint32_t extra = 0;
++
++    va->config.max_finish = limit;
++    if (gfp->write_id3tag_automatic && (gfc->tag_spec.flags & CHANGED_FLAG) && !(gfc->tag_spec.flags & V2_ONLY_FLAG))
++        extra += 128;
++    if (va->flame_resamples)
++        extra += MAX_FRAME;
++    if (limit > extra && extra > 0) {
++        velvet_status status;
++        velvet_encoder *e;
++        va->config.max_finish = limit - extra;
++        e = velvet_new(&va->config, &status);
++        if (e == NULL)
++            va->config.max_finish = limit;
++        velvet_free(e);
++    }
++}
++
 +/* What the rest of the library reads: the getters, the statistics, the resampler and the analysis. */
 +static void
 +fill_session(lame_global_flags * gfp, velvet_config const *c)
@@ -21692,8 +21736,8 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +    adapter *const va = gfc->va;
 +    velvet_status status = VELVET_OK;
 +    velvet_encoder *first;
++    velvet_config config;
 +    int const n = gfp->flame.reset_frame;
-+    int     seek;
 +
 +    va->stage = OPEN;
 +    va->pure = 1;
@@ -21706,7 +21750,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +    }
 +    va->blank_size = velvet_output_size(first);
 +    memcpy(va->blank, velvet_output(first), va->blank_size);
-+    gfc->cfg.lowpassfreq = 100 * va->blank[tag_fields(&gfc->cfg, va->blank, &seek) + 10];
++    gfc->cfg.lowpassfreq = (int) (velvet_lowpass(first) + 0.5f);
 +    if (n <= 0) {
 +        va->encoder = first;
 +        return 0;
@@ -21721,7 +21765,11 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +    va->pure = 0;
 +    va->start = (uint64_t) (n / va->pair_frames);
 +    va->head_end = va->start * PAIR;
-+    va->head = velvet_new_part(&va->config, 0, va->head_end, &status);
++    /* This one ends long before the flush, so it needs no limit. Besides, in Velvet 0.2.0 a part with an end can lack its
++       last frames if it is made with a limit and VBR. */
++    config = va->config;
++    config.max_finish = 0;
++    va->head = velvet_new_part(&config, 0, va->head_end, &status);
 +    if (va->head != NULL)
 +        va->encoder = velvet_new_part(&va->config, va->head_end, VELVET_TO_THE_END, &status);
 +    return va->encoder != NULL ? 0 : refuse(gfc, velvet_error_text(status));
@@ -21753,6 +21801,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +    va->flame_resamples = !velvet_takes(gfp->samplerate_in) && gfc->cfg.samplerate_in != gfc->cfg.samplerate_out;
 +    va->joins = va->config.sample_rate == va->config.output_rate;
 +    va->pair_frames = gfc->cfg.version == 1 ? 1 : 2;
++    limit_flush(gfp, va);
 +    if (va->joins) {
 +        for (ch = 0; ch < 2; ch++) {
 +            va->history[ch] = lame_calloc(float, 2 * HISTORY);
@@ -21812,7 +21861,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.c b/libmp3lame/velvet_
 +#endif /* HAVE_VELVET */
 diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.h b/libmp3lame/velvet_adapter.h
 --- a/libmp3lame/velvet_adapter.h	1969-12-31 19:00:00
-+++ b/libmp3lame/velvet_adapter.h	2027-01-02 10:46:52
++++ b/libmp3lame/velvet_adapter.h	2027-01-02 10:21:48
 @@ -0,0 +1,40 @@
 +/*
 + * velvet_adapter.h: the Velvet MP3 encoder behind LAME's API.
@@ -21856,7 +21905,7 @@ diff -ruN --exclude=.DS_Store a/libmp3lame/velvet_adapter.h b/libmp3lame/velvet_
 +#endif
 diff -ruN --exclude=.DS_Store a/mac/Makefile.in b/mac/Makefile.in
 --- a/mac/Makefile.in	2027-01-02 10:46:51
-+++ b/mac/Makefile.in	2027-01-02 10:46:52
++++ b/mac/Makefile.in	2027-01-02 10:25:09
 @@ -139,6 +139,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -21884,7 +21933,7 @@ diff -ruN --exclude=.DS_Store a/mac/Makefile.in b/mac/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/misc/Makefile.in b/misc/Makefile.in
 --- a/misc/Makefile.in	2027-01-02 10:46:51
-+++ b/misc/Makefile.in	2027-01-02 10:46:53
++++ b/misc/Makefile.in	2027-01-02 10:25:09
 @@ -196,6 +196,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -21912,7 +21961,7 @@ diff -ruN --exclude=.DS_Store a/misc/Makefile.in b/misc/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/mpglib/Makefile.in b/mpglib/Makefile.in
 --- a/mpglib/Makefile.in	2027-01-02 10:46:51
-+++ b/mpglib/Makefile.in	2027-01-02 10:46:53
++++ b/mpglib/Makefile.in	2027-01-02 10:25:09
 @@ -158,6 +158,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -21940,7 +21989,7 @@ diff -ruN --exclude=.DS_Store a/mpglib/Makefile.in b/mpglib/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/test/Makefile.in b/test/Makefile.in
 --- a/test/Makefile.in	2027-01-02 10:46:51
-+++ b/test/Makefile.in	2027-01-02 10:46:53
++++ b/test/Makefile.in	2027-01-02 10:25:09
 @@ -197,6 +197,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -21968,7 +22017,7 @@ diff -ruN --exclude=.DS_Store a/test/Makefile.in b/test/Makefile.in
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/test/unit/Makefile.am b/test/unit/Makefile.am
 --- a/test/unit/Makefile.am	2027-01-02 10:46:51
-+++ b/test/unit/Makefile.am	2027-01-02 10:46:53
++++ b/test/unit/Makefile.am	2027-01-02 10:31:56
 @@ -30,7 +30,8 @@
  	test_huffman_tables test_help_exit test_bitstream_headers \
  	test_free_format test_encode_api test_resample_decision \
@@ -22008,7 +22057,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/Makefile.am b/test/unit/Makefile.am
  # file, and it is inside the --enable-unit-tests conditional, so neither route
 diff -ruN --exclude=.DS_Store a/test/unit/Makefile.in b/test/unit/Makefile.in
 --- a/test/unit/Makefile.in	2027-01-02 10:46:51
-+++ b/test/unit/Makefile.in	2027-01-02 10:46:53
++++ b/test/unit/Makefile.in	2027-01-02 10:31:58
 @@ -125,8 +125,8 @@
  @ENABLE_UNIT_TESTS_TRUE@	test_decoder_init_fail$(EXEEXT) \
  @ENABLE_UNIT_TESTS_TRUE@	test_bitstream_reservoir$(EXEEXT) \
@@ -22201,7 +22250,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/Makefile.in b/test/unit/Makefile.in
  
 diff -ruN --exclude=.DS_Store a/test/unit/test_bitstream_reservoir.c b/test/unit/test_bitstream_reservoir.c
 --- a/test/unit/test_bitstream_reservoir.c	2027-01-02 10:46:51
-+++ b/test/unit/test_bitstream_reservoir.c	2027-01-02 10:46:53
++++ b/test/unit/test_bitstream_reservoir.c	2027-01-02 10:30:35
 @@ -30,6 +30,7 @@
  #include "encoder.h"
  #include "util.h"
@@ -22212,7 +22261,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_bitstream_reservoir.c b/test/unit
  #define CALL_SAMPLES 4608
 diff -ruN --exclude=.DS_Store a/test/unit/test_brhist_cbr.sh b/test/unit/test_brhist_cbr.sh
 --- a/test/unit/test_brhist_cbr.sh	2027-01-02 10:46:51
-+++ b/test/unit/test_brhist_cbr.sh	2027-01-02 10:46:53
++++ b/test/unit/test_brhist_cbr.sh	2027-01-02 10:30:35
 @@ -57,7 +57,7 @@
  fi
  
@@ -22233,7 +22282,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_brhist_cbr.sh b/test/unit/test_br
  else
 diff -ruN --exclude=.DS_Store a/test/unit/test_decoder_api.c b/test/unit/test_decoder_api.c
 --- a/test/unit/test_decoder_api.c	2027-01-02 10:46:51
-+++ b/test/unit/test_decoder_api.c	2027-01-02 10:46:53
++++ b/test/unit/test_decoder_api.c	2027-01-02 10:30:35
 @@ -108,6 +108,7 @@
      lame_set_brate(gf, KBPS);
      lame_set_VBR(gf, vbr_off);
@@ -22244,7 +22293,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_decoder_api.c b/test/unit/test_de
  
 diff -ruN --exclude=.DS_Store a/test/unit/test_decoder_init_fail.c b/test/unit/test_decoder_init_fail.c
 --- a/test/unit/test_decoder_init_fail.c	2027-01-02 10:46:51
-+++ b/test/unit/test_decoder_init_fail.c	2027-01-02 10:46:53
++++ b/test/unit/test_decoder_init_fail.c	2027-01-02 10:30:35
 @@ -52,6 +52,7 @@
  #define hip_decode_init() test_hip_decode_init()
  #include "lame.c"
@@ -22255,7 +22304,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_decoder_init_fail.c b/test/unit/t
  /**
 diff -ruN --exclude=.DS_Store a/test/unit/test_encode_api.c b/test/unit/test_encode_api.c
 --- a/test/unit/test_encode_api.c	2027-01-02 10:46:51
-+++ b/test/unit/test_encode_api.c	2027-01-02 10:46:53
++++ b/test/unit/test_encode_api.c	2027-01-02 10:30:35
 @@ -553,9 +553,10 @@
          assert_true(n >= 0);
          used += n;
@@ -22327,7 +22376,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_encode_api.c b/test/unit/test_enc
  
 diff -ruN --exclude=.DS_Store a/test/unit/test_encode_clipgain.c b/test/unit/test_encode_clipgain.c
 --- a/test/unit/test_encode_clipgain.c	2027-01-02 10:46:51
-+++ b/test/unit/test_encode_clipgain.c	2027-01-02 10:46:53
++++ b/test/unit/test_encode_clipgain.c	2027-01-02 10:30:35
 @@ -41,6 +41,7 @@
  #include "test_unused.h"
  
@@ -22338,7 +22387,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_encode_clipgain.c b/test/unit/tes
  #define CALLS            8
 diff -ruN --exclude=.DS_Store a/test/unit/test_free_format.c b/test/unit/test_free_format.c
 --- a/test/unit/test_free_format.c	2027-01-02 10:46:51
-+++ b/test/unit/test_free_format.c	2027-01-02 10:46:53
++++ b/test/unit/test_free_format.c	2027-01-02 10:30:35
 @@ -45,6 +45,7 @@
  #include "test_encode.h"
  
@@ -22349,7 +22398,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_free_format.c b/test/unit/test_fr
   * @brief Creates an encoder instance with the settings that the cases below
 diff -ruN --exclude=.DS_Store a/test/unit/test_lametag_room.c b/test/unit/test_lametag_room.c
 --- a/test/unit/test_lametag_room.c	2027-01-02 10:46:51
-+++ b/test/unit/test_lametag_room.c	2027-01-02 10:46:53
++++ b/test/unit/test_lametag_room.c	2027-01-02 10:30:35
 @@ -46,6 +46,7 @@
  #include "encoder.h"
  #include "util.h"
@@ -22360,7 +22409,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_lametag_room.c b/test/unit/test_l
  #define SAMPLES_PER_CALL 4608
 diff -ruN --exclude=.DS_Store a/test/unit/test_old_encoder.h b/test/unit/test_old_encoder.h
 --- a/test/unit/test_old_encoder.h	1969-12-31 19:00:00
-+++ b/test/unit/test_old_encoder.h	2027-01-02 10:46:53
++++ b/test/unit/test_old_encoder.h	2027-01-02 10:30:19
 @@ -0,0 +1,21 @@
 +/**
 + * @file
@@ -22385,7 +22434,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_old_encoder.h b/test/unit/test_ol
 +#endif /* LAME_TEST_OLD_ENCODER_H */
 diff -ruN --exclude=.DS_Store a/test/unit/test_quantize_pe.c b/test/unit/test_quantize_pe.c
 --- a/test/unit/test_quantize_pe.c	2027-01-02 10:46:51
-+++ b/test/unit/test_quantize_pe.c	2027-01-02 10:46:53
++++ b/test/unit/test_quantize_pe.c	2027-01-02 10:30:35
 @@ -31,6 +31,7 @@
  #include "lame_global_flags.h"
  #include "quantize_pvt.h"
@@ -22396,7 +22445,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_quantize_pe.c b/test/unit/test_qu
   * @brief Checks that bits_in_range() truncates a count inside the range. It
 diff -ruN --exclude=.DS_Store a/test/unit/test_set_get.c b/test/unit/test_set_get.c
 --- a/test/unit/test_set_get.c	2027-01-02 10:46:51
-+++ b/test/unit/test_set_get.c	2027-01-02 10:46:53
++++ b/test/unit/test_set_get.c	2027-01-02 10:30:35
 @@ -984,8 +984,7 @@
   *
   * It accepts a minimum that is equal to the maximum. The comparison uses the
@@ -22437,7 +22486,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_set_get.c b/test/unit/test_set_ge
      };
 diff -ruN --exclude=.DS_Store a/test/unit/test_short_mp3.sh b/test/unit/test_short_mp3.sh
 --- a/test/unit/test_short_mp3.sh	2027-01-02 10:46:51
-+++ b/test/unit/test_short_mp3.sh	2027-01-02 10:46:53
++++ b/test/unit/test_short_mp3.sh	2027-01-02 10:30:35
 @@ -17,6 +17,8 @@
  FRAMES=1000
  # At 48 kHz and 128 kbit/s every MP3 frame has 384 bytes.
@@ -22460,8 +22509,8 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_short_mp3.sh b/test/unit/test_sho
      skip "this build cannot decode MP3 input"
 diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.c
 --- a/test/unit/test_velvet.c	1969-12-31 19:00:00
-+++ b/test/unit/test_velvet.c	2027-01-02 10:46:53
-@@ -0,0 +1,759 @@
++++ b/test/unit/test_velvet.c	2027-01-02 12:58:04
+@@ -0,0 +1,840 @@
 +/**
 + * @file
 + * @brief Tests of the Velvet encoder behind LAME's API. They use public functions only.
@@ -22502,7 +22551,8 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.
 +    int     rate_in, rate_out, channels;
 +    vbr_mode vbr;
 +    int     kbps;               /* or the quality of VBR */
-+    int     tag, live;
++    int     tag;
++    int     live;               /* 0: also without a limit for the flush */
 +};
 +
 +static const struct setup setups[] = {
@@ -22561,6 +22611,8 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.
 +    assert_int_equal(lame_set_bWriteVbrTag(gf, c->tag), 0);
 +    assert_int_equal(lame_set_flame_option(gf, "velvet", 1), 0);
 +    assert_int_equal(lame_set_flame_option(gf, "live", c->live), 0);
++    if (!c->live)
++        assert_int_equal(lame_set_flame_option(gf, "max_flush", 0), 0);
 +    assert_int_equal(lame_set_flame_option(gf, "flush_partial", 0), 0);
 +    return gf;
 +}
@@ -22695,6 +22747,82 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.
 +        }
 +    }
 +    free(big);
++}
++
++/** @brief By default, buffers of the sizes that LAME documents are enough with all settings. */
++static void
++test_documented_sizes(LAME_UNUSED void **state)
++{
++    static const int rates[][2] = { /* of the input and output */
++        {32000, 0}, {44100, 0}, {48000, 0}, {16000, 16000}, {22050, 22050}, {24000, 24000}, {8000, 8000}, {11025, 11025},
++        {12000, 12000}, {48000, 44100}, {44100, 32000}, {44100, 48000}, {37800, 44100}, {50000, 32000}, {44100, 8000},
++        {7350, 8000}
++    };
++    static const vbr_mode modes[] = { vbr_off, vbr_abr, vbr_mtrh };
++    unsigned char *const big = malloc(CAP);
++    size_t  i, m, t;
++    int     k;
++
++    for (i = 0; i < sizeof rates / sizeof rates[0]; i++) {
++        int const in = rates[i][0], out = rates[i][1] ? rates[i][1] : in;
++        for (m = 0; m < 3; m++) {
++            for (k = 1; k <= 14; k++) {
++                for (t = 0; t < 4; t++) {
++                    lame_t const gf = lame_init();
++                    int const n = (int) (t * 1151 * 7 + (size_t) k * 977) + (t == 3 ? 2 * in : 0);
++                    int     at = 0, r;
++                    if (m == 2 && k > 10)
++                        continue;
++                    assert_int_equal(lame_set_errorf(gf, report_capture), 0);
++                    assert_int_equal(lame_set_in_samplerate(gf, in), 0);
++                    assert_int_equal(lame_set_out_samplerate(gf, out), 0);
++                    assert_int_equal(lame_set_VBR(gf, modes[m]), 0);
++                    assert_int_equal(lame_set_VBR_q(gf, k - 1 < 9 ? k - 1 : 9), 0);
++                    assert_int_equal(lame_set_brate(gf, lame_get_bitrate(out >= 32000, k)), 0);
++                    assert_int_equal(lame_set_VBR_mean_bitrate_kbps(gf, lame_get_bitrate(out >= 32000, k)), 0);
++                    if (t & 1) {
++                        id3tag_init(gf);
++                        id3tag_set_title(gf, "title");
++                    }
++                    assert_int_equal(lame_init_params(gf), 0);
++                    while (at < n) {
++                        int const piece = n - at < 1152 ? n - at : 1152;
++                        int const room = (int) (1.25 * piece * (out > in ? (double) out / in : 1)) + 7200;
++                        r = lame_encode_buffer(gf, left + at, right + at, piece, big, room);
++                        assert_true(r >= 0);
++                        at += piece;
++                    }
++                    /* the largest frames of MPEG-1 at 32 kHz leave no room for an ID3v1 tag, nor do some of 2.5 */
++                    r = lame_encode_flush(gf, big, 7200 + ((t & 1) && lame_get_brate(gf) >= 144 ? 128 : 0));
++                    if (r <= 0)
++                        fail_msg("%d -> %d Hz, mode %d, step %d, %d samples: %s", in, out, (int) m, k, n, report_text);
++                    lame_close(gf);
++                }
++            }
++        }
++    }
++    free(big);
++}
++
++/** @brief The limit for the flush can be changed, and one that is too small is refused. */
++static void
++test_max_flush(LAME_UNUSED void **state)
++{
++    unsigned char *const out = malloc(CAP);
++    struct setup const c = { 44100, 0, 2, vbr_off, 128, 1, 1 };
++    lame_t  gf = make(&c);
++    int     used;
++
++    assert_int_equal(lame_set_flame_option(gf, "max_flush", -1), -1);
++    assert_int_equal(lame_set_flame_option(gf, "max_flush", 500), 0);
++    assert_int_equal(lame_init_params(gf), -1);
++    assert_int_equal(lame_set_flame_option(gf, "max_flush", 4000), 0);
++    assert_int_equal(lame_init_params(gf), 0);
++    used = lame_encode_buffer(gf, left, right, 200000, out, CAP);
++    assert_true(used > 0);
++    assert_true(lame_encode_flush(gf, out, 4000) > 0);
++    lame_close(gf);
++    free(out);
 +}
 +
 +/** @brief With "flush_partial", calls with a small buffer get everything piece by piece. */
@@ -23202,6 +23330,8 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.
 +    const struct CMUnitTest tests[] = {
 +        cmocka_unit_test(test_buffers_and_pieces),
 +        cmocka_unit_test(test_flush_buffer_size),
++        cmocka_unit_test(test_documented_sizes),
++        cmocka_unit_test(test_max_flush),
 +        cmocka_unit_test(test_partial_flush),
 +        cmocka_unit_test(test_sample_formats),
 +        cmocka_unit_test(test_early_close),
@@ -23223,7 +23353,7 @@ diff -ruN --exclude=.DS_Store a/test/unit/test_velvet.c b/test/unit/test_velvet.
 +}
 diff -ruN --exclude=.DS_Store a/vc_solution/Makefile.in b/vc_solution/Makefile.in
 --- a/vc_solution/Makefile.in	2027-01-02 10:46:51
-+++ b/vc_solution/Makefile.in	2027-01-02 10:46:53
++++ b/vc_solution/Makefile.in	2027-01-02 10:25:09
 @@ -139,6 +139,7 @@
  AUTOHEADER = @AUTOHEADER@
  AUTOMAKE = @AUTOMAKE@
@@ -23251,7 +23381,7 @@ diff -ruN --exclude=.DS_Store a/vc_solution/Makefile.in b/vc_solution/Makefile.i
  WITH_MP3RTP = @WITH_MP3RTP@
 diff -ruN --exclude=.DS_Store a/velvet-object.sh b/velvet-object.sh
 --- a/velvet-object.sh	1969-12-31 19:00:00
-+++ b/velvet-object.sh	2027-01-02 10:46:53
++++ b/velvet-object.sh	2027-01-02 12:59:11
 @@ -0,0 +1,65 @@
 +#!/bin/sh
 +# Builds the Velvet MP3 encoder in velvet/ and turns it into one object file, velvet.lo for libtool, that libmp3lame
@@ -23289,7 +23419,7 @@ diff -ruN --exclude=.DS_Store a/velvet-object.sh b/velvet-object.sh
 +    esac
 +done
 +
-+names="defaults new new_part part_header push finish output output_size header header_size output_rate free error_text"
++names="defaults new new_part part_header push finish output output_size header header_size output_rate lowpass free error_text"
 +mkdir -p .libs
 +rm -f velvet.o velvet.lo .libs/velvet.o velvet.sym
 +case `${CC:-cc} $options -dM -E -x c /dev/null` in

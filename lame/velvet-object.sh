@@ -34,7 +34,7 @@ for o in $CC_FLAGS_FOR_VELVET $CFLAGS $LDFLAGS; do
     esac
 done
 
-names="defaults new new_part part_header push finish output output_size header header_size output_rate free error_text"
+names="defaults new new_part part_header push finish output output_size header header_size output_rate lowpass free error_text"
 mkdir -p .libs
 rm -f velvet.o velvet.lo .libs/velvet.o velvet.sym
 case `${CC:-cc} $options -dM -E -x c /dev/null` in

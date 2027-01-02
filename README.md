@@ -25,7 +25,7 @@ lame_set_num_channels(enc, 2);
 lame_set_mode(enc, JOINT_STEREO);
 lame_set_VBR(enc, vbr_off);
 lame_set_brate(enc, 64);
-lame_set_flame_option(enc, "live", 0);      /* better sound, if the last buffer is large enough */
+lame_set_flame_option(enc, "max_flush", 0); /* slightly better sound, but needs a large last buffer */
 if (lame_init_params(enc) < 0) return;      /* settings that are not possible */
 
 /* ... lame_encode_buffer() and the others, as with LAME ... */
@@ -34,7 +34,7 @@ static unsigned char end[LAME_FLAME_FLUSH_BUFFER_SIZE];
 int n = lame_encode_flush(enc, end, sizeof end);
 ```
 
-**Give `lame_encode_flush` a buffer of `LAME_FLAME_FLUSH_BUFFER_SIZE` bytes.** LAME’s documentation asks for 7200, which is not enough here, see below.
+Without the line with `"max_flush"`, the 7200 bytes that LAME’s documentation asks for are enough for `lame_encode_flush`.
 
 ### Options for the encoder
 
@@ -42,7 +42,8 @@ These are set with `lame_set_flame_option(gfp, name, value)` before `lame_init_p
 
 | Name | Command line | Meaning |
 |:---|:---|:---|
-| `"live"` | `--live` | 1: hold back about one second of output (36 frames at most). 0: about six (224 frames), for a slightly better sound. Default: 1 in the library, 0 in `lame`, which has room for it |
+| `"max_flush"` | | The most bytes that `lame_encode_flush` may have to write. The encoder looks only as far ahead as this allows. 0: no limit, so about six seconds (224 frames), for a slightly better sound. Default: 7200 in the library, 0 in `lame`, which has room for it |
+| `"live"` | `--live` | 1: hold back about one second of output at most (36 frames). 0: as much as `"max_flush"` allows. Default: 0 |
 | `"threads"` | `--threads n` | Processor cores to use, 0 for all. The output is the same for any number. Default: 1 in the library, 0 in `lame` |
 | `"flush_partial"` | | What a flush does if its buffer is too small, see below. Default: 0, or 1 if configured with `--enable-partial-flush` |
 | `"reset_frame"` | | The frame with this index takes nothing from the bit reservoir, so that the stream can be cut in front of it. Works in all modes. Needs an output at the sample rate of the input, and an even number below 32 kHz |
@@ -52,7 +53,8 @@ All other names belong to the previous encoder. They are accepted, and Velvet ig
 
 ## Differences from LAME
 
-- **The end of the stream is longer.** LAME documents a worst case of 7200 bytes for `lame_encode_flush`. Velvet decides on many frames together, so it holds back much more: at most 36 frames, which is 15 KB at 128 kbps and 44.1 kHz, or 94 KB without `"live"`. If the buffer is too small, the flush writes nothing, returns -1 and prints the size that it needs. Nothing is lost at that point: a second call with a larger buffer gets everything. With `"flush_partial"`, the flush returns as much as fits, and the next calls return the rest, until one returns 0. Current versions of ffmpeg work either way. Programs that flush once into 7200 bytes, such as GStreamer, libsndfile and MPD, can lose up to the last second at 64 kbps and more.
+- **A large last buffer pays.** As LAME documents, 7200 bytes are enough for `lame_encode_flush`, if the calls before had buffers of the documented size too. To keep to that, Velvet looks less far ahead: 13 frames at 128 kbps and 44.1 kHz, 29 at 64 kbps, 3 at 320 kbps and with ABR, instead of 224. [Measured](https://github.com/marcoarment/velvet-mp3/blob/main/DESIGN.md#a-limit-for-the-end) with a model of the ear, CBR loses about 0.2 points by that, where twice the bitrate is worth 32 to 40; single clips lose up to 2.4, and with ABR up to 8. VBR loses nothing. So set `"max_flush"` to 0 if you can, above all for ABR, and give the flush `LAME_FLAME_FLUSH_BUFFER_SIZE` bytes. An ID3v1 tag needs 128 bytes more than the 7200 at a few of the highest bitrates.
+- **A last buffer that is too small gets nothing.** The flush then returns -1 and prints the size that it needs. Nothing is lost at that point: a second call with a larger buffer gets everything. With `"flush_partial"`, the flush returns as much as fits, and the next calls return the rest, until one returns 0.
 - **Output comes in bursts.** `lame_encode_buffer` returns nothing for a while and then many frames. What does not fit into the buffer waits for the next call and is no error.
 - **The delay is 1104 samples**, not 576. `lame_get_encoder_delay` and the tag say so, and players that read the tag play the exact length. Programs with a fixed 576 in them cut at the wrong place.
 - **The sample rate that is chosen without `lame_set_out_samplerate`** depends only on the bitrate: 32 kbps and more gives at least 32 kHz (44.1 kHz for input at 22.05 kHz), less gives 8 to 24 kHz. LAME keeps a low input rate. CBR at 144 kbps exists only below 32 kHz.
@@ -60,7 +62,7 @@ All other names belong to the previous encoder. They are accepted, and Velvet ig
 - **The tag frame** is already filled in part while the stream is written. Before, it was an empty frame until `lame_mp3_tags_fid`. So a stream that cannot be rewritten, as in a pipe, tells players the delay, but not the length.
 - **CBR and ABR presets do not turn the volume down.** LAME’s lower the input by up to 5% against clipping.
 - **Floating point input beyond full scale is clipped** before it is encoded, so the peak that `lame_set_decode_on_the_fly` measures is never far above 1.
-- **`lame_encode_flush_nogap`** ends the file one or two frames before the end of its samples; the next file starts with those left. All files together are one stream without a seam. Each can be decoded alone. A file shorter than two frames can come out empty; its samples are in the next one. If the output has another sample rate than the input, this is not possible: then each file is complete by itself, with a short gap between them.
+- **`lame_encode_flush_nogap`** ends the file up to two frames before the end of its samples; the next file starts with those left. All files together are one stream without a seam. Each can be decoded alone. A file shorter than two frames can come out empty; its samples are in the next one. If the output has another sample rate than the input, this is not possible: then each file is complete by itself, with a short gap between them.
 - **Frame statistics** (`lame_get_frameNum`, the histograms) count the frames that were encoded, so they jump with the bursts.
 
 ## All settings of `lame.h`
@@ -78,7 +80,7 @@ All other names belong to the previous encoder. They are accepted, and Velvet ig
 | `lame_set_analysis` | Only turns the tag frame off. There is no data from inside the encoder; `mp3x` uses the previous one |
 | `lame_set_bWriteVbrTag` | 0 leaves out the first frame |
 | `lame_set_decode_only`, `lame_set_ogg` | As in LAME |
-| `lame_set_quality` | Ignored: Velvet has one level of quality, apart from `"live"` |
+| `lame_set_quality` | Ignored: Velvet has one level of quality, apart from `"max_flush"` and `"live"` |
 | `lame_set_mode`, `lame_set_force_ms` | Joint stereo, left/right, dual channel and mono; with `force_ms`, all frames are mid/side. Two channels are mixed to mono before Velvet |
 | `lame_set_mode_automs` | Ignored, as in LAME |
 | `lame_set_free_format` | An error from `lame_init_params`, except in the modes where LAME ignores it |

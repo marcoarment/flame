@@ -57,6 +57,16 @@ const MAX_ROUNDS: usize = 6;
 /// Attempts to find the price of an average bitrate on a part of a chunk.
 const ROUNDS_ABR: usize = 6;
 
+/// How far to look ahead so that no more than a number of bytes is left at the end.
+#[derive(Debug, PartialEq)]
+struct Window {
+    /// Granule pairs to wait for before the next chunk is encoded.
+    pairs: usize,
+    /// Number of bitrates that may be used.
+    rates: usize,
+    reservoir: bool,
+}
+
 /// What decides about the bitrate.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mode {
@@ -120,6 +130,18 @@ pub struct Options {
     pub private: bool,
     /// Stated in the header.
     pub emphasis: Emphasis,
+    /// `Encoder::finish` writes at most this many bytes, whatever the length of the input: for callers with a buffer of
+    /// a fixed size. That counts everything that did not come out before, but not `Summary::header`. The encoder holds
+    /// back only as many frames as fit, so the output also comes sooner; `Settings::live` still applies if it holds
+    /// back less.
+    ///
+    /// 7200 is possible at every bitrate and sample rate of every mode. The smallest limit that is possible depends on
+    /// both; below it the settings are refused. To fit, the encoder may have to do without the reservoir (with 7200
+    /// bytes only for CBR of 144 kbps at 8000 Hz). VBR and ABR count with frames of `max_kbps` and may have to lower
+    /// that (with 7200 bytes only VBR at 8000 Hz, to 128 kbps).
+    ///
+    /// For a `Part` this holds if it gets its input as far as `Part::input_end`.
+    pub max_finish: Option<u32>,
 }
 
 /// How to encode. The default is VBR quality 2 on all processor cores.
@@ -127,7 +149,7 @@ pub struct Options {
 pub struct Settings {
     /// CBR, ABR or VBR.
     pub mode: Mode,
-    /// The output is the same for any number.
+    /// The most threads to use; fewer work where more would not pay, as with `live`. The output is the same for any number.
     pub threads: usize,
     /// Delay the output by about one second instead of six, at a small loss in quality.
     pub live: bool,
@@ -165,7 +187,7 @@ pub enum Error {
     /// or audio that is not made of whole parts.
     Part,
     /// `Options` with a frequency that is not a positive number or a high-pass above the low-pass, or with limits that
-    /// are no indexed bitrates or exclude the target.
+    /// are no indexed bitrates or exclude the target, or with a `max_finish` that is too small for the other settings.
     Options,
 }
 
@@ -178,7 +200,7 @@ impl core::fmt::Display for Error {
             Error::Quality => "the VBR quality must be at least 0 and below 10",
             Error::Finished => "the stream is finished and takes no more input",
             Error::Part => "parts must start and end at multiples of 1152 samples, keep the sample rate, and be joined whole",
-            Error::Options => "a limit of the frequencies or of the bitrate is not possible with the other settings",
+            Error::Options => "a limit of the frequencies, of the bitrate or of what may be left for the end is not possible with the other settings",
         })
     }
 }
@@ -190,6 +212,7 @@ impl core::error::Error for Error {}
 /// first frame for it. Positions are samples per channel of the whole input.
 ///
 /// The encoder of a part must get the input from `input_start()` on, and to `input_end()` or as far as there is any.
+/// A part without an `end` whose `start` turns out to be behind the last frame of the stream gives no output.
 /// No part uses bits that another has saved, so a join costs least in a quiet passage.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Part {
@@ -1273,6 +1296,14 @@ impl Shared {
     }
 }
 
+/// How many of the threads pay for their start, when each gets at least `GRAIN` microseconds of work. Each of `n` tasks
+/// takes about `each` microseconds: measured for MPEG-1 in stereo on an Apple M6. With a short window there is little
+/// to share, and a thread for each core cost more than it gained.
+fn worthwhile(threads: usize, n: usize, each: usize) -> usize {
+    const GRAIN: usize = 100;
+    threads.min(n * each / GRAIN).max(1)
+}
+
 /// Run `f` for 0..n on several threads; results in order.
 #[cfg(feature = "std")]
 fn parallel<T: Send>(n: usize, threads: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
@@ -1979,6 +2010,7 @@ impl Encoder {
             Mode::Abr(kbps) => Some(Average::new(kbps, sample_rate, front, allowed[0])),
             _ => None,
         };
+        let convert = (sample_rate != input_rate).then(|| Resampler::new(input_rate, sample_rate, channels));
         let (mut chunk, mut look) = if s.live { (LIVE_CHUNK, LIVE_AHEAD) } else { (CHUNK, AHEAD) };
         if rate >= 3 {
             // Keep the duration of the analysis window similar at lower rates.
@@ -1988,7 +2020,7 @@ impl Encoder {
         // the bitrate at 44.1 kHz with as many bits per line
         let like = |kbps: u32| if rate < 3 { kbps } else { kbps * 44100 / sample_rate };
         let abr_ok = average.as_ref().is_some_and(|a| a.target > 2.5 * a.least);
-        Ok(Encoder {
+        let mut e = Encoder {
             mode: s.mode,
             threads: s.threads.max(1),
             sample_rate,
@@ -2004,7 +2036,7 @@ impl Encoder {
             model,
             listener: Default::default(),
             windows: Vec::new(),
-            convert: (sample_rate != input_rate).then(|| Resampler::new(input_rate, sample_rate, channels)),
+            convert,
             input: Input { pcm: vec![vec![0.0; FRONT + LEAD]; channels], start: 0 },
             samples: 0,
             average,
@@ -2060,7 +2092,78 @@ impl Encoder {
             skip: 0,
             stop: None,
             end: None,
+        };
+        if let Some(limit) = o.max_finish {
+            e.hold_back(limit as usize)?;
+        }
+        Ok(e)
+    }
+
+    /// Makes the window so short that `finish` has at most `limit` bytes to write.
+    fn hold_back(&mut self, limit: usize) -> Result<(), Error> {
+        let least = match self.mode {
+            Mode::Vbr(_) => 1,
+            // an average needs frames as large as itself
+            Mode::Abr(kbps) => self.rates.partition_point(|&k| k < kbps) + 1,
+            Mode::Cbr(_) => self.rates.len(),
+        };
+        // Saving bits for later frames is worth more than the largest frames, which are rare.
+        let w = [true, false].into_iter()
+            .flat_map(|reservoir| (least..=self.rates.len()).rev().map(move |rates| (rates, reservoir)))
+            .find_map(|(rates, reservoir)| self.window(limit, rates, reservoir))
+            .ok_or(Error::Options)?;
+        if w.rates < self.rates.len() {
+            self.rates = &self.rates[..w.rates];
+            self.options.max_kbps = self.rates.last().copied();
+        }
+        self.options.no_reservoir |= !w.reservoir;
+        if w.pairs < self.chunk + self.look {
+            // A price that is fixed needs no frames to look at. Otherwise anything from a third to 70% is about as good.
+            self.look = if matches!(self.mode, Mode::Vbr(_)) { 0 } else { w.pairs / 2 };
+            self.chunk = w.pairs - self.look;
+        }
+        Ok(())
+    }
+
+    /// The longest window that leaves at most `limit` bytes for the end if only the first `rates` bitrates are used. None
+    /// if there is none.
+    fn window(&self, limit: usize, rates: usize, reservoir: bool) -> Option<Window> {
+        let planned = self.rate >= 3 && matches!(self.mode, Mode::Abr(_));
+        // the sizes that frames can have, and what may be left in the reservoir behind each
+        let sizes: Vec<(usize, usize)> = match &self.mode {
+            Mode::Cbr(k) => core::slice::from_ref(k),
+            _ => &self.rates[..rates],
+        }
+        .iter()
+        .flat_map(|&k| {
+            let rest = if reservoir { self.reservoir(if planned { 160 } else { k }) } else { 0 };
+            let padded = (planned || matches!(self.mode, Mode::Cbr(_))) && frame_factor(self.sample_rate) * k % self.sample_rate != 0;
+            [(self.size(k, false), rest), (self.size(k, padded), rest)]
         })
+        .filter(|s| s.0 > self.front)
+        .collect();
+        let largest = sizes.iter().map(|s| s.0).max()?;
+        // Frames wait for main data where the reservoir is not empty: one that lacks part of its data, and behind it
+        // those that lack all of it. `behind[n]`: most bytes of frames with room for up to `n` bytes together.
+        let most = sizes.iter().map(|s| s.1).max()?;
+        let mut behind = vec![0; most.max(1)];
+        for n in 1..behind.len() {
+            let fits = sizes.iter().filter(|s| s.0 - self.front <= n);
+            behind[n] = fits.map(|s| s.0 + behind[n + self.front - s.0]).max().unwrap_or(0);
+        }
+        let waiting = sizes.iter().filter(|s| s.1 > 0).map(|s| s.0 + behind[most - 1]).max().unwrap_or(0);
+        // Frames that the input makes after `pairs` of the last call to `advance`. Input is left unused until it covers
+        // `pairs`; then the rest of the resampler's comes out, and the delay of the stream.
+        let tail = self.convert.as_ref().map_or(0, |c| c.tail());
+        let frames = |pairs: usize| {
+            let unused = self.input_needed(pairs) - 1 - (FRONT + LEAD);
+            (unused + tail + DELAY + 1).div_ceil(1152 / self.frames_per_pair())
+        };
+        let fits = |pairs: usize| waiting + frames(pairs) * largest <= limit;
+        // without any input there are the first frame and those of the delay
+        let empty = self.info(false).len() + (DELAY + 1).div_ceil(1152 / self.frames_per_pair()) * largest;
+        let pairs = (1..=self.chunk + self.look).take_while(|&n| fits(n)).last()?;
+        (empty <= limit).then_some(Window { pairs, rates, reservoir })
     }
 
     /// An encoder for a part of a longer stream. The output rate must be that of the input.
@@ -2091,6 +2194,11 @@ impl Encoder {
     /// Sample rate of the output.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// Highest frequency in Hz that the stream holds: that of `Options::lowpass`, or the one chosen by the bitrate.
+    pub fn lowpass(&self) -> f32 {
+        self.shared.tables.shape.lowpass.min(self.sample_rate as f32 * 0.5)
     }
 
     /// Takes samples with a full scale of 1, one slice per channel, and appends finished frames to `out`.
@@ -2212,12 +2320,16 @@ impl Encoder {
         }
         let frames = self.stop.unwrap_or_else(|| (self.samples + DELAY as u64 + 1).div_ceil(1152));
         // frames to come, the next one included
-        let left = |e: &Self| (frames - e.origin) as usize - e.first;
+        let left = |e: &Self| frames.saturating_sub(e.origin + e.first as u64) as usize;
         let end = CENTRE + 1152 * (self.first + left(self)) + NEED;
         let more = end.saturating_sub(self.input.end());
         self.input.pcm.iter_mut().for_each(|x| x.resize(x.len() + more, 0.0));
         self.filter(before);
-        if self.skip > 0 {
+        if left(self) <= self.skip {
+            // a part that starts behind the last frame of the stream: nothing to encode
+            self.first += left(self);
+            self.skip = 0;
+        } else if self.skip > 0 {
             self.warm_up();
         }
         while left(self) > 0 {
@@ -2226,7 +2338,9 @@ impl Encoder {
         debug_assert!(self.heads.is_empty());
         let header = if self.part { Vec::new() } else { self.info(true) };
         let audio_samples = self.sizes.frames() as f64 * (1152 / self.frames_per_pair()) as f64;
-        self.stats.kbps = (self.bytes + header.len() as u64) as f64 * 8.0 * self.sample_rate as f64 / audio_samples / 1000.0;
+        if audio_samples > 0.0 {
+            self.stats.kbps = (self.bytes + header.len() as u64) as f64 * 8.0 * self.sample_rate as f64 / audio_samples / 1000.0;
+        }
         let end = Summary { header, stats: self.stats };
         self.end = Some(end.clone());
         end
@@ -2505,19 +2619,21 @@ impl Encoder {
             self.windows.push(short_one(0, need_exact[0], false, &mut scratch));
             self.windows.push(short_one(1, need_exact[1], false, &mut scratch));
         }
-        if self.threads <= 1 {
+        let threads = worthwhile(self.threads, 2 * n, 3);
+        if threads <= 1 {
             let mut scratch = PsyScratch::default();
             for i in 0..2 * n {
                 self.windows.push(short_one(i + 2, need_exact[i + 2], attacks[i + 2], &mut scratch));
             }
         } else {
-            self.windows.extend(parallel(2 * n, self.threads, |i| {
+            self.windows.extend(parallel(2 * n, threads, |i| {
                 let mut scratch = PsyScratch::default();
                 short_one(i + 2, need_exact[i + 2], attacks[i + 2], &mut scratch)
             }));
         }
         let w = &self.windows;
-        let mut granules = if self.threads <= 1 {
+        let threads = worthwhile(self.threads, 2 * n, 7);
+        let mut granules = if threads <= 1 {
             let mut scratch = PsyScratch::default();
             (0..2 * n)
                 .map(|i| {
@@ -2532,7 +2648,7 @@ impl Encoder {
                 .collect::<Vec<_>>()
                 .into_iter()
         } else {
-            parallel(2 * n, self.threads, |i| {
+            parallel(2 * n, threads, |i| {
                 let mut scratch = PsyScratch::default();
                 model.granule(
                     slice(0, i + 1, model::LONG_REACH),
@@ -2696,7 +2812,7 @@ impl Encoder {
             if !used_gpu {
                 let subbands: Vec<Vec<Subbands>> = (0..channels)
                     .map(|ch| {
-                        parallel(n_gr, self.threads, |g| {
+                        parallel(n_gr, worthwhile(self.threads, n_gr, 1), |g| {
                             let mut s = [[0.0f32; 18]; 32];
                             shared.bank.subbands(input.at(ch, BASE + (2 * f0 + g) * LINES, LINES + 480), &mut s);
                             s
@@ -2708,7 +2824,7 @@ impl Encoder {
                 } else {
                     (if self.abr_steady { 8 } else { 14 }, shared.tables.shape.refine)
                 };
-                self.ahead.extend(parallel(psy.len() * per_pair, self.threads, |frame| {
+                self.ahead.extend(parallel(psy.len() * per_pair, worthwhile(self.threads, psy.len(), 40), |frame| {
                     let (i, first) = (frame / per_pair, frame % per_pair);
                     let sb0 = &subbands[0][2 * i..2 * i + 3];
                     if channels == 2 {
@@ -2736,7 +2852,7 @@ impl Encoder {
             Mode::Abr(_) if per_pair == 2 => self.constant(160, chunk, known, &plan),
             _ => self.variable(chunk, known),
         };
-        let mut bodies = parallel(chunk, self.threads, |i| {
+        let mut bodies = parallel(chunk, worthwhile(self.threads, chunk, 1), |i| {
             let mut w = BitWriter::with_capacity(levels[i].point.bytes + 8);
             self.shared.write(&self.ahead[i], &levels[i], &mut w);
             w.bytes
@@ -2846,7 +2962,7 @@ impl Encoder {
             let price = self.shared.prices[0];
             if limited {
                 let (shared, ahead) = (&self.shared, &self.ahead);
-                return parallel(chunk, self.threads, |i| shared.level_within(&ahead[i], of_frame(shared, &ahead[i], price), true, most));
+                return parallel(chunk, worthwhile(self.threads, chunk, 25), |i| shared.level_within(&ahead[i], of_frame(shared, &ahead[i], price), true, most));
             }
             #[cfg(all(feature = "apple", target_vendor = "apple"))]
             {
@@ -2926,7 +3042,7 @@ impl Encoder {
             }
             #[cfg(not(all(feature = "apple", target_vendor = "apple")))]
             {
-                let (shared, ahead, threads) = (&self.shared, &self.ahead, self.threads);
+                let (shared, ahead, threads) = (&self.shared, &self.ahead, worthwhile(self.threads, chunk, 25));
                 return parallel(chunk, threads, |i| {
                     let short = ahead[i].blocks.iter().filter(|&&b| b == Block::Short).count();
                     let base_p = price * shared.tables.shape.vbr_short.p_pow(0.5 * short as f32);
@@ -2966,7 +3082,7 @@ impl Encoder {
             self.relax(known, level.saturating_sub(2));
             self.average.clone().unwrap()
         };
-        let (shared, ahead, threads) = (&self.shared, &self.ahead, self.threads);
+        let (shared, ahead, threads) = (&self.shared, &self.ahead, worthwhile(self.threads, chunk, 25));
         let code = |price: f32, full: bool| {
             if limited {
                 return parallel(chunk, threads, |i| shared.level_within(&ahead[i], of_frame(shared, &ahead[i], price), full, most));
@@ -3137,7 +3253,7 @@ impl Encoder {
         }
         let placeholder = || Analysis { sets: Vec::new(), blocks: [Block::Long; 2], guess: [Guess::default(); LEVELS], lowest: 0 };
         let taken: Vec<Analysis> = few.iter().map(|&i| core::mem::replace(&mut self.ahead[i], placeholder())).collect();
-        let (shared, threads) = (&self.shared, self.threads);
+        let (shared, threads) = (&self.shared, worthwhile(self.threads, few.len(), 25));
         #[cfg(feature = "std")]
         let new = if threads <= 1 || few.len() <= 1 {
             taken.into_iter().map(|a| shared.reanalyze_lowest0(a)).collect::<Vec<_>>()
@@ -3259,7 +3375,7 @@ impl Encoder {
                     } else {
                         let items: Vec<Analysis> = taken.iter_mut().map(|a| a.take().unwrap()).collect();
                         let mutex_items: Vec<_> = items.into_iter().map(std::sync::Mutex::new).collect();
-                        parallel(mutex_items.len(), threads, |k| {
+                        parallel(mutex_items.len(), worthwhile(threads, few.len(), 25), |k| {
                             let a = core::mem::replace(&mut *mutex_items[k].lock().unwrap(), placeholder());
                             shared.reanalyze_lowest0(a)
                         })
@@ -3308,7 +3424,7 @@ impl Encoder {
                 shared.levels_batch(&batch, true, threads)
             };
             #[cfg(not(all(feature = "apple", target_vendor = "apple")))]
-            let levels = parallel(new.len(), threads, |k| shared.level(&self.ahead[new[k]], shared.prices[want[new[k]]], true));
+            let levels = parallel(new.len(), worthwhile(threads, new.len(), 25), |k| shared.level(&self.ahead[new[k]], shared.prices[want[new[k]]], true));
             let mut miss = 0.0;
             for (&i, l) in new.iter().zip(levels) {
                 // correct what is expected of the other levels

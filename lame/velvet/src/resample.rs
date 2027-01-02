@@ -77,6 +77,11 @@ impl Resampler {
         (out_samples * self.down).div_ceil(self.up).max(out_samples)
     }
 
+    /// Most output samples that only the end of the input brings out.
+    pub fn tail(&self) -> usize {
+        (self.half * self.up).div_ceil(self.down) + 1
+    }
+
     /// Takes samples for a channel; `run` must follow when all channels have theirs.
     pub fn take(&mut self, channel: usize, pcm: impl Iterator<Item = f32>) {
         self.held[channel].extend(pcm);

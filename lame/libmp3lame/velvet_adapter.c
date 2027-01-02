@@ -610,14 +610,18 @@ cut_stream(lame_internal_flags * gfc)
 {
     adapter *const va = gfc->va;
     uint64_t const whole = va->samples / PAIR;
+    uint64_t const out = (va->position + va->pair_frames - 1) / va->pair_frames;
+    uint64_t next = whole > 0 ? whole - 1 : 0; /* a part looks at one pair of input behind its end */
 
-    /* a part looks at one pair of input behind its end */
-    if (va->stage != OPEN || whole < 2 || whole - 1 <= va->start)
+    /* an encoder that looks only a little ahead can have returned later ones already */
+    if (next < out)
+        next = out;
+    if (va->stage != OPEN || next <= va->start)
         return 0;
-    va->limit = (whole - 1) * va->pair_frames;
+    va->limit = next * va->pair_frames;
     if (finish(gfc, &va->encoder) < 0)
         return va->failed;
-    va->start = whole - 1;
+    va->start = next;
     va->position = va->limit;
     va->limit = 0;
     va->pure = 0;
@@ -1041,6 +1045,31 @@ choose_settings(lame_global_flags * gfp, velvet_config * c)
     return 0;
 }
 
+/* Limits what a flush has to write. That is what Velvet holds back, and also an ID3v1 tag and the end of what the
+   resampler of FLAME holds: for these a little less is left to Velvet, if the settings allow it. */
+static void
+limit_flush(lame_global_flags const *gfp, adapter * va)
+{
+    lame_internal_flags const *const gfc = gfp->internal_flags;
+    uint32_t const limit = (uint32_t) gfp->velvet_max_flush;
+    uint32_t extra = 0;
+
+    va->config.max_finish = limit;
+    if (gfp->write_id3tag_automatic && (gfc->tag_spec.flags & CHANGED_FLAG) && !(gfc->tag_spec.flags & V2_ONLY_FLAG))
+        extra += 128;
+    if (va->flame_resamples)
+        extra += MAX_FRAME;
+    if (limit > extra && extra > 0) {
+        velvet_status status;
+        velvet_encoder *e;
+        va->config.max_finish = limit - extra;
+        e = velvet_new(&va->config, &status);
+        if (e == NULL)
+            va->config.max_finish = limit;
+        velvet_free(e);
+    }
+}
+
 /* What the rest of the library reads: the getters, the statistics, the resampler and the analysis. */
 static void
 fill_session(lame_global_flags * gfp, velvet_config const *c)
@@ -1137,8 +1166,8 @@ make_encoders(lame_global_flags * gfp)
     adapter *const va = gfc->va;
     velvet_status status = VELVET_OK;
     velvet_encoder *first;
+    velvet_config config;
     int const n = gfp->flame.reset_frame;
-    int     seek;
 
     va->stage = OPEN;
     va->pure = 1;
@@ -1151,7 +1180,7 @@ make_encoders(lame_global_flags * gfp)
     }
     va->blank_size = velvet_output_size(first);
     memcpy(va->blank, velvet_output(first), va->blank_size);
-    gfc->cfg.lowpassfreq = 100 * va->blank[tag_fields(&gfc->cfg, va->blank, &seek) + 10];
+    gfc->cfg.lowpassfreq = (int) (velvet_lowpass(first) + 0.5f);
     if (n <= 0) {
         va->encoder = first;
         return 0;
@@ -1166,7 +1195,11 @@ make_encoders(lame_global_flags * gfp)
     va->pure = 0;
     va->start = (uint64_t) (n / va->pair_frames);
     va->head_end = va->start * PAIR;
-    va->head = velvet_new_part(&va->config, 0, va->head_end, &status);
+    /* This one ends long before the flush, so it needs no limit. Besides, in Velvet 0.2.0 a part with an end can lack its
+       last frames if it is made with a limit and VBR. */
+    config = va->config;
+    config.max_finish = 0;
+    va->head = velvet_new_part(&config, 0, va->head_end, &status);
     if (va->head != NULL)
         va->encoder = velvet_new_part(&va->config, va->head_end, VELVET_TO_THE_END, &status);
     return va->encoder != NULL ? 0 : refuse(gfc, velvet_error_text(status));
@@ -1198,6 +1231,7 @@ va_init_params(lame_global_flags * gfp)
     va->flame_resamples = !velvet_takes(gfp->samplerate_in) && gfc->cfg.samplerate_in != gfc->cfg.samplerate_out;
     va->joins = va->config.sample_rate == va->config.output_rate;
     va->pair_frames = gfc->cfg.version == 1 ? 1 : 2;
+    limit_flush(gfp, va);
     if (va->joins) {
         for (ch = 0; ch < 2; ch++) {
             va->history[ch] = lame_calloc(float, 2 * HISTORY);

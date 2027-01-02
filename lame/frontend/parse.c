@@ -3058,7 +3058,7 @@ parse_args_(lame_global_flags * gfp, int argc, char **argv,
     unusable_number = 0;
 
     /* this program has room for everything that the encoder holds back */
-    (void) lame_set_flame_option(gfp, "live", 0);
+    (void) lame_set_flame_option(gfp, "max_flush", 0);
     (void) lame_set_flame_option(gfp, "threads", 0);
 
     /* process args */

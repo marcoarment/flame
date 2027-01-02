@@ -76,7 +76,8 @@ typedef struct {
     int32_t mode; /* velvet_mode */
     uint32_t kbps;
     float quality;
-    uint32_t threads; /* 0: one per processor core. The output is the same for any number. */
+    uint32_t threads; /* the most to use, 0: one per processor core. Fewer work where more would not pay, as with
+                         `live`. The output is the same for any number. */
     int32_t live;     /* not 0: delay the output by about one second instead of six, at a small loss in quality */
     uint32_t output_rate; /* MPEG-1: 32000 44100 48000, MPEG-2: 16000 22050 24000, MPEG-2.5: 8000 11025 12000.
                              0 selects MPEG-1 when the requested bitrate allows it. */
@@ -87,6 +88,16 @@ typedef struct {
     uint32_t min_kbps; /* limits for the frames of VBR and ABR, ignored with CBR: bitrates as for CBR, on the two */
     uint32_t max_kbps; /* sides of the target of ABR; 0: no limit */
     uint32_t flags;    /* VELVET_NO_RESERVOIR and so on */
+    /* If not 0, velvet_finish gives at most this many bytes, whatever the length of the input and however it was pushed:
+     * for callers with a buffer of a fixed size. That counts all that did not come out of the pushes, but not
+     * velvet_header. The encoder holds back only as many frames as fit, so the output also comes sooner, at a small loss
+     * in quality. `live` still applies if it holds back less.
+     *
+     * 7200 is possible with every mode, bitrate and sample rate. A limit that is too small for the settings gives
+     * VELVET_BAD_OPTION. VBR and ABR count with frames of `max_kbps`. Where those leave too little room they are made
+     * smaller: with 7200 bytes only for VBR at 8000 Hz, to 128 kbps. Where the reservoir leaves too little room, there
+     * is none: with 7200 bytes only for CBR of 144 kbps at 8000 Hz. */
+    uint32_t max_finish;
 } velvet_config;
 
 /* VBR quality 2, all cores, automatic output rate. */
@@ -103,7 +114,12 @@ velvet_encoder *velvet_new(const velvet_config *config, velvet_status *status);
  * Push the input from VELVET_PART_BEFORE samples before `start` (or from 0 where there are fewer) to
  * VELVET_PART_AFTER samples after `end` (or as far as there is any), then call velvet_finish. The output holds only
  * the frames of the part; what comes before and after is listened to. velvet_header stays empty: see
- * velvet_part_header. The sample rate of the output must be that of the input.
+ * velvet_part_header. The sample rate of the output must be that of the input. `max_finish` holds for a part that gets
+ * all this input.
+ *
+ * A part with VELVET_TO_THE_END whose `start` turns out to be behind the last frame of the stream is no error:
+ * velvet_finish succeeds with no output. The stream ends with the frame that holds the last sample and the delay of
+ * 1633 samples, so a part that starts up to that far behind the input still has output.
  *
  * No part uses bits that another has saved, so a join costs least in a quiet passage. */
 #define VELVET_PART_STEP 1152
@@ -142,6 +158,9 @@ size_t velvet_header_size(const velvet_encoder *e);
 
 /* Sample rate of the stream. */
 uint32_t velvet_output_rate(const velvet_encoder *e);
+
+/* Highest frequency in Hz that the stream holds: `lowpass`, or the one that the encoder has chosen. */
+float velvet_lowpass(const velvet_encoder *e);
 
 void velvet_free(velvet_encoder *e); /* null is fine */
 

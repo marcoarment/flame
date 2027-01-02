@@ -35,6 +35,7 @@ const HELP: &str = "usage: velvetmp3 [options] IN [OUT.mp3]
   --lowpass HZ      highest frequency; default: by the bitrate
   --highpass HZ     remove what is below
   --min, --max KBPS limits for the frames of -V and -a: bitrates as for -b
+  --max-finish BYTES  leave at most this much output for the end of the input, e.g. 7200; also shortens the delay
   --no-reservoir    let no frame use room that others left
   --crc             a checksum in each frame
   --copyright --copy --private --emphasis none|50/15|j17   only set bits in the header";
@@ -250,6 +251,7 @@ fn run() -> Result<()> {
             "--highpass" => s.options.highpass = Some(number(value())?),
             "--min" => s.options.min_kbps = Some(number(value())?),
             "--max" => s.options.max_kbps = Some(number(value())?),
+            "--max-finish" => s.options.max_finish = Some(number(value())?),
             "--no-reservoir" => s.options.no_reservoir = true,
             "--crc" => s.options.crc = true,
             "--copyright" => s.options.copyright = true,
@@ -386,8 +388,9 @@ fn encode(input: &Path, output: &Path, o: &Options) -> Result<()> {
     let (mut pcm, mut out) = (Vec::new(), Vec::new());
     let mut frames = 0u64;
     let mut shown = start;
+    let soon = s.live || s.options.max_finish.is_some();
     loop {
-        audio.read(if s.live { 4096 } else { 1 << 18 }, &mut pcm).map_err(|e| format!("{input_name}: {e}"))?;
+        audio.read(if soon { 4096 } else { 1 << 18 }, &mut pcm).map_err(|e| format!("{input_name}: {e}"))?;
         if pcm.is_empty() {
             break;
         }
@@ -397,7 +400,7 @@ fn encode(input: &Path, output: &Path, o: &Options) -> Result<()> {
         }
         e.push_interleaved(&pcm, &mut out).map_err(|e| e.to_string())?;
         to.write(&out).map_err(fail)?;
-        if let (Output::Pipe(p), true) = (&mut to, s.live) {
+        if let (Output::Pipe(p), true) = (&mut to, soon) {
             p.flush().map_err(fail)?;
         }
         out.clear();

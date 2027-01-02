@@ -38,7 +38,8 @@ struct setup {
     int     rate_in, rate_out, channels;
     vbr_mode vbr;
     int     kbps;               /* or the quality of VBR */
-    int     tag, live;
+    int     tag;
+    int     live;               /* 0: also without a limit for the flush */
 };
 
 static const struct setup setups[] = {
@@ -97,6 +98,8 @@ make(struct setup const *c)
     assert_int_equal(lame_set_bWriteVbrTag(gf, c->tag), 0);
     assert_int_equal(lame_set_flame_option(gf, "velvet", 1), 0);
     assert_int_equal(lame_set_flame_option(gf, "live", c->live), 0);
+    if (!c->live)
+        assert_int_equal(lame_set_flame_option(gf, "max_flush", 0), 0);
     assert_int_equal(lame_set_flame_option(gf, "flush_partial", 0), 0);
     return gf;
 }
@@ -231,6 +234,82 @@ test_flush_buffer_size(LAME_UNUSED void **state)
         }
     }
     free(big);
+}
+
+/** @brief By default, buffers of the sizes that LAME documents are enough with all settings. */
+static void
+test_documented_sizes(LAME_UNUSED void **state)
+{
+    static const int rates[][2] = { /* of the input and output */
+        {32000, 0}, {44100, 0}, {48000, 0}, {16000, 16000}, {22050, 22050}, {24000, 24000}, {8000, 8000}, {11025, 11025},
+        {12000, 12000}, {48000, 44100}, {44100, 32000}, {44100, 48000}, {37800, 44100}, {50000, 32000}, {44100, 8000},
+        {7350, 8000}
+    };
+    static const vbr_mode modes[] = { vbr_off, vbr_abr, vbr_mtrh };
+    unsigned char *const big = malloc(CAP);
+    size_t  i, m, t;
+    int     k;
+
+    for (i = 0; i < sizeof rates / sizeof rates[0]; i++) {
+        int const in = rates[i][0], out = rates[i][1] ? rates[i][1] : in;
+        for (m = 0; m < 3; m++) {
+            for (k = 1; k <= 14; k++) {
+                for (t = 0; t < 4; t++) {
+                    lame_t const gf = lame_init();
+                    int const n = (int) (t * 1151 * 7 + (size_t) k * 977) + (t == 3 ? 2 * in : 0);
+                    int     at = 0, r;
+                    if (m == 2 && k > 10)
+                        continue;
+                    assert_int_equal(lame_set_errorf(gf, report_capture), 0);
+                    assert_int_equal(lame_set_in_samplerate(gf, in), 0);
+                    assert_int_equal(lame_set_out_samplerate(gf, out), 0);
+                    assert_int_equal(lame_set_VBR(gf, modes[m]), 0);
+                    assert_int_equal(lame_set_VBR_q(gf, k - 1 < 9 ? k - 1 : 9), 0);
+                    assert_int_equal(lame_set_brate(gf, lame_get_bitrate(out >= 32000, k)), 0);
+                    assert_int_equal(lame_set_VBR_mean_bitrate_kbps(gf, lame_get_bitrate(out >= 32000, k)), 0);
+                    if (t & 1) {
+                        id3tag_init(gf);
+                        id3tag_set_title(gf, "title");
+                    }
+                    assert_int_equal(lame_init_params(gf), 0);
+                    while (at < n) {
+                        int const piece = n - at < 1152 ? n - at : 1152;
+                        int const room = (int) (1.25 * piece * (out > in ? (double) out / in : 1)) + 7200;
+                        r = lame_encode_buffer(gf, left + at, right + at, piece, big, room);
+                        assert_true(r >= 0);
+                        at += piece;
+                    }
+                    /* the largest frames of MPEG-1 at 32 kHz leave no room for an ID3v1 tag, nor do some of 2.5 */
+                    r = lame_encode_flush(gf, big, 7200 + ((t & 1) && lame_get_brate(gf) >= 144 ? 128 : 0));
+                    if (r <= 0)
+                        fail_msg("%d -> %d Hz, mode %d, step %d, %d samples: %s", in, out, (int) m, k, n, report_text);
+                    lame_close(gf);
+                }
+            }
+        }
+    }
+    free(big);
+}
+
+/** @brief The limit for the flush can be changed, and one that is too small is refused. */
+static void
+test_max_flush(LAME_UNUSED void **state)
+{
+    unsigned char *const out = malloc(CAP);
+    struct setup const c = { 44100, 0, 2, vbr_off, 128, 1, 1 };
+    lame_t  gf = make(&c);
+    int     used;
+
+    assert_int_equal(lame_set_flame_option(gf, "max_flush", -1), -1);
+    assert_int_equal(lame_set_flame_option(gf, "max_flush", 500), 0);
+    assert_int_equal(lame_init_params(gf), -1);
+    assert_int_equal(lame_set_flame_option(gf, "max_flush", 4000), 0);
+    assert_int_equal(lame_init_params(gf), 0);
+    used = lame_encode_buffer(gf, left, right, 200000, out, CAP);
+    assert_true(used > 0);
+    assert_true(lame_encode_flush(gf, out, 4000) > 0);
+    lame_close(gf);
+    free(out);
 }
 
 /** @brief With "flush_partial", calls with a small buffer get everything piece by piece. */
@@ -738,6 +817,8 @@ main(void)
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_buffers_and_pieces),
         cmocka_unit_test(test_flush_buffer_size),
+        cmocka_unit_test(test_documented_sizes),
+        cmocka_unit_test(test_max_flush),
         cmocka_unit_test(test_partial_flush),
         cmocka_unit_test(test_sample_formats),
         cmocka_unit_test(test_early_close),

@@ -2681,9 +2681,9 @@ calc_mp3buffer_size_remaining( int mp3buffer_size, int mp3count)
   state still exists.
 
   \param gfp             the encoder instance.
-  \param mp3buffer       where the last MP3 data is written.
-                         \c LAME_FLAME_FLUSH_BUFFER_SIZE bytes hold all of
-                         it, 7200 do not: the encoder holds back many frames.
+  \param mp3buffer       where the last MP3 data is written. 7200 bytes hold
+                         all of it, or as many as the option "max_flush"
+                         says: see \c lame_set_flame_option().
                          If it does not fit, nothing is written and nothing is
                          lost: a second call with a larger buffer gets it.
   \param mp3buffer_size  size of \a mp3buffer in bytes. 0 means that LAME
@@ -3107,7 +3107,7 @@ lame_init_old(lame_global_flags * gfp)
 
 #ifdef HAVE_VELVET
     gfp->velvet = 1;
-    gfp->velvet_live = 1;
+    gfp->velvet_max_flush = 7200; /* what LAME has always asked callers to have room for */
     gfp->velvet_threads = 1;    /* as LAME always did: callers may run many encoders at once */
 # ifdef FLUSH_PARTIAL
     gfp->velvet_flush_partial = 1;

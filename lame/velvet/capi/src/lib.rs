@@ -21,6 +21,7 @@ pub struct Config {
     min_kbps: u32,
     max_kbps: u32,
     flags: u32,
+    max_finish: u32,
 }
 
 const OK: u32 = 0;
@@ -53,6 +54,7 @@ pub struct State {
     encoder: Option<Encoder>,
     channels: usize,
     rate: u32,
+    lowpass: f32,
     output: Vec<u8>,
     header: Vec<u8>,
     /// Samples converted to floats.
@@ -110,7 +112,7 @@ unsafe fn slice<'a, T>(p: *const T, n: Option<usize>) -> Option<&'a [T]> {
 
 #[no_mangle]
 pub extern "C" fn velvet_defaults(sample_rate: u32, channels: u32) -> Config {
-    Config { sample_rate, channels, mode: 2, kbps: 192, quality: 2.0, threads: 0, live: 0, output_rate: 0, stereo: 0, lowpass: 0.0, highpass: 0.0, min_kbps: 0, max_kbps: 0, flags: 0 }
+    Config { sample_rate, channels, mode: 2, kbps: 192, quality: 2.0, threads: 0, live: 0, output_rate: 0, stereo: 0, lowpass: 0.0, highpass: 0.0, min_kbps: 0, max_kbps: 0, flags: 0, max_finish: 0 }
 }
 
 fn settings(c: &Config) -> Result<Settings, u32> {
@@ -151,6 +153,7 @@ fn settings(c: &Config) -> Result<Settings, u32> {
         copy: flag(8),
         private: flag(16),
         emphasis,
+        max_finish: given(c.max_finish),
     };
     Ok(Settings { mode, threads, live: c.live != 0, output_rate: given(c.output_rate), options })
 }
@@ -159,7 +162,7 @@ unsafe fn make(config: *const Config, status: *mut u32, f: impl FnOnce(&Config, 
     let made = guard(Err(INTERNAL_ERROR), || {
         let c = config.as_ref().ok_or(BAD_CALL)?;
         let encoder = f(c, &settings(c)?).map_err(code)?;
-        let state = State { rate: encoder.sample_rate(), encoder: Some(encoder), channels: c.channels as usize, output: Vec::new(), header: Vec::new(), scratch: Vec::new() };
+        let state = State { rate: encoder.sample_rate(), lowpass: encoder.lowpass(), encoder: Some(encoder), channels: c.channels as usize, output: Vec::new(), header: Vec::new(), scratch: Vec::new() };
         Ok(Box::into_raw(Box::new(state)))
     });
     let (state, code) = match made {
@@ -320,6 +323,13 @@ pub unsafe extern "C" fn velvet_output_rate(e: *const State) -> u32 {
 }
 
 /// # Safety
+/// `e` must be null or come from `velvet_new`.
+#[no_mangle]
+pub unsafe extern "C" fn velvet_lowpass(e: *const State) -> f32 {
+    e.as_ref().map_or(0.0, |s| s.lowpass)
+}
+
+/// # Safety
 /// `e` must be null or come from `velvet_new`, and not be used again.
 #[no_mangle]
 pub unsafe extern "C" fn velvet_free(e: *mut State) {
@@ -339,7 +349,7 @@ pub extern "C" fn velvet_error_text(status: u32) -> *const c_char {
         BAD_CALL => b"null pointer, or a call after the end\0",
         BAD_TAG => b"a tag needs text frames, JPEG or PNG images, and at most 255 chapters and 256 MB\0",
         BAD_PART => b"parts must start and end at multiples of 1152 samples, keep the sample rate, and be joined whole\0",
-        BAD_OPTION => b"an option is unknown, or a limit of the frequencies or of the bitrate is not possible with the other settings\0",
+        BAD_OPTION => b"an option is unknown, or a limit of the frequencies, of the bitrate or of what may be left for the end is not possible with the other settings\0",
         _ => b"internal error\0",
     };
     text.as_ptr().cast()
