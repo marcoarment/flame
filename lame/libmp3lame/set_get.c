@@ -55,6 +55,7 @@
 #include "set_get.h"
 #include "obsolete_api.h"
 #include "lame_global_flags.h"
+#include "velvet_adapter.h"
 
 /*
  * input stream description
@@ -228,6 +229,7 @@ lame_set_scale(lame_global_flags * gfp, float scale)
         && scale <= MAX_INPUT_SCALE && scale >= -MAX_INPUT_SCALE) {
         /* default = 1 */
         gfp->scale = scale;
+        gfp->user_scale = scale;
         return 0;
     }
     return -1;
@@ -3338,6 +3340,27 @@ lame_set_flame_option(lame_global_flags * gfp, const char *name, double value)
     if (!is_lame_global_flags_valid(gfp) || !name)
         return -1;
     p = &gfp->flame;
+#ifdef HAVE_VELVET
+# define VELVET_SWITCH(option, field) \
+    if (!strcmp(name, option)) { \
+        if (value != 0 && value != 1) return -1; \
+        gfp->field = (int) value; \
+        return 0; \
+    }
+    VELVET_SWITCH("velvet", velvet)
+    VELVET_SWITCH("live", velvet_live)
+    VELVET_SWITCH("flush_partial", velvet_flush_partial)
+# undef VELVET_SWITCH
+    if (!strcmp(name, "threads")) {
+        if (!(value >= 0 && value <= 1024))
+            return -1;
+        gfp->velvet_threads = (int) value;
+        return 0;
+    }
+#else
+    if (!strcmp(name, "velvet"))
+        return value == 0 ? 0 : -1;
+#endif
 #define FLAME_OPT(n, type) if (!strcmp(name, #n)) { p->n = (type) value; gfp->flame_option_set.n = 1; return 0; }
     FLAME_OPT(enabled, int)
     FLAME_OPT(lookahead, int)
@@ -3740,6 +3763,10 @@ lame_get_mf_samples_to_encode(const lame_global_flags * gfp)
     if (is_lame_global_flags_valid(gfp)) {
         lame_internal_flags const *const gfc = gfp->internal_flags;
         if (is_lame_internal_flags_valid(gfc)) {
+#ifdef HAVE_VELVET
+            if (gfc->va != NULL)
+                return va_samples_to_encode(gfc);
+#endif
             return gfc->sv_enc.mf_samples_to_encode;
         }
     }
@@ -3766,6 +3793,10 @@ lame_get_size_mp3buffer(const lame_global_flags * gfp)
         lame_internal_flags const *const gfc = gfp->internal_flags;
         if (is_lame_internal_flags_valid(gfc)) {
             int     size;
+#ifdef HAVE_VELVET
+            if (gfc->va != NULL)
+                return va_queued_bytes(gfc);
+#endif
             compute_flushbits(gfc, &size);
             return size;
         }
@@ -3928,6 +3959,10 @@ lame_get_totalframes(const lame_global_flags * gfp)
             unsigned long pcm_samples_to_encode = gfp->num_samples;
             unsigned long end_padding = 0;
             int frames = 0;
+#ifdef HAVE_VELVET
+            if (gfc->va != NULL)
+                return va_total_frames(gfp);
+#endif
 
             /* compare against the documented unknown sentinel (lame.h:
                default = 2^32-1); the (0ul-1ul) test alone matches it only

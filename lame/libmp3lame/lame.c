@@ -61,6 +61,7 @@
 #include "psymodel.h"
 #include "version.h"
 #include "VbrTag.h"
+#include "velvet_adapter.h"
 #include "tables.h"
 
 
@@ -603,7 +604,12 @@ lame_init_params(lame_global_flags * gfp)
     /* lame_set_preset() writes some of the session configuration as well */
     settings = *gfp;
     config = gfc->cfg;
-    ret = init_params(gfp);
+#ifdef HAVE_VELVET
+    if (gfp->velvet)
+        ret = va_init_params(gfp);
+    else
+#endif
+        ret = init_params(gfp);
     if (ret != 0) {
         *gfp = settings;
         gfc->cfg = config;
@@ -668,7 +674,7 @@ apply_podcast_defaults(lame_global_flags *gfp, int channels)
     ENCODER_DEFAULT(hf_masking_cap_db, per_channel <= 64 ? -12 : -9);
     ENCODER_DEFAULT(msfix, 0);
     FLAME_DEFAULT(enabled, 1);
-    FLAME_DEFAULT(lookahead, LAME_FLAME_LOOKAHEAD_FRAMES);
+    FLAME_DEFAULT(lookahead, 48);
     FLAME_DEFAULT(rdoq, 1);
     FLAME_DEFAULT(sf_polish, 2);
     FLAME_DEFAULT(short_rdoq, 1);
@@ -1605,11 +1611,13 @@ lame_print_config(const lame_global_flags * gfp)
     in_samplerate = cfg->samplerate_in;
 
     MSGF(gfc, "LAME %s %s (%s)\n", get_lame_version(), get_lame_os_bitness(), get_lame_url());
+    if (gfc->va != NULL)
+        MSGF(gfc, "Encoder: Velvet MP3 (https://github.com/marcoarment/velvet-mp3)\n");
 
 #if (LAME_ALPHA_VERSION)
     MSGF(gfc, "warning: alpha versions should be used for testing only\n");
 #endif
-    {
+    if (gfc->va == NULL) {
         char    text[256];
         char    disp[VECTOR_IMPL_NAME_MAX];
 
@@ -1643,6 +1651,12 @@ lame_print_config(const lame_global_flags * gfp)
              1.e-3 * in_samplerate, 1.e-3 * out_samplerate);
     }
 
+    if (gfc->va != NULL) {
+        if (cfg->highpassfreq > 0)
+            MSGF(gfc, "Highpass filter: %d Hz\n", cfg->highpassfreq);
+        MSGF(gfc, "Lowpass filter: %d Hz\n", cfg->lowpassfreq);
+        return;
+    }
     if (cfg->highpass2 > 0.)
         MSGF(gfc,
              "Using polyphase highpass filter, transition band: %5.0f Hz - %5.0f Hz\n",
@@ -1785,6 +1799,10 @@ print_internals_misc(const lame_global_flags * gfp, lame_internal_flags const *g
     MSGF(gfc, "\tscaling: %g\n", gfp->scale);
     MSGF(gfc, "\tch0 (left) scaling: %g\n", gfp->scale_left);
     MSGF(gfc, "\tch1 (right) scaling: %g\n", gfp->scale_right);
+    if (gfc->va != NULL) {
+        MSGF(gfc, "\t...\n");
+        return;
+    }
     MSGF(gfc, "\thuffman search: %s\n", huffman_search_name(gfc->cfg.use_best_huffman));
     MSGF(gfc, "\texperimental Y=%d\n", gfp->experimentalY);
     MSGF(gfc, "\t...\n");
@@ -1880,12 +1898,15 @@ lame_print_internals(const lame_global_flags * gfp)
     gfc = gfp->internal_flags;
     print_internals_misc(gfp, gfc);
     print_internals_stream_format(gfc);
-    print_internals_psychoacoustic(gfc);
+    if (gfc->va != NULL)
+        MSGF(gfc, "\nThe Velvet MP3 encoder uses none of the psychoacoustic settings.\n");
+    else
+        print_internals_psychoacoustic(gfc);
     MSGF(gfc, "\n");
 }
 
 
-static void
+void
 save_gain_values(lame_internal_flags * gfc)
 {
     SessionConfig_t const *const cfg = &gfc->cfg;
@@ -2164,7 +2185,8 @@ lame_copy_inbuffer(lame_internal_flags* gfc,
                    pcm_layout_t const *layout)
 {
     int const stride = layout->stride;
-    FLOAT const s = layout->to_16bit;
+    /* Velvet takes the full range of a float as 1, and so 32768 here */
+    FLOAT const s = gfc->va != NULL && layout->to_16bit == 32767.0f ? 32768.0f : layout->to_16bit;
     SessionConfig_t const *const cfg = &gfc->cfg;
     EncStateVar_t *const esv = &gfc->sv_enc;
     sample_t* ib0 = esv->in_buffer_0;
@@ -2301,6 +2323,10 @@ lame_encode_buffer_template(lame_global_flags * gfp,
     if (rc != 0)
         return LAME_BADINPUTDATA;
 
+#ifdef HAVE_VELVET
+    if (gfc->va != NULL)
+        return va_encode(gfc, nsamples, mp3buf, mp3buf_size);
+#endif
     return lame_encode_buffer_sample_t(gfc, nsamples, mp3buf, mp3buf_size);
 }
 
@@ -2525,11 +2551,8 @@ lame_encode_buffer_interleaved_int(lame_t gfp,
   (\c lame_set_nogap_total(), \c lame_set_nogap_currentindex()).
 
   \param gfp             the encoder instance.
-  \param mp3buffer       where the remaining MP3 data is written. At least
-                         7200 bytes, which holds everything this can write.
-                         The frames that FLAME's lookahead still holds are
-                         not among them: they are written by the calls that
-                         encode the next file, or by \c lame_encode_flush().
+  \param mp3buffer       where the remaining MP3 data is written. As large as
+                         for \c lame_encode_flush().
   \param mp3buffer_size  size of \a mp3buffer in bytes. 0 means that LAME
                          does not check the size.
   \return the number of bytes written to \a mp3buffer, which can be 0. A
@@ -2542,6 +2565,10 @@ lame_encode_flush_nogap(lame_global_flags * gfp, unsigned char *mp3buffer, int m
     if (is_lame_global_flags_valid(gfp)) {
         lame_internal_flags *const gfc = gfp->internal_flags;
         if (is_lame_internal_flags_valid(gfc)) {
+#ifdef HAVE_VELVET
+            if (gfc->va != NULL)
+                return va_flush_nogap(gfp, mp3buffer, mp3buffer_size);
+#endif
             flush_bitstream(gfc);
             /* if user specifed buffer size = 0, dont check size */
             if (mp3buffer_size == 0)
@@ -2590,6 +2617,10 @@ lame_init_bitstream(lame_global_flags * gfp)
 
             gfc->ov_rpg.PeakSample = 0.0;
 
+#ifdef HAVE_VELVET
+            if (gfc->va != NULL)
+                return va_start_file(gfc) < 0 ? -3 : 0;
+#endif
             /* Write initial VBR Header to bitstream and init VBR data */
             if (gfc->cfg.write_lame_tag)
                 (void) InitVbrTag(gfp);
@@ -2643,11 +2674,11 @@ calc_mp3buffer_size_remaining( int mp3buffer_size, int mp3count)
   state still exists.
 
   \param gfp             the encoder instance.
-  \param mp3buffer       where the last MP3 data is written. At least 7200
-                         bytes, and with FLAME (CBR at 44.1 or 48 kHz, see
-                         \c lame_set_flame_option()) one frame more for each
-                         frame of its lookahead, which this call writes too:
-                         \c LAME_FLAME_FLUSH_BUFFER_SIZE holds them all.
+  \param mp3buffer       where the last MP3 data is written.
+                         \c LAME_FLAME_FLUSH_BUFFER_SIZE bytes hold all of
+                         it, 7200 do not: the encoder holds back many frames.
+                         If it does not fit, nothing is written and nothing is
+                         lost: a second call with a larger buffer gets it.
   \param mp3buffer_size  size of \a mp3buffer in bytes. 0 means that LAME
                          does not check the size.
   \return the number of bytes written to \a mp3buffer, which can be 0. A
@@ -2679,6 +2710,10 @@ lame_encode_flush(lame_global_flags * gfp, unsigned char *mp3buffer, int mp3buff
     if (!is_lame_internal_flags_valid(gfc)) {
         return -3;
     }
+#ifdef HAVE_VELVET
+    if (gfc->va != NULL)
+        return va_flush(gfp, mp3buffer, mp3buffer_size);
+#endif
     cfg = &gfc->cfg;
     esv = &gfc->sv_enc;
     
@@ -3063,7 +3098,16 @@ lame_init_old(lame_global_flags * gfp)
     gfp->flame.scfsi = 0;
     gfp->noise_shaping_amp = -1;
 
+#ifdef HAVE_VELVET
+    gfp->velvet = 1;
+    gfp->velvet_live = 1;
+# ifdef FLUSH_PARTIAL
+    gfp->velvet_flush_partial = 1;
+# endif
+#endif
+
     gfp->scale = 1;
+    gfp->user_scale = 1;
     gfp->scale_left = 1;
     gfp->scale_right = 1;
 

@@ -27,6 +27,8 @@ EXTRA_DIST = \
 	lame.bat \
 	testcase.mp3 \
 	testcase.wav \
+	velvet \
+	velvet-object.sh \
 	maintainer/abicheck.sh \
 	maintainer/analyze-msvc.ps1 \
 	maintainer/analyze/baseline.txt \

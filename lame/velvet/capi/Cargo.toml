@@ -1,0 +1,19 @@
+[package]
+name = "velvetmp3-c"
+version = "0.1.2"
+edition = "2021"
+rust-version = "1.82"
+license = "CC0-1.0 OR 0BSD"
+description = "C interface for Velvet MP3"
+
+[lib]
+name = "velvetmp3"
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+encoder = { package = "velvetmp3", path = ".." }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

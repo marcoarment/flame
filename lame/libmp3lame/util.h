@@ -599,6 +599,7 @@ extern  "C" {
 #  define  LAME_ID   0xFFF88E3B
         unsigned long class_id;
 
+        struct velvet_adapter *va; /* the Velvet encoder; null if LAME's own encodes */
         void   *flame;       /* FLAME lookahead state */
         int     flame_skip_output; /* the frame just analysed is not written yet */
         const III_psy_ratio (*flame_masking_ms)[2]; /* M/S masking for near-mono lock / RDO */
@@ -729,6 +730,7 @@ put_be32(unsigned char *bytes, uint32_t value)
     extern ieee754_float32_t fast_log2(ieee754_float32_t x);
 
     int     isResamplingNecessary(SessionConfig_t const* cfg);
+    void    save_gain_values(lame_internal_flags * gfc);
 
     int     fill_buffer(lame_internal_flags * gfc,
                         sample_t *const mfbuf[2],

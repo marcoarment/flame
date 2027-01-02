@@ -367,6 +367,9 @@ mp3x_session_install(Mp3xSession *s,
         return FALSE;
     }
 
+    /* FLAME: the analysis shows the inside of LAME's own encoder */
+    (void) lame_set_flame_option(s->gf, "velvet", 0);
+
     /* Standard reporting hooks so LAME's diagnostics reach the frontend. */
     frontend_attach_reporting(s->gf);
 
@@ -460,6 +463,9 @@ mp3x_session_open_cli_initial(Mp3xSession *s, Mp3xDriver *d,
                     "mp3x: lame_init() failed; out of memory");
         return MP3X_CLI_OPEN_ERROR;
     }
+    /* FLAME: the analysis shows the inside of LAME's own encoder */
+    (void) lame_set_flame_option(s->gf, "velvet", 0);
+
     frontend_attach_reporting(s->gf);
 
     /* parse_args runs against the FULL original argv. It sets Cat-1

@@ -647,9 +647,33 @@ int CDECL lame_get_cbr_keep_bit_budget(const lame_global_flags *);
 int CDECL lame_set_noise_shaping_amp(lame_global_flags *, int);
 int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
 /*
- * FLAME: rate-distortion optimized CBR quantization with lookahead.
- * Options are set by name, before lame_init_params(). Returns 0, or -1 if
- * the name is not known. MPEG-1 sample rates and CBR only; ignored otherwise.
+ * FLAME: options that are set by name, before lame_init_params(). Returns 0,
+ * or -1 if the name is not known or the value is not possible.
+ *
+ * The encoder:
+ *   "velvet"      1 = Velvet MP3 encodes (default), 0 = LAME's own encoder as
+ *                 FLAME had it before, for comparisons only. 1 gets -1 if the
+ *                 library was built without Velvet.
+ *   "live"        1 = hold back about one second of output (default), 0 = about
+ *                 six, for a slightly better sound. What is held back comes
+ *                 out of lame_encode_flush(), which then needs a larger buffer.
+ *   "threads"     processor cores to use; 0 = all (default). The output is the
+ *                 same for any number.
+ *   "flush_partial" what a flush does if its buffer is too small for everything:
+ *                 0 = it returns -1 and writes nothing, and a second call with
+ *                 a larger buffer gets everything (default, unless the library
+ *                 was configured with --enable-partial-flush); 1 = it returns
+ *                 what fits, and the next calls return the rest, until one
+ *                 returns 0. Can be set at any time.
+ *   "reset_frame" the frame with this index (0 = off) starts with an empty
+ *                 bit reservoir, so the stream can be cut in front of it. It
+ *                 needs an output at the sample rate of the input, and an even
+ *                 number below 32 kHz.
+ *
+ * All other options belong to LAME's own encoder. Velvet ignores them, as it
+ * does the settings of the psychoacoustic model and of the quantization.
+ * Rate-distortion optimized CBR quantization with lookahead; MPEG-1 sample
+ * rates and CBR only, ignored otherwise:
  *   "enabled"     1 = on (default for CBR at 44.1/48 kHz up to 160 kbps/ch;
  *                 0 = disable FLAME and use stock LAME CBR). The rate is that
  *                 of the output. When none is set, input above 48 kHz is
@@ -692,14 +716,13 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *                 (default 0: decoders that resume mid-stream can misapply them)
  *   "mixed_blocks" 1 = MPEG-1 short blocks with long-window low subbands (default 0:
  *                 Chrome's decoder renders them as full-scale bursts)
- *   "reset_frame" the frame with this index (0 = off) starts with an empty
- *                 bit reservoir, so the stream can be cut in front of it
  *   "verbose"
  */
-#define LAME_FLAME_LOOKAHEAD_FRAMES 48
-/* A buffer of this size holds all that lame_encode_flush() can write at the standard bitrates
- * with the default lookahead: its 7200 bytes and a frame of the largest size (320 kbit/s at
- * 32 kHz) for each frame of lookahead. */
+/* The most frames that the encoder holds back: 192 that it decides on together, and 32 more that it
+ * looks at. With "live" they are 36. */
+#define LAME_FLAME_LOOKAHEAD_FRAMES 224
+/* A buffer of this size holds all that lame_encode_flush() can write: 7200 bytes, and a frame of the
+ * largest size (320 kbit/s at 32 kHz) for each frame that is held back. */
 #define LAME_FLAME_FLUSH_BUFFER_SIZE (7200 + LAME_FLAME_LOOKAHEAD_FRAMES * 1441)
 int CDECL lame_set_flame_option(lame_global_flags *, const char *name, double value);
 int CDECL lame_set_short_threshold_lrm(lame_global_flags *, float);
@@ -901,8 +924,11 @@ void CDECL lame_print_internals( const lame_global_flags *gfp);
  *
  *     mp3buf_size in bytes = 1.25 * nsamples * max(1, out_rate / in_rate) + 7200
  *
- * The first call after lame_init_params() also returns the ID3v2 tag, when one
- * is written automatically: add its size (lame_get_id3v2_tag()) for that call.
+ * The encoder returns its frames in bursts. What does not fit into @p mp3buf
+ * waits for the next call, so a smaller buffer is no error. That goes for the
+ * ID3v2 tag at the start, too. LAME's own encoder (see lame_set_flame_option())
+ * returns -1 instead: for that one, add the size of the tag
+ * (lame_get_id3v2_tag()) for the first call.
  * The formula does not apply to free format, because free format allows
  * higher bitrates. For any settings, including free format,
  * lame_get_maximum_number_of_samples() returns how many samples fit into a
@@ -918,12 +944,13 @@ void CDECL lame_print_internals( const lame_global_flags *gfp);
  * @param nsamples     number of samples per channel.
  * @param mp3buf       receives the encoded MP3 stream.
  * @param mp3buf_size  size of @p mp3buf in bytes. If it is 0, LAME does not
- *                     check whether @p mp3buf is large enough.
+ *                     check whether @p mp3buf is large enough: it has to have
+ *                     the size of the formula.
  * @return The number of bytes written to @p mp3buf. This is 0 while the
  *         encoder is still collecting samples for a full frame. A negative
  *         value means failure:
- *         @li -1 @p mp3buf was too small, or NULL while there were bytes to
- *             write.
+ *         @li -1 @p mp3buf_size was negative or @p mp3buf NULL while there
+ *             were bytes to write. With LAME's own encoder also: too small.
  *         @li -2 malloc() problem.
  *         @li -3 lame_init_params() not called.
  *         @li -4 a problem in the psychoacoustic model.
@@ -1114,14 +1141,16 @@ int CDECL lame_encode_buffer_interleaved_int(
  * REQUIRED:
  * lame_encode_flush encodes the PCM samples still in the internal buffers,
  * pads the last frame with zeros, and returns the last MP3 frames.
- * 'mp3buf' should be at least 7200 bytes long
- * to hold all possible emitted data at the standard bitrates. With FLAME
- * (CBR at 44.1 or 48 kHz, see lame_set_flame_option) the frames of its
- * lookahead are written by this call as well: add a frame for each of them
- * (LAME_FLAME_LOOKAHEAD_FRAMES unless the "lookahead" option was set), or
- * use LAME_FLAME_FLUSH_BUFFER_SIZE. A smaller buffer gets -1 and loses the
- * end of the stream. For free
- * format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
+ * 'mp3buf' should be LAME_FLAME_FLUSH_BUFFER_SIZE bytes long, which always
+ * holds everything. LAME's 7200 bytes are not enough: the encoder holds back
+ * up to 36 frames, and up to 224 without the option "live" (see
+ * lame_set_flame_option). A frame has 418 bytes at 128 kbit/s and 44.1 kHz.
+ * If the buffer is too small, the call writes nothing and returns -1. Nothing
+ * is lost: call it again with a larger one. With the option "flush_partial"
+ * it returns what fits instead, and the next calls return the rest, until one
+ * returns 0.
+ * With a size of 0 the call writes everything without a check.
+ * For LAME's own encoder and free format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
  * and 128 more when an ID3v1 tag is written; a frame is
  * 144000 * kbps / samplerate + 1 bytes for MPEG-1 and
  * 72000 * kbps / samplerate + 1 bytes for MPEG-2 and 2.5, samplerate
@@ -1145,14 +1174,13 @@ int CDECL lame_encode_flush(
  * buffers.  It pads the last frame with ancillary data, so that it is a
  * complete MP3 frame.
  *
- * 'mp3buf' should be at least 7200 bytes long
- * to hold all possible emitted data at the standard bitrates. For free
- * format it should hold 8 frames at the chosen bitrate plus 2048 bytes,
- * counted as for lame_encode_flush().
+ * 'mp3buf' should be as large as for lame_encode_flush(), and a buffer that
+ * is too small has the same effect.
  *
- * With FLAME, the frames that its lookahead still holds are not written by
- * this call. They come out of the calls that encode the next file, or of
- * lame_encode_flush().
+ * The file ends one or two frames before the end of the samples passed so
+ * far. The next file, or lame_encode_flush(), starts with the samples that
+ * are left. If the encoder resamples, this is not possible: the file then
+ * ends with all its samples and a padded frame, and the next one starts anew.
  *
  * After this call, the MP3 data written so far is complete.  You can
  * continue to encode new PCM samples and write the MP3 data to a different

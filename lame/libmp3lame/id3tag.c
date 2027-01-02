@@ -69,6 +69,7 @@ char   *strchr(), *strrchr();
 #include "util.h"
 #include "obsolete_api.h"
 #include "bitstream.h"
+#include "velvet_adapter.h"
 
 
 /** \internal \brief The result of a tag setter when memory runs out. */
@@ -2484,6 +2485,22 @@ lame_get_id3v2_tag(lame_t gfp, unsigned char *buffer, size_t size)
     return 0;
 }
 
+/* Puts a tag into the stream that the caller gets. */
+static void
+put_tag(lame_internal_flags * gfc, unsigned char const *tag, size_t size)
+{
+    size_t  i;
+#ifdef HAVE_VELVET
+    if (gfc->va != NULL) {
+        (void) va_put(gfc, tag, size);
+        return;
+    }
+#endif
+    for (i = 0; i < size; ++i) {
+        add_dummy_byte(gfc, tag[i], 1);
+    }
+}
+
 int
 id3tag_write_v2(lame_t gfp)
 {
@@ -2511,11 +2528,8 @@ id3tag_write_v2(lame_t gfp)
             return -1;
         }
         else {
-            size_t  i;
             /* write tag directly into bitstream at current position */
-            for (i = 0; i < tag_size; ++i) {
-                add_dummy_byte(gfc, tag[i], 1);
-            }
+            put_tag(gfc, tag, tag_size);
         }
         free(tag);
         return (int) tag_size; /* ok, tag should not exceed 2GB */
@@ -2606,7 +2620,7 @@ int
 id3tag_write_v1(lame_t gfp)
 {
     lame_internal_flags* gfc = 0;
-    size_t  i, n, m;
+    size_t  n, m;
     unsigned char tag[128];
 
     if (is_lame_internal_flags_null(gfp)) {
@@ -2620,8 +2634,6 @@ id3tag_write_v1(lame_t gfp)
         return 0;
     }
     /* write tag directly into bitstream at current position */
-    for (i = 0; i < n; ++i) {
-        add_dummy_byte(gfc, tag[i], 1);
-    }
+    put_tag(gfc, tag, n);
     return (int) n;     /* ok, tag has fixed size of 128 bytes, well below 2GB */
 }

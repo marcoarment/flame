@@ -38,6 +38,7 @@
 #include "util.h"
 #include "bitstream.h"
 #include "VbrTag.h"
+#include "velvet_adapter.h"
 #include "lame_global_flags.h"
 #include "tables.h"
 
@@ -697,6 +698,11 @@ lame_get_lametag_frame(lame_global_flags const *gfp, unsigned char *buffer, size
     if (!is_lame_internal_flags_valid(gfc)) {
         return 0;
     }
+#ifdef HAVE_VELVET
+    if (gfc->va != NULL) {
+        return va_tag_frame(gfp, buffer, size);
+    }
+#endif
     cfg = &gfc->cfg;
     if (cfg->write_lame_tag == 0) {
         return 0;
@@ -835,7 +841,7 @@ PutVbrTag(lame_global_flags const *gfp, FILE * fpStream)
     size_t  nbytes;
     uint8_t buffer[MAXFRAMESIZE];
 
-    if (gfc->VBR_seek_table.pos <= 0)
+    if (gfc->VBR_seek_table.pos <= 0 && gfc->va == NULL)
         return -1;
 
     /* Seek to end of file */

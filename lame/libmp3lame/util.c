@@ -38,6 +38,8 @@
 #include "util.h"
 #include "tables.h"
 
+#include "velvet_adapter.h"
+
 #define PRECOMPUTE
 #if defined(__FreeBSD__) && !defined(__alpha__)
 # include <machine/floatingpoint.h>
@@ -154,6 +156,9 @@ void
 free_init_state(lame_internal_flags * const gfc)
 {
     free_global_data(gfc);
+#ifdef HAVE_VELVET
+    va_free(gfc);
+#endif
     gfc->iteration_init_init = 0;
     if (gfc->bs.buf != NULL) {
         free(gfc->bs.buf);
@@ -176,6 +181,9 @@ freegfc(lame_internal_flags * const gfc)
     if (gfc == 0) return;
 
     flame_free(gfc);
+#ifdef HAVE_VELVET
+    va_free(gfc);
+#endif
 
     for (i = 0; i <= 2 * BPC; i++)
         if (gfc->sv_enc.blackfilt[i] != NULL) {

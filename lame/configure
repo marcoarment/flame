@@ -725,6 +725,12 @@ EGREP
 GREP
 SED
 LIBTOOL
+WITH_VELVET_FALSE
+WITH_VELVET_TRUE
+VELVET_LIB
+OBJCOPY
+VELVET_TARGET
+CARGO
 GIT
 SVNVERSION
 DOT
@@ -838,6 +844,8 @@ enable_dependency_tracking
 enable_silent_rules
 enable_maintainer_mode
 with_dot
+with_velvet
+enable_partial_flush
 enable_shared
 enable_static
 enable_pic
@@ -882,6 +890,8 @@ CPPFLAGS
 PKG_CONFIG
 PKG_CONFIG_PATH
 PKG_CONFIG_LIBDIR
+CARGO
+VELVET_TARGET
 LT_SYS_LIBRARY_PATH
 GTK_CFLAGS
 GTK_LIBS
@@ -1528,6 +1538,9 @@ Optional Features:
   --enable-maintainer-mode
                           enable make rules and dependencies not useful (and
                           sometimes confusing) to the casual installer
+  --enable-partial-flush  let lame_encode_flush return as much as fits, and
+                          the rest when it is called again, instead of an
+                          error, if the buffer is too small (default: no)
   --enable-shared[=PKGS]  build shared libraries [default=yes]
   --enable-static[=PKGS]  build static libraries [default=yes]
   --enable-pic[=PKGS]     try to use only PIC/non-PIC objects [default=use
@@ -1573,6 +1586,10 @@ Optional Packages:
   --without-PACKAGE       do not use PACKAGE (same as --with-PACKAGE=no)
   --with-dot=PATH         path to Graphviz's dot tool, used by Doxygen for
                           diagrams (default: autodetect on PATH)
+  --with-velvet[=FILE]    encode with Velvet MP3, built from velvet/ with
+                          cargo, or from FILE, a libvelvetmp3.a for the host
+                          (default: yes, with cargo)
+  --without-velvet        contain only the encoder that FLAME made from LAME's
   --with-gnu-ld           assume the C compiler uses GNU ld [default=no]
   --with-sysroot[=DIR]    Search for dependent libraries within DIR (or the
                           compiler's sysroot if not specified).
@@ -1597,6 +1614,10 @@ Some influential environment variables:
               directories to add to pkg-config's search path
   PKG_CONFIG_LIBDIR
               path overriding pkg-config's built-in search path
+  CARGO       the cargo program of a Rust toolchain, 1.82 or later
+  VELVET_TARGET
+              the target that cargo builds Velvet MP3 for, if it does not
+              follow from --host
   LT_SYS_LIBRARY_PATH
               User-defined run-time library search path.
   GTK_CFLAGS  C compiler flags for GTK, overriding pkg-config
@@ -5887,6 +5908,552 @@ if test "$ac_res" != no
 then :
   test "$ac_res" = "none required" || LIBS="$ac_res $LIBS"
 
+fi
+
+
+
+# Check whether --with-velvet was given.
+if test ${with_velvet+y}
+then :
+  withval=$with_velvet;
+else case e in #(
+  e) with_velvet=yes ;;
+esac
+fi
+
+
+
+# Check whether --enable-partial-flush was given.
+if test ${enable_partial_flush+y}
+then :
+  enableval=$enable_partial_flush;
+else case e in #(
+  e) enable_partial_flush=no ;;
+esac
+fi
+
+VELVET_LIB=
+case $with_velvet in #(
+  no) :
+     ;; #(
+  yes) :
+
+    if test -n "$ac_tool_prefix"; then
+  # Extract the first word of "${ac_tool_prefix}objcopy", so it can be a program name with args.
+set dummy ${ac_tool_prefix}objcopy; ac_word=$2
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_OBJCOPY+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$OBJCOPY"; then
+  ac_cv_prog_OBJCOPY="$OBJCOPY" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_OBJCOPY="${ac_tool_prefix}objcopy"
+    printf '%s\n' "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+fi ;;
+esac
+fi
+OBJCOPY=$ac_cv_prog_OBJCOPY
+if test -n "$OBJCOPY"; then
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $OBJCOPY" >&5
+printf '%s\n' "$OBJCOPY" >&6; }
+else
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+fi
+
+
+fi
+if test -z "$ac_cv_prog_OBJCOPY"; then
+  ac_ct_OBJCOPY=$OBJCOPY
+  # Extract the first word of "objcopy", so it can be a program name with args.
+set dummy objcopy; ac_word=$2
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_ac_ct_OBJCOPY+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$ac_ct_OBJCOPY"; then
+  ac_cv_prog_ac_ct_OBJCOPY="$ac_ct_OBJCOPY" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_ac_ct_OBJCOPY="objcopy"
+    printf '%s\n' "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+fi ;;
+esac
+fi
+ac_ct_OBJCOPY=$ac_cv_prog_ac_ct_OBJCOPY
+if test -n "$ac_ct_OBJCOPY"; then
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_ct_OBJCOPY" >&5
+printf '%s\n' "$ac_ct_OBJCOPY" >&6; }
+else
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+fi
+
+  if test "x$ac_ct_OBJCOPY" = x; then
+    OBJCOPY="objcopy"
+  else
+    case $cross_compiling:$ac_tool_warned in
+yes:)
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: WARNING: using cross tools not prefixed with host triplet" >&5
+printf '%s\n' "$as_me: WARNING: using cross tools not prefixed with host triplet" >&2;}
+ac_tool_warned=yes ;;
+esac
+    OBJCOPY=$ac_ct_OBJCOPY
+  fi
+else
+  OBJCOPY="$ac_cv_prog_OBJCOPY"
+fi
+
+    # Extract the first word of "cargo", so it can be a program name with args.
+set dummy cargo; ac_word=$2
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_path_CARGO+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) case $CARGO in
+  [\\/]* | ?:[\\/]*)
+  ac_cv_path_CARGO="$CARGO" # Let the user override the test with a path.
+  ;;
+  *)
+  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_path_CARGO="$as_dir$ac_word$ac_exec_ext"
+    printf '%s\n' "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+  ;;
+esac ;;
+esac
+fi
+CARGO=$ac_cv_path_CARGO
+if test -n "$CARGO"; then
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $CARGO" >&5
+printf '%s\n' "$CARGO" >&6; }
+else
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+fi
+
+
+    if test -z "$CARGO"
+then :
+  as_fn_error $? "FLAME's encoder, Velvet MP3, needs a Rust toolchain (https://rustup.rs) to be built. Install one, give a finished library with --with-velvet=/path/to/libvelvetmp3.a, or build only the old encoder with --without-velvet." "$LINENO" 5
+fi
+    if test -z "$VELVET_TARGET"
+then :
+  case $host in #(
+  aarch64-apple-darwin* | arm64-apple-darwin*) :
+    VELVET_TARGET=aarch64-apple-darwin ;; #(
+  x86_64-apple-darwin*) :
+    VELVET_TARGET=x86_64-apple-darwin ;; #(
+  *) :
+    if test "x$cross_compiling" = xyes
+then :
+  case $host in #(
+  x86_64-*-linux-gnu) :
+    VELVET_TARGET=x86_64-unknown-linux-gnu ;; #(
+  aarch64-*-linux-gnu) :
+    VELVET_TARGET=aarch64-unknown-linux-gnu ;; #(
+  x86_64-*-mingw*) :
+    VELVET_TARGET=x86_64-pc-windows-gnu ;; #(
+  *) :
+    as_fn_error $? "set VELVET_TARGET to the name that Rust has for $host" "$LINENO" 5 ;;
+esac
+fi ;;
+esac
+fi ;; #(
+  *) :
+
+    if test -n "$ac_tool_prefix"; then
+  # Extract the first word of "${ac_tool_prefix}objcopy", so it can be a program name with args.
+set dummy ${ac_tool_prefix}objcopy; ac_word=$2
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_OBJCOPY+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$OBJCOPY"; then
+  ac_cv_prog_OBJCOPY="$OBJCOPY" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_OBJCOPY="${ac_tool_prefix}objcopy"
+    printf '%s\n' "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+fi ;;
+esac
+fi
+OBJCOPY=$ac_cv_prog_OBJCOPY
+if test -n "$OBJCOPY"; then
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $OBJCOPY" >&5
+printf '%s\n' "$OBJCOPY" >&6; }
+else
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+fi
+
+
+fi
+if test -z "$ac_cv_prog_OBJCOPY"; then
+  ac_ct_OBJCOPY=$OBJCOPY
+  # Extract the first word of "objcopy", so it can be a program name with args.
+set dummy objcopy; ac_word=$2
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_ac_ct_OBJCOPY+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$ac_ct_OBJCOPY"; then
+  ac_cv_prog_ac_ct_OBJCOPY="$ac_ct_OBJCOPY" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_ac_ct_OBJCOPY="objcopy"
+    printf '%s\n' "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+fi ;;
+esac
+fi
+ac_ct_OBJCOPY=$ac_cv_prog_ac_ct_OBJCOPY
+if test -n "$ac_ct_OBJCOPY"; then
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_ct_OBJCOPY" >&5
+printf '%s\n' "$ac_ct_OBJCOPY" >&6; }
+else
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+fi
+
+  if test "x$ac_ct_OBJCOPY" = x; then
+    OBJCOPY="objcopy"
+  else
+    case $cross_compiling:$ac_tool_warned in
+yes:)
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: WARNING: using cross tools not prefixed with host triplet" >&5
+printf '%s\n' "$as_me: WARNING: using cross tools not prefixed with host triplet" >&2;}
+ac_tool_warned=yes ;;
+esac
+    OBJCOPY=$ac_ct_OBJCOPY
+  fi
+else
+  OBJCOPY="$ac_cv_prog_OBJCOPY"
+fi
+
+    case $with_velvet in #(
+  /*) :
+    VELVET_LIB=$with_velvet ;; #(
+  *) :
+    VELVET_LIB=`pwd`/$with_velvet ;;
+esac
+    if test ! -f "$VELVET_LIB"
+then :
+  as_fn_error $? "there is no $VELVET_LIB" "$LINENO" 5
+fi ;;
+esac
+if test "x$with_velvet" != xno
+then :
+
+
+printf '%s\n' "#define HAVE_VELVET 1" >>confdefs.h
+
+  if test "x$enable_partial_flush" = xyes
+then :
+
+printf '%s\n' "#define FLUSH_PARTIAL 1" >>confdefs.h
+
+fi
+    { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for library containing pthread_create" >&5
+printf %s "checking for library containing pthread_create... " >&6; }
+if test ${ac_cv_search_pthread_create+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_func_search_save_LIBS=$LIBS
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.
+   The 'extern "C"' is for builds by C++ compilers;
+   although this is not generally supported in C code supporting it here
+   has little cost and some practical benefit (sr 110532).  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char pthread_create (void);
+int
+main (void)
+{
+return pthread_create ();
+  ;
+  return 0;
+}
+_ACEOF
+for ac_lib in '' pthread
+do
+  if test -z "$ac_lib"; then
+    ac_res="none required"
+  else
+    ac_res=-l$ac_lib
+    LIBS="-l$ac_lib  $ac_func_search_save_LIBS"
+  fi
+  if ac_fn_c_try_link "$LINENO"
+then :
+  ac_cv_search_pthread_create=$ac_res
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext
+  if test ${ac_cv_search_pthread_create+y}
+then :
+  break
+fi
+done
+if test ${ac_cv_search_pthread_create+y}
+then :
+
+else case e in #(
+  e) ac_cv_search_pthread_create=no ;;
+esac
+fi
+rm conftest.$ac_ext
+LIBS=$ac_func_search_save_LIBS ;;
+esac
+fi
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_cv_search_pthread_create" >&5
+printf '%s\n' "$ac_cv_search_pthread_create" >&6; }
+ac_res=$ac_cv_search_pthread_create
+if test "$ac_res" != no
+then :
+  test "$ac_res" = "none required" || LIBS="$ac_res $LIBS"
+
+fi
+
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for library containing dladdr" >&5
+printf %s "checking for library containing dladdr... " >&6; }
+if test ${ac_cv_search_dladdr+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_func_search_save_LIBS=$LIBS
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.
+   The 'extern "C"' is for builds by C++ compilers;
+   although this is not generally supported in C code supporting it here
+   has little cost and some practical benefit (sr 110532).  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char dladdr (void);
+int
+main (void)
+{
+return dladdr ();
+  ;
+  return 0;
+}
+_ACEOF
+for ac_lib in '' dl
+do
+  if test -z "$ac_lib"; then
+    ac_res="none required"
+  else
+    ac_res=-l$ac_lib
+    LIBS="-l$ac_lib  $ac_func_search_save_LIBS"
+  fi
+  if ac_fn_c_try_link "$LINENO"
+then :
+  ac_cv_search_dladdr=$ac_res
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext
+  if test ${ac_cv_search_dladdr+y}
+then :
+  break
+fi
+done
+if test ${ac_cv_search_dladdr+y}
+then :
+
+else case e in #(
+  e) ac_cv_search_dladdr=no ;;
+esac
+fi
+rm conftest.$ac_ext
+LIBS=$ac_func_search_save_LIBS ;;
+esac
+fi
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_cv_search_dladdr" >&5
+printf '%s\n' "$ac_cv_search_dladdr" >&6; }
+ac_res=$ac_cv_search_dladdr
+if test "$ac_res" != no
+then :
+  test "$ac_res" = "none required" || LIBS="$ac_res $LIBS"
+
+fi
+
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for library containing _Unwind_Backtrace" >&5
+printf %s "checking for library containing _Unwind_Backtrace... " >&6; }
+if test ${ac_cv_search__Unwind_Backtrace+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_func_search_save_LIBS=$LIBS
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.
+   The 'extern "C"' is for builds by C++ compilers;
+   although this is not generally supported in C code supporting it here
+   has little cost and some practical benefit (sr 110532).  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char _Unwind_Backtrace (void);
+int
+main (void)
+{
+return _Unwind_Backtrace ();
+  ;
+  return 0;
+}
+_ACEOF
+for ac_lib in '' gcc_s unwind
+do
+  if test -z "$ac_lib"; then
+    ac_res="none required"
+  else
+    ac_res=-l$ac_lib
+    LIBS="-l$ac_lib  $ac_func_search_save_LIBS"
+  fi
+  if ac_fn_c_try_link "$LINENO"
+then :
+  ac_cv_search__Unwind_Backtrace=$ac_res
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext
+  if test ${ac_cv_search__Unwind_Backtrace+y}
+then :
+  break
+fi
+done
+if test ${ac_cv_search__Unwind_Backtrace+y}
+then :
+
+else case e in #(
+  e) ac_cv_search__Unwind_Backtrace=no ;;
+esac
+fi
+rm conftest.$ac_ext
+LIBS=$ac_func_search_save_LIBS ;;
+esac
+fi
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_cv_search__Unwind_Backtrace" >&5
+printf '%s\n' "$ac_cv_search__Unwind_Backtrace" >&6; }
+ac_res=$ac_cv_search__Unwind_Backtrace
+if test "$ac_res" != no
+then :
+  test "$ac_res" = "none required" || LIBS="$ac_res $LIBS"
+
+fi
+
+fi
+
+
+ if test "x$with_velvet" != xno; then
+  WITH_VELVET_TRUE=
+  WITH_VELVET_FALSE='#'
+else
+  WITH_VELVET_TRUE='#'
+  WITH_VELVET_FALSE=
 fi
 
 
@@ -16005,7 +16572,7 @@ _LAME_EOF
 		if ./libtool --tag=CC --mode=compile ${CC} ${CFLAGS} -c conftest_el.c \
 			>&5 2>&1 &&
 		   ./libtool --tag=CC --mode=link ${CC} ${CFLAGS} ${LDFLAGS} \
-			-o libconftest_el.la -rpath /usr/lib \
+			-o libconftest_el.la -rpath /usr/local/lib -no-undefined \
 			-export-symbols conftest_el.sym conftest_el.lo \
 			>&5 2>&1; then
 			lame_cv_export_list=yes
@@ -22637,6 +23204,10 @@ if test -z "${MAINTAINER_MODE_TRUE}" && test -z "${MAINTAINER_MODE_FALSE}"; then
   as_fn_error $? "conditional \"MAINTAINER_MODE\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
+if test -z "${WITH_VELVET_TRUE}" && test -z "${WITH_VELVET_FALSE}"; then
+  as_fn_error $? "conditional \"WITH_VELVET\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
 if test -z "${WITH_EXPORT_LIST_TRUE}" && test -z "${WITH_EXPORT_LIST_FALSE}"; then
   as_fn_error $? "conditional \"WITH_EXPORT_LIST\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
@@ -24946,6 +25517,7 @@ echo "      mp3x ................ ${prog_mp3x}"
 echo "      mp3rtp .............. ${prog_mp3rtp}"
 echo ""
 echo "    features"
+echo "      Velvet MP3 encoder .. ${with_velvet}"
 echo "      decoder ............. ${decoder_state}"
 echo "      file io ............. ${CONFIG_FILEIO}"
 echo "      analyzer hooks ...... ${CONFIG_ANALYZER:-no}"

@@ -1063,7 +1063,7 @@ format_bitstream(lame_internal_flags * gfc)
 }
 
 
-static int
+int
 do_gain_analysis(LAME_UNUSED lame_internal_flags * gfc, LAME_UNUSED unsigned char* buffer,
                  int minimum)
 {

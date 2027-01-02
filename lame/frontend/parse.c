@@ -937,6 +937,11 @@ long_help(const lame_global_flags * gfp, FILE * const fp, const char *ProgramNam
             "    -p              error protection.  adds 16 bit checksum to every frame\n"
             "                    (the checksum is computed correctly)\n"
             "    --nores         disable the bit reservoir\n"
+            "    --live          hold back about one second of output instead of six,\n"
+            "                    at a small loss in quality\n"
+            "    --threads n     processor cores to use. default: 0, all\n"
+            "    --encoder name  velvet (default), or old for LAME's own encoder as FLAME\n"
+            "                    had it, which is there for comparisons only\n"
             "    --strictly-enforce-ISO   comply as much as possible to ISO MPEG spec\n");
     fprintf(fp,
             "    --buffer-constraint <constraint> available values for constraint:\n"
@@ -2047,6 +2052,31 @@ parse_encoding_options(lame_t gfp, parse_state * st, char const *token, char *ne
         }
         return OPT_DONE;
     }
+    if (0 == local_strcasecmp(token, "encoder")) {
+        int const velvet = local_strcasecmp(nextArg, "velvet") == 0;
+        *argUsed = 1;
+        if (!velvet && local_strcasecmp(nextArg, "old") != 0) {
+            error_printf("Error: --encoder takes velvet or old, not '%s'\n", nextArg);
+            return OPT_STOP_ERROR;
+        }
+        if (lame_set_flame_option(gfp, "velvet", velvet) != 0) {
+            error_printf("Error: this build does not contain the Velvet encoder\n");
+            return OPT_STOP_ERROR;
+        }
+        return OPT_DONE;
+    }
+    if (0 == local_strcasecmp(token, "live")) {
+        (void) lame_set_flame_option(gfp, "live", 1);
+        return OPT_DONE;
+    }
+    if (0 == local_strcasecmp(token, "threads")) {
+        *argUsed = getIntValue(token, nextArg, &int_value);
+        if (*argUsed && int_value < 0)
+            refuse_number(token, nextArg);
+        else if (*argUsed)
+            (void) lame_set_flame_option(gfp, "threads", int_value < 1024 ? int_value : 1024);
+        return OPT_DONE;
+    }
     if (0 == local_strcasecmp(token, "vector")) {
         *argUsed = 1;
         if (set_vector_routines(gfp, nextArg) != 0)
@@ -3022,6 +3052,9 @@ parse_args_(lame_global_flags * gfp, int argc, char **argv,
     frontend_config = frontend_config_defaults;
     id3tag_init(gfp);
     unusable_number = 0;
+
+    /* this program has room for everything that the encoder holds back */
+    (void) lame_set_flame_option(gfp, "live", 0);
 
     /* process args */
     for (i = 0; ++i < argc;) {

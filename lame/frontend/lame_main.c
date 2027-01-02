@@ -773,6 +773,8 @@ lame_encoder_loop(lame_global_flags * gf, audio_reader * reader, FILE * outf, in
                   char *inPath, char *outPath)
 {
     unsigned char mp3buffer[LAME_MAXMP3BUFFER];
+    unsigned char *last;
+    size_t  last_size;
     int     Buffer[2][FRAME_BUFFER_SAMPLES];
     float   BufferF[2][FRAME_BUFFER_SAMPLES];
     int const floats = input_is_float(reader);
@@ -838,12 +840,20 @@ lame_encoder_loop(lame_global_flags * gf, audio_reader * reader, FILE * outf, in
         flush_if_asked(outf);
     } while (iread > 0);
 
+    /* the flush returns all frames that the encoder holds back */
+    last_size = LAME_FLAME_FLUSH_BUFFER_SIZE + lame_get_size_mp3buffer(gf);
+    last = malloc(last_size);
+    if (last == NULL) {
+        error_printf("Error: not enough memory\n");
+        return ENCODE_OUTPUT_FAILED;
+    }
     if (nogap)
-        imp3 = lame_encode_flush_nogap(gf, mp3buffer, sizeof(mp3buffer)); /* may return one more mp3 frame */
+        imp3 = lame_encode_flush_nogap(gf, last, (int) last_size);
     else
-        imp3 = lame_encode_flush(gf, mp3buffer, sizeof(mp3buffer)); /* may return one more mp3 frame */
+        imp3 = lame_encode_flush(gf, last, (int) last_size);
 
     if (imp3 < 0) {
+        free(last);
         error_printf("Error: %s (error %d)\n", frontend_encode_error_text(imp3), imp3);
         return ENCODE_OUTPUT_FAILED;
     }
@@ -855,7 +865,8 @@ lame_encoder_loop(lame_global_flags * gf, audio_reader * reader, FILE * outf, in
 
     encoder_progress_end(gf);
 
-    owrite = (int) fwrite(mp3buffer, 1, imp3, outf);
+    owrite = (int) fwrite(last, 1, imp3, outf);
+    free(last);
     if (owrite != imp3) {
         error_printf("Error writing mp3 output \n");
         return ENCODE_OUTPUT_FAILED;

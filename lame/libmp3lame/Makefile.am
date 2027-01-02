@@ -28,7 +28,24 @@ else
 decoder_ldadd =
 endif
 
-libmp3lame_la_LIBADD =	$(vector_ldadd) $(decoder_ldadd) \
+if WITH_VELVET
+velvet_ldadd = velvet.lo
+velvet_cppflags = -I$(top_srcdir)/velvet/capi/include
+else
+velvet_ldadd =
+velvet_cppflags =
+endif
+
+# FLAME: the encoder, one object file made from the Rust sources in velvet/
+velvet.lo: $(top_srcdir)/velvet/COMMIT $(top_srcdir)/velvet-object.sh $(VELVET_LIB)
+	VELVET_LIB="$(VELVET_LIB)" VELVET_TARGET="$(VELVET_TARGET)" CARGO="$(CARGO)" OBJCOPY="$(OBJCOPY)" \
+	CC="$(CC)" CFLAGS="$(CFLAGS)" LDFLAGS="$(LDFLAGS)" \
+	$(SHELL) $(top_srcdir)/velvet-object.sh `cd $(top_srcdir) && pwd`/velvet
+
+clean-local:
+	rm -rf velvet-build velvet.o .libs/velvet.o
+
+libmp3lame_la_LIBADD =	$(velvet_ldadd) $(vector_ldadd) $(decoder_ldadd) \
 			@LIBMP3LAME_LDADD@ $(CONFIG_MATH_LIB)
 if WITH_EXPORT_LIST
 export_list_flags = -export-symbols $(top_srcdir)/include/libmp3lame.sym
@@ -40,7 +57,7 @@ libmp3lame_la_LDFLAGS = -version-info @LIB_MAJOR_VERSION@:@LIB_MINOR_VERSION@ \
 			$(export_list_flags) \
 			-no-undefined
 
-AM_CPPFLAGS = @LAME_CPPFLAGS@ -I$(top_srcdir) -I$(top_builddir)
+AM_CPPFLAGS = @LAME_CPPFLAGS@ -I$(top_srcdir) -I$(top_builddir) $(velvet_cppflags)
 
 DEFS = @DEFS@ @CONFIG_DEFS@
 
@@ -69,6 +86,7 @@ libmp3lame_la_SOURCES = \
 	takehiro.c \
 	util.c \
 	vbrquantize.c \
+	velvet_adapter.c \
 	version.c \
 	mpglib_interface.c
 
@@ -96,9 +114,10 @@ noinst_HEADERS= \
 	tables.h \
 	util.h \
 	vbrquantize.h \
+	velvet_adapter.h \
 	version.h
 
-CLEANFILES = lclint.txt vcsrevision.h vcsrevision.h.tmp
+CLEANFILES = velvet.lo velvet.sym lclint.txt vcsrevision.h vcsrevision.h.tmp
 
 # vcsrevision.h names the revision of the working copy the library is built
 # from, for the version string of an alpha or beta build: "svn-r6830" or

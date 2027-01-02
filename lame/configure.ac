@@ -55,6 +55,52 @@ AC_DEFINE([HAVE_VCSREVISION_H], [1],
 
 dnl check environment
 AC_SEARCH_LIBS([strerror],[cposix])
+
+dnl FLAME: the Velvet MP3 encoder in velvet/, which is written in Rust
+AC_ARG_WITH([velvet],
+  [AS_HELP_STRING([--with-velvet@<:@=FILE@:>@],
+    [encode with Velvet MP3, built from velvet/ with cargo, or from FILE, a libvelvetmp3.a for the host (default: yes, with cargo)])
+AS_HELP_STRING([--without-velvet], [contain only the encoder that FLAME made from LAME's])],
+  [], [with_velvet=yes])
+AC_ARG_VAR([CARGO], [the cargo program of a Rust toolchain, 1.82 or later])
+AC_ARG_VAR([VELVET_TARGET], [the target that cargo builds Velvet MP3 for, if it does not follow from --host])
+AC_ARG_ENABLE([partial-flush],
+  [AS_HELP_STRING([--enable-partial-flush],
+    [let lame_encode_flush return as much as fits, and the rest when it is called again, instead of an error, if the buffer is too small (default: no)])],
+  [], [enable_partial_flush=no])
+VELVET_LIB=
+AS_CASE([$with_velvet],
+  [no], [],
+  [yes], [
+    AC_CHECK_TOOL([OBJCOPY], [objcopy], [objcopy])
+    AC_PATH_PROG([CARGO], [cargo])
+    AS_IF([test -z "$CARGO"],
+      [AC_MSG_ERROR([FLAME's encoder, Velvet MP3, needs a Rust toolchain (https://rustup.rs) to be built. Install one, give a finished library with --with-velvet=/path/to/libvelvetmp3.a, or build only the old encoder with --without-velvet.])])
+    AS_IF([test -z "$VELVET_TARGET"],
+      [AS_CASE([$host],
+        [aarch64-apple-darwin* | arm64-apple-darwin*], [VELVET_TARGET=aarch64-apple-darwin],
+        [x86_64-apple-darwin*], [VELVET_TARGET=x86_64-apple-darwin],
+        [AS_IF([test "x$cross_compiling" = xyes],
+          [AS_CASE([$host],
+            [x86_64-*-linux-gnu], [VELVET_TARGET=x86_64-unknown-linux-gnu],
+            [aarch64-*-linux-gnu], [VELVET_TARGET=aarch64-unknown-linux-gnu],
+            [x86_64-*-mingw*], [VELVET_TARGET=x86_64-pc-windows-gnu],
+            [AC_MSG_ERROR([set VELVET_TARGET to the name that Rust has for $host])])])])])],
+  [
+    AC_CHECK_TOOL([OBJCOPY], [objcopy], [objcopy])
+    AS_CASE([$with_velvet], [/*], [VELVET_LIB=$with_velvet], [VELVET_LIB=`pwd`/$with_velvet])
+    AS_IF([test ! -f "$VELVET_LIB"], [AC_MSG_ERROR([there is no $VELVET_LIB])])])
+AS_IF([test "x$with_velvet" != xno], [
+  AC_DEFINE([HAVE_VELVET], [1], [Define to 1 if the library contains the Velvet MP3 encoder.])
+  AS_IF([test "x$enable_partial_flush" = xyes],
+    [AC_DEFINE([FLUSH_PARTIAL], [1], [Define to 1 if a flush into a small buffer returns what fits by default.])])
+  dnl what Rust's library calls
+  AC_SEARCH_LIBS([pthread_create], [pthread])
+  AC_SEARCH_LIBS([dladdr], [dl])
+  AC_SEARCH_LIBS([_Unwind_Backtrace], [gcc_s unwind])])
+AC_SUBST([VELVET_LIB])
+AC_SUBST([VELVET_TARGET])
+AM_CONDITIONAL([WITH_VELVET], [test "x$with_velvet" != xno])
 AC_USE_SYSTEM_EXTENSIONS
 case $host_os in
   *cygwin* ) CYGWIN=yes;;
@@ -89,7 +135,7 @@ _LAME_EOF
 		if ./libtool --tag=CC --mode=compile ${CC} ${CFLAGS} -c conftest_el.c \
 			>&AS_MESSAGE_LOG_FD 2>&1 &&
 		   ./libtool --tag=CC --mode=link ${CC} ${CFLAGS} ${LDFLAGS} \
-			-o libconftest_el.la -rpath /usr/lib \
+			-o libconftest_el.la -rpath /usr/local/lib -no-undefined \
 			-export-symbols conftest_el.sym conftest_el.lo \
 			>&AS_MESSAGE_LOG_FD 2>&1; then
 			lame_cv_export_list=yes
@@ -1754,6 +1800,7 @@ echo "      mp3x ................ ${prog_mp3x}"
 echo "      mp3rtp .............. ${prog_mp3rtp}"
 echo ""
 echo "    features"
+echo "      Velvet MP3 encoder .. ${with_velvet}"
 echo "      decoder ............. ${decoder_state}"
 echo "      file io ............. ${CONFIG_FILEIO}"
 echo "      analyzer hooks ...... ${CONFIG_ANALYZER:-no}"

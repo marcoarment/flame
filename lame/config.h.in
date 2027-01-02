@@ -17,6 +17,9 @@
 /* alot of debug output */
 #undef DEBUG
 
+/* Define to 1 if a flush into a small buffer returns what fits by default. */
+#undef FLUSH_PARTIAL
+
 /* Define to 1 if you have 'alloca', as a function or macro. */
 #undef HAVE_ALLOCA
 
@@ -180,6 +183,9 @@
 
 /* Define to 1 if the build generates libmp3lame/vcsrevision.h. */
 #undef HAVE_VCSREVISION_H
+
+/* Define to 1 if the library contains the Velvet MP3 encoder. */
+#undef HAVE_VELVET
 
 /* Define to 1 if you have the <wchar.h> header file. */
 #undef HAVE_WCHAR_H

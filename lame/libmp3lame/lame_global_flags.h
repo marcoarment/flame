@@ -222,6 +222,12 @@ struct lame_global_struct {
         unsigned msfix : 1;
     } podcast_option_set;
     int     noise_shaping_amp;    /* -1 = from quality */
+    /* The Velvet encoder, see lame_set_flame_option() */
+    int     velvet;               /* 1: Velvet encodes, 0: LAME's own encoder */
+    int     velvet_live;          /* 1: hold back about one second instead of six */
+    int     velvet_threads;       /* 0: all processor cores */
+    int     velvet_flush_partial; /* 1: a flush into a small buffer returns what fits instead of -1 */
+    float   user_scale;           /* as `scale`, but without the change that a preset makes to it */
 
 
     struct {

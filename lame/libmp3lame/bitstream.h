@@ -29,6 +29,7 @@ int     format_bitstream(lame_internal_flags * gfc);
 void    flush_bitstream(lame_internal_flags * gfc);
 void    add_dummy_byte(lame_internal_flags * gfc, unsigned char val, unsigned int n);
 
+int     do_gain_analysis(lame_internal_flags * gfc, unsigned char* buffer, int minimum);
 int     copy_buffer(lame_internal_flags * gfc, unsigned char *buffer, int buffer_size,
                     int update_crc);
 int     init_bit_stream_w(lame_internal_flags * gfc);
