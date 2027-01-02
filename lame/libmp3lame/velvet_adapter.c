@@ -1093,6 +1093,24 @@ fill_session(lame_global_flags * gfp, velvet_config const *c)
     if (gfp->quality < 0)
         gfp->quality = 3;     /* what the getter returned so far */
 
+    /* Settings that Velvet has no use for. As before, what was not set reads as a default after the start. */
+    if (gfp->short_blocks == short_block_not_set)
+        gfp->short_blocks = short_block_coupled;
+    if (gfp->quant_comp < 0)
+        gfp->quant_comp = 1;
+    if (gfp->quant_comp_short < 0)
+        gfp->quant_comp_short = 0;
+    if (gfp->msfix < 0)
+        gfp->msfix = 0;
+    if (gfp->ATHtype < 0)
+        gfp->ATHtype = 4;
+    if (gfp->athaa_type < 0)
+        gfp->athaa_type = 3;
+    if (gfp->interChRatio < 0)
+        gfp->interChRatio = 0;
+    if (gfp->useTemporal < 0)
+        gfp->useTemporal = 1;
+
     /* The presets for CBR and ABR turn the input down a little, against clipping by LAME's own encoder. */
     gfp->scale = gfp->user_scale;
     s[0] = (double) gfp->scale * gfp->scale_left;
@@ -1192,6 +1210,7 @@ va_init_params(lame_global_flags * gfp)
     gfc->cfg.highpassfreq = gfp->highpassfreq;
     if (gfp->lowpassfreq == 0)
         gfp->lowpassfreq = gfc->cfg.lowpassfreq;
+    gfp->lowpassfreq = Min(gfp->lowpassfreq, gfp->samplerate_out / 2);
 
     if (gfc->cfg.findReplayGain)
         (void) InitGainAnalysis(gfc->sv_rpg.rgdata, gfc->cfg.samplerate_out);

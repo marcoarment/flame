@@ -57,7 +57,7 @@ else
 fi
 
 # the subject: a free format encode shows its bitrate
-encode --freeformat -b 136
+encode --encoder old --freeformat -b 136
 if test "$status" -eq 0 && test "$(rows 136)" -gt 0; then
     ok "--freeformat -b 136 shows a histogram row for 136 kbps"
 else
@@ -86,7 +86,7 @@ else
 fi
 
 # control: free format with --nohist prints no error
-encode --nohist --freeformat -b 136
+encode --encoder old --nohist --freeformat -b 136
 if test "$status" -eq 0 && ! grep -i "error" "$WORK/display.txt" >/dev/null; then
     ok "control: --nohist --freeformat -b 136 prints no error"
 else

@@ -554,6 +554,54 @@ lowest_usable_free_format_bitrate(SessionConfig_t const *const cfg)
  ********************************************************************/
 static int init_params(lame_global_flags * gfp);
 
+/* Selects the vector routines for LAME's own encoder, and for the resampler and the ReplayGain analysis of both. */
+static void
+choose_vector_routines(lame_global_flags * gfp)
+{
+    lame_internal_flags *const gfc = gfp->internal_flags;
+
+    /* A request for no vector routines is also a request not to ask the
+       processor about them.  On x86 these probes are the library's only use
+       of the CPUID instruction, and there are machines - the reason the
+       option is
+       documented as a rescue for a failing start-up - where executing it is
+       itself the failure, so a caller who has already decided against the
+       vector code must be able to stop the question being asked.  Under AUTO
+       the answer is what chooses the set, so there it has to be asked. */
+    if (gfp->vector_routines_request != VECTOR_IMPL_NONE
+        && gfp->asm_optimizations.sse) {
+        gfc->CPU_features.SSE2 = has_SSE2();
+        /* AVX2 sits on top of SSE2, so it can be disabled on its own while the
+           SSE2 tier stays; disabling SSE removes the whole group above. */
+        gfc->CPU_features.AVX2 = gfp->asm_optimizations.avx2 ? has_AVX2() : 0;
+        /* The deprecated mask has no name for AVX-512 and must not grow one -
+           that is what lame_set_vector_routines() is for - so the rung above
+           inherits the AVX2 bit rather than being unreachable from the old
+           API or, worse, immune to it: a caller of the old API asking for no
+           AVX2 is asking for nothing wider than SSE2. */
+        gfc->CPU_features.AVX512 = gfp->asm_optimizations.avx2 ? has_AVX512() : 0;
+    }
+    else {
+        gfc->CPU_features.SSE2 = 0;
+        gfc->CPU_features.AVX2 = 0;
+        gfc->CPU_features.AVX512 = 0;
+    }
+
+    /* Set apart from the block above because the deprecated mask has no say
+       over it: that enumeration names x86 instruction-set families, and
+       teaching it a word for this one is precisely what
+       lame_set_vector_routines() exists to avoid.  So the ARM rung answers to
+       the request alone - which still means none turns it off, and still
+       means none asks the operating system nothing. */
+    gfc->CPU_features.NEON =
+        (gfp->vector_routines_request != VECTOR_IMPL_NONE) ? has_NEON() : 0;
+
+    /* One decision, here, before anything asks.  Every consumer of
+       vector_implementation() - the Huffman, quantization and FFT init and
+       the encode loops - runs later than this point. */
+    vector_impl_init(gfc, gfp->vector_routines_request);
+}
+
 /*! Validate the settings and prepare the encoder for use. */
 /*!
   \ingroup api_encoding
@@ -604,6 +652,7 @@ lame_init_params(lame_global_flags * gfp)
     /* lame_set_preset() writes some of the session configuration as well */
     settings = *gfp;
     config = gfc->cfg;
+    choose_vector_routines(gfp);
 #ifdef HAVE_VELVET
     if (gfp->velvet)
         ret = va_init_params(gfp);
@@ -826,48 +875,6 @@ init_params(lame_global_flags * gfp)
     gfc->report_msg = gfp->report.msgf;
     gfc->report_dbg = gfp->report.debugf;
     gfc->report_err = gfp->report.errorf;
-
-    /* A request for no vector routines is also a request not to ask the
-       processor about them.  On x86 these probes are the library's only use
-       of the CPUID instruction, and there are machines - the reason the
-       option is
-       documented as a rescue for a failing start-up - where executing it is
-       itself the failure, so a caller who has already decided against the
-       vector code must be able to stop the question being asked.  Under AUTO
-       the answer is what chooses the set, so there it has to be asked. */
-    if (gfp->vector_routines_request != VECTOR_IMPL_NONE
-        && gfp->asm_optimizations.sse) {
-        gfc->CPU_features.SSE2 = has_SSE2();
-        /* AVX2 sits on top of SSE2, so it can be disabled on its own while the
-           SSE2 tier stays; disabling SSE removes the whole group above. */
-        gfc->CPU_features.AVX2 = gfp->asm_optimizations.avx2 ? has_AVX2() : 0;
-        /* The deprecated mask has no name for AVX-512 and must not grow one -
-           that is what lame_set_vector_routines() is for - so the rung above
-           inherits the AVX2 bit rather than being unreachable from the old
-           API or, worse, immune to it: a caller of the old API asking for no
-           AVX2 is asking for nothing wider than SSE2. */
-        gfc->CPU_features.AVX512 = gfp->asm_optimizations.avx2 ? has_AVX512() : 0;
-    }
-    else {
-        gfc->CPU_features.SSE2 = 0;
-        gfc->CPU_features.AVX2 = 0;
-        gfc->CPU_features.AVX512 = 0;
-    }
-
-    /* Set apart from the block above because the deprecated mask has no say
-       over it: that enumeration names x86 instruction-set families, and
-       teaching it a word for this one is precisely what
-       lame_set_vector_routines() exists to avoid.  So the ARM rung answers to
-       the request alone - which still means none turns it off, and still
-       means none asks the operating system nothing. */
-    gfc->CPU_features.NEON =
-        (gfp->vector_routines_request != VECTOR_IMPL_NONE) ? has_NEON() : 0;
-
-    /* One decision, here, before anything asks.  Every consumer of
-       vector_implementation() - the Huffman, quantization and FFT init and
-       the encode loops - runs later than this point. */
-    vector_impl_init(gfc, gfp->vector_routines_request);
-
 
     cfg->vbr = gfp->VBR;
     cfg->error_protection = gfp->error_protection;

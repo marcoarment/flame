@@ -125,8 +125,8 @@ host_triplet = @host@
 @ENABLE_UNIT_TESTS_TRUE@	test_decoder_init_fail$(EXEEXT) \
 @ENABLE_UNIT_TESTS_TRUE@	test_bitstream_reservoir$(EXEEXT) \
 @ENABLE_UNIT_TESTS_TRUE@	test_lametag_room$(EXEEXT) \
-@ENABLE_UNIT_TESTS_TRUE@	$(am__EXEEXT_1) $(am__EXEEXT_2) \
-@ENABLE_UNIT_TESTS_TRUE@	$(am__EXEEXT_3)
+@ENABLE_UNIT_TESTS_TRUE@	test_velvet$(EXEEXT) $(am__EXEEXT_1) \
+@ENABLE_UNIT_TESTS_TRUE@	$(am__EXEEXT_2) $(am__EXEEXT_3)
 
 # The vectorised routines exist only where the vector code was built, so there
 # is nothing to test otherwise.
@@ -520,6 +520,13 @@ test_vector_routines_OBJECTS = $(am_test_vector_routines_OBJECTS)
 @ENABLE_UNIT_TESTS_TRUE@test_vector_routines_DEPENDENCIES =  \
 @ENABLE_UNIT_TESTS_TRUE@	$(am__DEPENDENCIES_1) \
 @ENABLE_UNIT_TESTS_TRUE@	$(top_builddir)/libmp3lame/libmp3lame.la
+am__test_velvet_SOURCES_DIST = test_velvet.c
+@ENABLE_UNIT_TESTS_TRUE@am_test_velvet_OBJECTS =  \
+@ENABLE_UNIT_TESTS_TRUE@	test_velvet-test_velvet.$(OBJEXT)
+test_velvet_OBJECTS = $(am_test_velvet_OBJECTS)
+@ENABLE_UNIT_TESTS_TRUE@test_velvet_DEPENDENCIES =  \
+@ENABLE_UNIT_TESTS_TRUE@	$(am__DEPENDENCIES_1) \
+@ENABLE_UNIT_TESTS_TRUE@	$(top_builddir)/libmp3lame/libmp3lame.la
 AM_V_P = $(am__v_P_@AM_V@)
 am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
 am__v_P_0 = false
@@ -585,7 +592,8 @@ am__depfiles_remade = $(top_builddir)/frontend/$(DEPDIR)/test_file_times-lametim
 	./$(DEPDIR)/test_set_get-test_set_get.Po \
 	./$(DEPDIR)/test_totalframes-test_totalframes.Po \
 	./$(DEPDIR)/test_vector_ladder-test_vector_ladder.Po \
-	./$(DEPDIR)/test_vector_routines-test_vector_routines.Po
+	./$(DEPDIR)/test_vector_routines-test_vector_routines.Po \
+	./$(DEPDIR)/test_velvet-test_velvet.Po
 am__mv = mv -f
 COMPILE = $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) \
 	$(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS)
@@ -628,7 +636,8 @@ SOURCES = $(test_bitstream_headers_SOURCES) \
 	$(test_quantize_pe_SOURCES) $(test_resample_decision_SOURCES) \
 	$(test_rtp_socket_SOURCES) $(test_sanity_SOURCES) \
 	$(test_set_get_SOURCES) $(test_totalframes_SOURCES) \
-	$(test_vector_ladder_SOURCES) $(test_vector_routines_SOURCES)
+	$(test_vector_ladder_SOURCES) $(test_vector_routines_SOURCES) \
+	$(test_velvet_SOURCES)
 DIST_SOURCES = $(am__test_bitstream_headers_SOURCES_DIST) \
 	$(am__test_bitstream_reservoir_SOURCES_DIST) \
 	$(am__test_calc_sfb_noise_vector_SOURCES_DIST) \
@@ -667,7 +676,8 @@ DIST_SOURCES = $(am__test_bitstream_headers_SOURCES_DIST) \
 	$(am__test_set_get_SOURCES_DIST) \
 	$(am__test_totalframes_SOURCES_DIST) \
 	$(am__test_vector_ladder_SOURCES_DIST) \
-	$(am__test_vector_routines_SOURCES_DIST)
+	$(am__test_vector_routines_SOURCES_DIST) \
+	$(am__test_velvet_SOURCES_DIST)
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -1421,6 +1431,18 @@ SH_LOG_COMPILER = $(SHELL)
 @ENABLE_UNIT_TESTS_TRUE@	-lm
 
 
+# Velvet behind the API: buffers of all sizes, sample formats, several encoders
+# at once, cut streams, and wrong calls.
+@ENABLE_UNIT_TESTS_TRUE@test_velvet_SOURCES = test_velvet.c
+@ENABLE_UNIT_TESTS_TRUE@test_velvet_CPPFLAGS = $(AM_CPPFLAGS) $(CMOCKA_CFLAGS) \
+@ENABLE_UNIT_TESTS_TRUE@	-I$(top_srcdir)/include \
+@ENABLE_UNIT_TESTS_TRUE@	-I$(top_builddir)
+
+@ENABLE_UNIT_TESTS_TRUE@test_velvet_LDADD = $(CMOCKA_LIBS) \
+@ENABLE_UNIT_TESTS_TRUE@	$(top_builddir)/libmp3lame/libmp3lame.la \
+@ENABLE_UNIT_TESTS_TRUE@	-lpthread -lm
+
+
 # isResamplingNecessary() is internal and withheld from the shared library by
 # include/libmp3lame.sym, so this links the STATIC archive (-static) to reach
 # it, the same way test_vector_ladder does. The encode arms in the same file go
@@ -1695,13 +1717,13 @@ EXTRA_DIST = test_choose_table_vector.c test_quantize_lines_vector.c \
 	test_calc_sfb_noise_vector.c test_choose_table_neon.c \
 	test_rtp_socket.c test_unused.h test_fixture.h test_mem.h \
 	test_esc_cases.h test_cpu_probe.h test_bytes.h test_report.h \
-	test_float_bits.h test_encode.h test_pkgconfig.sh \
-	test_exit_status.sh test_swap_channel.sh test_pipe_length.sh \
-	test_mp3rtp_status.sh test_preset_range.sh test_nogap_files.sh \
-	test_brhist_cbr.sh test_nogap_failures.sh test_decode_swap.sh \
-	test_preserve_modtime.sh test_output_complete.sh \
-	test_replaygain_pad_max.sh test_short_mp3.sh \
-	test_albumart_pipe.sh
+	test_float_bits.h test_encode.h test_old_encoder.h \
+	test_pkgconfig.sh test_exit_status.sh test_swap_channel.sh \
+	test_pipe_length.sh test_mp3rtp_status.sh test_preset_range.sh \
+	test_nogap_files.sh test_brhist_cbr.sh test_nogap_failures.sh \
+	test_decode_swap.sh test_preserve_modtime.sh \
+	test_output_complete.sh test_replaygain_pad_max.sh \
+	test_short_mp3.sh test_albumart_pipe.sh
 all: all-am
 
 .SUFFIXES:
@@ -1909,6 +1931,10 @@ test_vector_routines$(EXEEXT): $(test_vector_routines_OBJECTS) $(test_vector_rou
 	@rm -f test_vector_routines$(EXEEXT)
 	$(AM_V_CCLD)$(LINK) $(test_vector_routines_OBJECTS) $(test_vector_routines_LDADD) $(LIBS)
 
+test_velvet$(EXEEXT): $(test_velvet_OBJECTS) $(test_velvet_DEPENDENCIES) $(EXTRA_test_velvet_DEPENDENCIES) 
+	@rm -f test_velvet$(EXEEXT)
+	$(AM_V_CCLD)$(LINK) $(test_velvet_OBJECTS) $(test_velvet_LDADD) $(LIBS)
+
 mostlyclean-compile:
 	-rm -f *.$(OBJEXT)
 	-rm -f $(top_builddir)/frontend/*.$(OBJEXT)
@@ -1967,6 +1993,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_totalframes-test_totalframes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_vector_ladder-test_vector_ladder.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_vector_routines-test_vector_routines.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_velvet-test_velvet.Po@am__quote@ # am--include-marker
 
 $(am__depfiles_remade):
 	@$(MKDIR_P) $(@D)
@@ -2712,6 +2739,20 @@ test_vector_routines-test_vector_routines.obj: test_vector_routines.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_vector_routines_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o test_vector_routines-test_vector_routines.obj `if test -f 'test_vector_routines.c'; then $(CYGPATH_W) 'test_vector_routines.c'; else $(CYGPATH_W) '$(srcdir)/test_vector_routines.c'; fi`
 
+test_velvet-test_velvet.o: test_velvet.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_velvet_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT test_velvet-test_velvet.o -MD -MP -MF $(DEPDIR)/test_velvet-test_velvet.Tpo -c -o test_velvet-test_velvet.o `test -f 'test_velvet.c' || echo '$(srcdir)/'`test_velvet.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_velvet-test_velvet.Tpo $(DEPDIR)/test_velvet-test_velvet.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='test_velvet.c' object='test_velvet-test_velvet.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_velvet_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o test_velvet-test_velvet.o `test -f 'test_velvet.c' || echo '$(srcdir)/'`test_velvet.c
+
+test_velvet-test_velvet.obj: test_velvet.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_velvet_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT test_velvet-test_velvet.obj -MD -MP -MF $(DEPDIR)/test_velvet-test_velvet.Tpo -c -o test_velvet-test_velvet.obj `if test -f 'test_velvet.c'; then $(CYGPATH_W) 'test_velvet.c'; else $(CYGPATH_W) '$(srcdir)/test_velvet.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_velvet-test_velvet.Tpo $(DEPDIR)/test_velvet-test_velvet.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='test_velvet.c' object='test_velvet-test_velvet.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_velvet_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o test_velvet-test_velvet.obj `if test -f 'test_velvet.c'; then $(CYGPATH_W) 'test_velvet.c'; else $(CYGPATH_W) '$(srcdir)/test_velvet.c'; fi`
+
 mostlyclean-libtool:
 	-rm -f *.lo
 
@@ -3174,6 +3215,13 @@ test_lametag_room.log: test_lametag_room$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test_velvet.log: test_velvet$(EXEEXT)
+	@p='test_velvet$(EXEEXT)'; \
+	b='test_velvet'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test_choose_table_vector.log: test_choose_table_vector$(EXEEXT)
 	@p='test_choose_table_vector$(EXEEXT)'; \
 	b='test_choose_table_vector'; \
@@ -3356,6 +3404,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test_totalframes-test_totalframes.Po
 	-rm -f ./$(DEPDIR)/test_vector_ladder-test_vector_ladder.Po
 	-rm -f ./$(DEPDIR)/test_vector_routines-test_vector_routines.Po
+	-rm -f ./$(DEPDIR)/test_velvet-test_velvet.Po
 	-rm -f Makefile
 distclean-am: clean-am distclean-compile distclean-generic \
 	distclean-tags
@@ -3452,6 +3501,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test_totalframes-test_totalframes.Po
 	-rm -f ./$(DEPDIR)/test_vector_ladder-test_vector_ladder.Po
 	-rm -f ./$(DEPDIR)/test_vector_routines-test_vector_routines.Po
+	-rm -f ./$(DEPDIR)/test_velvet-test_velvet.Po
 	-rm -f Makefile
 maintainer-clean-am: distclean-am maintainer-clean-generic
 

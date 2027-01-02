@@ -41,6 +41,7 @@
 #include "test_unused.h"
 
 #include "lame.h"
+#include "test_old_encoder.h"
 
 #define SAMPLES_PER_CALL 1152
 #define CALLS            8

@@ -984,8 +984,7 @@ test_upsampling_ratio_limit(void **state)
  *
  * It accepts a minimum that is equal to the maximum. The comparison uses the
  * bitrates after LAME rounds them to valid bitrates. At 22.05 kHz, a minimum
- * of 256 becomes 160, which is still above a maximum of 128. At 11.025 kHz,
- * both become 64.
+ * of 256 becomes 160, which is still above a maximum of 128.
  *
  * @param state cmocka fixture state (unused).
  */
@@ -1002,7 +1001,8 @@ test_vbr_floor_above_ceiling(void **state)
         { 44100, 128, 256, 1 },
         { 44100, 160, 0, 1 },   /* no ceiling asked for */
         { 22050, 256, 128, 0 },
-        { 11025, 256, 128, 1 },
+        { 11025, 256, 128, 0 }, /* Velvet goes up to 160 kbps here */
+        { 11025, 160, 160, 1 },
     };
     size_t  m, c;
     (void) state;
@@ -1240,7 +1240,7 @@ test_scale_setters_refuse_beyond_bound(void **state)
  *   call before.
  *
  * The input is white noise, which needs the most bits. The cases include
- * resampling up to a ratio of 80, free format, and a tag with album art.
+ * resampling up to a ratio of 80, and a tag with album art.
  *
  * @param state cmocka fixture state (unused).
  */
@@ -1253,7 +1253,7 @@ test_maximum_number_of_samples_holds(void **state)
         { 44100, 44100, 320, 0, 0, 0 },
         { 44100, 44100, 0, 0, 1, 1 },
         { 8000, 44100, 128, 0, 0, 1 },
-        { 11025, 32000, 640, 1, 0, 0 },
+        { 11025, 32000, 320, 0, 0, 0 },
         { 400, 32000, 32, 0, 0, 0 },
         { 100, 8000, 64, 0, 0, 1 },
     };

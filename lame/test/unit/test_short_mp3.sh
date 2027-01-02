@@ -17,6 +17,8 @@ WORK=./test_short_mp3.dir
 FRAMES=1000
 # At 48 kHz and 128 kbit/s every MP3 frame has 384 bytes.
 MP3_FRAME_BYTES=384
+# with the delay of the encoder: 1000 samples and 1634 before them
+AUDIO_FRAMES=3
 
 rc=0
 ok()   { echo "PASS  $1"; }
@@ -64,8 +66,8 @@ DATA=$((FRAMES * 4))
 test "$(wc -c < "$WORK/in.wav" | tr -d ' ')" -eq $((44 + DATA)) || die "cannot write the WAV input"
 
 "$LAME" --silent -b 128 "$WORK/in.wav" "$WORK/full.mp3" || die "cannot encode the input"
-test "$(wc -c < "$WORK/full.mp3" | tr -d ' ')" -eq $((3 * MP3_FRAME_BYTES)) \
-    || die "full.mp3 is not the tag frame and two audio frames"
+test "$(wc -c < "$WORK/full.mp3" | tr -d ' ')" -eq $(((1 + AUDIO_FRAMES) * MP3_FRAME_BYTES)) \
+    || die "full.mp3 is not the tag frame and $AUDIO_FRAMES audio frames"
 
 if ! "$LAME" --silent --decode "$WORK/full.mp3" "$WORK/probe.wav" 2>/dev/null; then
     skip "this build cannot decode MP3 input"

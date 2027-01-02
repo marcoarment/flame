@@ -30,6 +30,7 @@
 #include "encoder.h"
 #include "util.h"
 #include "lame_global_flags.h"
+#include "test_old_encoder.h"
 
 /** Samples per channel and encode call: four MPEG-1 frames. */
 #define CALL_SAMPLES 4608

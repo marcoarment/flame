@@ -45,6 +45,7 @@
 #include "test_encode.h"
 
 #include "lame.h"
+#include "test_old_encoder.h"
 
 /**
  * @brief Creates an encoder instance with the settings that the cases below

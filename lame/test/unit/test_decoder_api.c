@@ -108,6 +108,7 @@ encode_a_stream(unsigned char *mp3, int cap, int with_tag)
     lame_set_brate(gf, KBPS);
     lame_set_VBR(gf, vbr_off);
     lame_set_quality(gf, 5);
+    lame_set_bWriteVbrTag(gf, with_tag);
     if (lame_init_params(gf) < 0)
         goto done;
 

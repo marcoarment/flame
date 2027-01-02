@@ -52,6 +52,7 @@ test_hip_decode_init(void)
 #define hip_decode_init() test_hip_decode_init()
 #include "lame.c"
 #undef hip_decode_init
+#include "test_old_encoder.h"
 
 #ifdef HAVE_MPG123
 /**

@@ -30,7 +30,8 @@ check_PROGRAMS = test_sanity test_get_audio_aiff test_get_audio_wav \
 	test_huffman_tables test_help_exit test_bitstream_headers \
 	test_free_format test_encode_api test_resample_decision \
 	test_file_times test_decode_scale test_quantize_pe test_gain_analysis \
-	test_decoder_init_fail test_bitstream_reservoir test_lametag_room
+	test_decoder_init_fail test_bitstream_reservoir test_lametag_room \
+	test_velvet
 
 # The vectorised routines exist only where the vector code was built, so there
 # is nothing to test otherwise.
@@ -373,6 +374,16 @@ test_encode_api_LDADD = $(CMOCKA_LIBS) \
 	$(top_builddir)/libmp3lame/libmp3lame.la \
 	-lm
 
+# Velvet behind the API: buffers of all sizes, sample formats, several encoders
+# at once, cut streams, and wrong calls.
+test_velvet_SOURCES = test_velvet.c
+test_velvet_CPPFLAGS = $(AM_CPPFLAGS) $(CMOCKA_CFLAGS) \
+	-I$(top_srcdir)/include \
+	-I$(top_builddir)
+test_velvet_LDADD = $(CMOCKA_LIBS) \
+	$(top_builddir)/libmp3lame/libmp3lame.la \
+	-lpthread -lm
+
 # isResamplingNecessary() is internal and withheld from the shared library by
 # include/libmp3lame.sym, so this links the STATIC archive (-static) to reach
 # it, the same way test_vector_ladder does. The encode arms in the same file go
@@ -632,7 +643,8 @@ EXTRA_DIST = test_choose_table_vector.c test_quantize_lines_vector.c \
 # Headers shared by the tests; they are not _SOURCES files, so they have to be
 # named for the tarball explicitly.
 EXTRA_DIST += test_unused.h test_fixture.h test_mem.h test_esc_cases.h \
-	test_cpu_probe.h test_bytes.h test_report.h test_float_bits.h test_encode.h
+	test_cpu_probe.h test_bytes.h test_report.h test_float_bits.h test_encode.h \
+	test_old_encoder.h
 
 # Likewise the pkg-config test: it is a TESTS entry rather than a _SOURCES
 # file, and it is inside the --enable-unit-tests conditional, so neither route

@@ -31,6 +31,7 @@
 #include "lame_global_flags.h"
 #include "quantize_pvt.h"
 #include "reservoir.h"
+#include "test_old_encoder.h"
 
 /**
  * @brief Checks that bits_in_range() truncates a count inside the range. It

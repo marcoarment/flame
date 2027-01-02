@@ -46,6 +46,7 @@
 #include "encoder.h"
 #include "util.h"
 #include "lame_global_flags.h"
+#include "test_old_encoder.h"
 
 /** @brief The samples per channel of each encode call. */
 #define SAMPLES_PER_CALL 4608
