@@ -657,8 +657,8 @@ int CDECL lame_get_noise_shaping_amp(const lame_global_flags *);
  *   "live"        1 = hold back about one second of output (default), 0 = about
  *                 six, for a slightly better sound. What is held back comes
  *                 out of lame_encode_flush(), which then needs a larger buffer.
- *   "threads"     processor cores to use; 0 = all (default). The output is the
- *                 same for any number.
+ *   "threads"     processor cores to use, 1 by default; 0 = all. The output is
+ *                 the same for any number. More than 1 helps little with "live".
  *   "flush_partial" what a flush does if its buffer is too small for everything:
  *                 0 = it returns -1 and writes nothing, and a second call with
  *                 a larger buffer gets everything (default, unless the library

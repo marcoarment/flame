@@ -3108,6 +3108,7 @@ lame_init_old(lame_global_flags * gfp)
 #ifdef HAVE_VELVET
     gfp->velvet = 1;
     gfp->velvet_live = 1;
+    gfp->velvet_threads = 1;    /* as LAME always did: callers may run many encoders at once */
 # ifdef FLUSH_PARTIAL
     gfp->velvet_flush_partial = 1;
 # endif
