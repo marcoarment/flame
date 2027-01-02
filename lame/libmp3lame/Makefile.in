@@ -1050,7 +1050,7 @@ uninstall-am: uninstall-libLTLIBRARIES uninstall-pkgconfigDATA
 
 # FLAME: the encoder, one object file made from the Rust sources in velvet/
 velvet.lo: $(top_srcdir)/velvet/COMMIT $(top_srcdir)/velvet-object.sh $(VELVET_LIB)
-	VELVET_LIB="$(VELVET_LIB)" VELVET_TARGET="$(VELVET_TARGET)" CARGO="$(CARGO)" OBJCOPY="$(OBJCOPY)" \
+	+VELVET_LIB="$(VELVET_LIB)" VELVET_TARGET="$(VELVET_TARGET)" CARGO="$(CARGO)" OBJCOPY="$(OBJCOPY)" \
 	CC="$(CC)" CFLAGS="$(CFLAGS)" LDFLAGS="$(LDFLAGS)" \
 	$(SHELL) $(top_srcdir)/velvet-object.sh `cd $(top_srcdir) && pwd`/velvet
 

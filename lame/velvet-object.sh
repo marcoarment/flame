@@ -13,8 +13,8 @@ source=${1:?usage: velvet-object.sh VELVET-SOURCE-FOLDER}
 lib=$VELVET_LIB
 if test -z "$lib"; then
     out=`pwd`/velvet-build
-    CARGO_TARGET_DIR=$out "${CARGO:-cargo}" build --release --locked --manifest-path "$source/capi/Cargo.toml" \
-        ${VELVET_TARGET:+--target "$VELVET_TARGET"}
+    CARGO_TARGET_DIR=$out "${CARGO:-cargo}" rustc --release --locked --manifest-path "$source/capi/Cargo.toml" \
+        --lib --crate-type staticlib ${VELVET_TARGET:+--target "$VELVET_TARGET"}
     lib=$out/${VELVET_TARGET:+$VELVET_TARGET/}release/libvelvetmp3.a
 fi
 test -f "$lib" || { echo "velvet-object.sh: there is no $lib" >&2; exit 1; }
